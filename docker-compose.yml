@@ -1,0 +1,83 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+#
+# Flowe and PostgreSQL. `docker compose up` works without a .env file: every variable has a
+# default that suits http://localhost:8080. .env.example documents them (ADR 0026).
+
+name: flowe
+
+services:
+  app:
+    build: .
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      FLOWE_PUBLIC_BASE_URL: ${FLOWE_PUBLIC_BASE_URL:-http://localhost:${FLOWE_HTTP_PORT:-8080}}
+      FLOWE_DB_HOST: ${FLOWE_DB_HOST:-db}
+      FLOWE_DB_PORT: ${FLOWE_DB_PORT:-5432}
+      FLOWE_DB_NAME: ${FLOWE_DB_NAME:-flowe}
+      FLOWE_DB_USER: ${FLOWE_DB_USER:-flowe}
+      # The development password works only while the public URL is local (ADR 0033).
+      FLOWE_DB_PASSWORD: ${FLOWE_DB_PASSWORD:-flowe-development-password}
+      FLOWE_LOG_LEVEL: ${FLOWE_LOG_LEVEL:-Information}
+    # Published on the loopback address by default: Docker's port publishing bypasses host
+    # firewalls, so this is the only reliable way to keep the unencrypted port private.
+    ports:
+      - "${FLOWE_HTTP_BIND:-127.0.0.1}:${FLOWE_HTTP_PORT:-8080}:8080"
+    volumes:
+      - flowe-files:/data/files
+      - flowe-keys:/data/keys
+    healthcheck:
+      test: ["CMD", "flowe", "healthcheck"]
+      interval: 10s
+      timeout: 6s
+      retries: 3
+      start_period: 60s
+
+  db:
+    image: postgres:18.7@sha256:eb63372c1e05c755f55fa30cbd07aecc443676fc6c0fa90b9002d01537841e1a
+    restart: unless-stopped
+    environment:
+      # The superuser's password reaches only this container, never the app, and the superuser
+      # can't sign in over the network at all (deploy/postgres-init/, ADR 0033).
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${FLOWE_DB_SUPERUSER_PASSWORD:-postgres-development-password}
+      # Read by deploy/postgres-init/ to create the owner role and its database on first start.
+      FLOWE_DB_NAME: ${FLOWE_DB_NAME:-flowe}
+      FLOWE_DB_USER: ${FLOWE_DB_USER:-flowe}
+      FLOWE_DB_PASSWORD: ${FLOWE_DB_PASSWORD:-flowe-development-password}
+    volumes:
+      - flowe-db:/var/lib/postgresql
+      - ./deploy/postgres-init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      # Over TCP, because during initialization the server listens only on its Unix socket; as
+      # the owner, because the superuser can't sign in over TCP.
+      test: ["CMD", "pg_isready", "--host=127.0.0.1", "--username=${FLOWE_DB_USER:-flowe}", "--dbname=${FLOWE_DB_NAME:-flowe}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  caddy:
+    image: caddy:2.11.9@sha256:4851e54a46b206517c574821bb5cc67f170d2156041e9fbc4c9193b45e84a75b
+    profiles: ["https"]
+    restart: unless-stopped
+    depends_on:
+      - app
+    environment:
+      FLOWE_DOMAIN: ${FLOWE_DOMAIN:-localhost}
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+
+volumes:
+  flowe-db:
+  flowe-files:
+  flowe-keys:
+  caddy-data:
+  caddy-config:

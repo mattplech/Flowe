@@ -1,0 +1,22 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+#
+# The build context holds only what the Dockerfile uses; everything else stays out.
+
+*
+!global.json
+!nuget.config
+!Directory.Build.props
+!Directory.Packages.props
+!BannedSymbols.txt
+!.editorconfig
+!src/
+!web/
+
+src/*/bin/
+src/*/obj/
+src/Flowe.Web/wwwroot/
+web/node_modules/
+web/dist/
+web/playwright-report/
+web/test-results/
+web/blob-report/

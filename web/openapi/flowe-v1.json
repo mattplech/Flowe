@@ -1,0 +1,12 @@
+{
+  "openapi": "3.1.1",
+  "info": {
+    "title": "Flowe API",
+    "license": {
+      "name": "AGPL-3.0-or-later",
+      "identifier": "AGPL-3.0-or-later"
+    },
+    "version": "v1"
+  },
+  "paths": { }
+}

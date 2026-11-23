@@ -1,0 +1,7 @@
+<!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
+<!-- Use cases, authorization, validation, ports and DTOs. Never references EF Core, ASP.NET Core or Infrastructure (ADR 0001). -->
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="..\Flowe.Domain\Flowe.Domain.csproj" />
+  </ItemGroup>
+</Project>

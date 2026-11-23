@@ -123,9 +123,11 @@ Flowe.slnx
 global.json                     .NET SDK pin (10.0.x, roll forward within 10.0)
 Directory.Build.props           compiler, nullable, analyzers, warnings as errors
 Directory.Packages.props        central package management
+nuget.config                    packages from nuget.org only
 .editorconfig                   formatting and analyzer severities
 BannedSymbols.txt               APIs the build refuses (system clock, …)
 .config/dotnet-tools.json       dotnet-ef as a local tool
+.nvmrc                          Node.js version
 src/
   Flowe.Domain/                 entities, value objects, rules, domain events, permission catalogs
   Flowe.Application/            use cases, authorization, validation, ports, DTOs, job definitions
@@ -146,6 +148,7 @@ deploy/
   postgres-init/                creates the database owner role on first start of the database
 docs/                           see Documentation
 Dockerfile  docker-compose.yml  .env.example
+docker-compose.dev.yml          development only: publishes the database on 127.0.0.1
 .github/workflows/  .github/dependabot.yml
 README.md  CONTRIBUTING.md  AGENTS.md  CHANGELOG.md  LICENSE
 ```
@@ -614,21 +617,22 @@ The app uses two PostgreSQL roles (§14.3):
 
 | Role | Used for | Can |
 |---|---|---|
-| Superuser (Compose's `POSTGRES_USER`, `postgres`) | Only the database container's first initialization, which creates the owner role and the database. The app never receives its password. | Everything, including running programs inside the database container |
-| Owner (`flowe`) | Startup only: migrations, setting up the runtime role, writing the log retention periods. Also the CLI subcommands. | Owns the database and its tables; `CREATEROLE`, so it can create and manage the runtime role. Not a superuser. `pg_trgm` is a trusted extension, so the database owner can install it. |
-| Runtime (`flowe_app`) | Serving requests and running background jobs | Read and write data. No DDL, no `TRUNCATE`, no ownership of any table. On the audit log only `SELECT`, `INSERT` and `DELETE`, and the trigger still refuses deleting recent entries. On `system_settings` only `SELECT`, and `UPDATE` of the columns the admin area changes (registration mode, global 2FA requirement, setup completion); no `INSERT` or `DELETE`, and no `UPDATE` of the retention columns. |
+| Superuser (Compose's `POSTGRES_USER`, `postgres`) | Only the database container's first initialization, which creates the owner role and the database. The app never receives its password, and it can sign in only from inside the database container, never over the network ([ADR 0033](adr/0033-development-database-passwords-only-for-local-use.md)). | Everything, including running programs inside the database container |
+| Owner (`FLOWE_DB_USER`, `flowe` by default) | Startup only: migrations, setting up the runtime role, writing the log retention periods. Also the CLI subcommands. | Owns the database and its tables; `CREATEROLE`, so it can create and manage the runtime role. Not a superuser. `pg_trgm` is a trusted extension, so the database owner can install it. |
+| Runtime (`<database>_app`, so `flowe_app` by default) | Serving requests and running background jobs | Read and write data. No DDL, no `TRUNCATE`, no ownership of any table. On the audit log only `SELECT`, `INSERT` and `DELETE`, and the trigger still refuses deleting recent entries. On `system_settings` only `SELECT`, and `UPDATE` of the columns the admin area changes (registration mode, global 2FA requirement, setup completion); no `INSERT` or `DELETE`, and no `UPDATE` of the retention columns. |
 
 - **`system_settings` has exactly one row,** enforced by a primary key column with a check constraint that allows only the value 1. The owner creates the row in a migration. The audit trigger reads the retention period from that row, so the runtime role must not be able to delete it, add a second one, or change the period.
 
+- **The runtime role is named after the database** (`<database>_app`). PostgreSQL roles belong to the whole server, so installations and test databases that share a server each get their own role and never reset each other's password ([ADR 0032](adr/0032-runtime-database-role-named-after-the-database.md)). Database names are therefore limited to lower-case letters, digits and underscores, at most 59 characters.
 - **At every start,** after migrating, the owner connection:
-  1. creates `flowe_app` if it doesn't exist (`LOGIN`, not a superuser, no `CREATEROLE` or `CREATEDB`);
+  1. creates the runtime role if it doesn't exist (`LOGIN`, not a superuser, no `CREATEROLE` or `CREATEDB`);
   2. gives it a new random password, which exists only in the app's memory, so there is nothing to configure or leak;
-  3. applies the grants from one idempotent script in Infrastructure, so tables added by a migration are covered at once.
+  3. applies the grants from one idempotent script in Infrastructure, so tables added by a migration are covered at once. The runtime role may read the migration history, for the health check, but not change it.
 
-  Then the app closes the owner connection and opens its pool as `flowe_app`.
+  Then the app closes the owner connection and opens its pool as the runtime role.
 - **What this protects against:** an SQL injection or a bug runs with the runtime role's rights. It can't disable or drop the audit trigger (only a table's owner can), truncate a table, change the schema, or shorten log retention. The claims in [Retention](#retention-103) rely on this.
 - **What it doesn't protect against:** code running inside the app process. That code can read the owner password from the environment. Protection against it is out of scope; it means the server is already compromised.
-- **Tests:** integration tests start the app the same way, and a test checks that `flowe_app` is refused `UPDATE` and young-row `DELETE` on the audit log, `TRUNCATE`, `ALTER TABLE`, `UPDATE` of the retention columns, and `INSERT` and `DELETE` on `system_settings`.
+- **Tests:** integration tests start the app the same way, and a test checks that the runtime role is refused `UPDATE` and young-row `DELETE` on the audit log, `TRUNCATE`, `ALTER TABLE`, `UPDATE` of the retention columns, and `INSERT` and `DELETE` on `system_settings`.
 - **Search:** the `pg_trgm` extension with trigram indexes on task title and description, queried with escaped `ILIKE` patterns. Input shaped like `KEY-123` also matches task keys. Trigram search finds substrings while the user is typing, which PostgreSQL's full-text search doesn't.
 - **Pagination:** keyset pagination on `(sort column, id)`, with an opaque cursor.
 - **Kept on the task row** so the board query reads one table: the description preview (re-derived when the description changes), checklist progress and the attachment count. The `TaskItem` aggregate maintains them.
@@ -763,7 +767,7 @@ The design is described in [ADR 0006](adr/0006-domain-events-and-transactional-l
 - **Bulk changes** (see [Domain model](#7-domain-model)) write one entry per affected task with a single `INSERT … SELECT`, so each task's history stays complete.
 - **Reading:** with `ViewActivityLog`, per project (filtered by user, action type and date range) or per task as its history. Paginated.
 - **Lifetime:** until the activity log retention period ends (default 365 days; see Retention below), or until its project is deleted.
-- **Delivery:** recording starts with the first milestone that changes project data; the viewer arrives with the full board (see [Delivery plan](#31-delivery-plan)).
+- **Delivery:** the table and its writer arrive with the skeleton, together with the audit log. Entries get their project reference with the first demo, when projects exist, and the viewer arrives with the full board (see [Delivery plan](#31-delivery-plan)).
 
 ### Audit log (§10.2)
 
@@ -1370,6 +1374,7 @@ This section summarises how Flowe protects itself, organised by threat. Details 
 | Malicious uploads | Type detected from content; images re-encoded; pixel and size limits; first frame only; one image processed at a time; downloads sandboxed and forced to download |
 | Forged `Host` header, poisoned links | Links are always built from the configured public URL, never from the request; only the configured host name is accepted, except at `/health` |
 | Spoofed client IP | `X-Forwarded-For` is trusted only from configured proxy networks |
+| Published default passwords left in place | The app refuses to start with the development owner password unless its public URL is a loopback address; the superuser can't sign in over the network ([ADR 0033](adr/0033-development-database-passwords-only-for-local-use.md)) |
 | Overload (denial of service) | Rate limits; caps on concurrent expensive work; request size limits; count limits; pagination; memory-bounded counters and registries; reconnects spread out with random delays |
 | Filling the disk | Throttled sign-in attempts aren't audited one by one; log retention bounds both logs; descriptions aren't copied into the activity log; project limit and storage quota per user |
 | Compression side channel (BREACH) | Responses that contain secrets aren't compressed |
@@ -1393,12 +1398,10 @@ Supporting rules:
 - **Self-hosted fonts:** fonts are served by Flowe itself.
 - **API reference page:** Scalar's scripts and styles are served by Flowe itself. If Scalar needs more than the policy above (inline styles, for example), its page gets a policy of its own, limited to `/api/docs`, that still loads nothing from other origins. If Scalar can't work under such a policy, the interactive page is dropped and only the OpenAPI documents are published.
 
-### Startup warnings
+### Startup checks
 
-The app logs a prominent warning at startup when:
-
-- the public URL is plain HTTP on anything other than `localhost` — cookies and passwords would travel unencrypted;
-- the default development database owner password is still in use while the public URL isn't `localhost`. (The app doesn't know the superuser password; the README tells operators to set both.)
+- **The app refuses to start** when the database owner password is the development default from `docker-compose.yml` and the public URL isn't a loopback address. The default is published, so it is good only for trying Flowe on one's own machine ([ADR 0033](adr/0033-development-database-passwords-only-for-local-use.md)). The app doesn't know the superuser password; the superuser can't sign in over the network at all (see [Database roles](#database-roles)).
+- **The app logs a prominent warning** when the public URL is plain HTTP on anything other than `localhost` — cookies and passwords would travel unencrypted.
 
 While running, it logs a warning, at most once an hour, when a request carries `X-Forwarded-For` but comes from an address outside the trusted proxy networks. That almost always means a reverse proxy that isn't configured as trusted, so every user appears to come from the proxy's address and shares its rate limits.
 
@@ -1524,8 +1527,8 @@ All versions are pinned exactly, with lock files for NuGet and npm. Dependabot p
 
 | Purpose | Package | Why |
 |---|---|---|
-| UI | React 19, TypeScript, Vite, babel-plugin-react-compiler | Required (§4.1); the compiler limits re-rendering (§14.5) |
-| Routing | @tanstack/react-router | Type-safe routes and URL parameters |
+| UI | React 19, TypeScript, Vite, @vitejs/plugin-react, babel-plugin-react-compiler with @rolldown/plugin-babel and @babel/core | Required (§4.1); the compiler limits re-rendering (§14.5). Vite runs it through Babel, the compiler's stable integration. |
+| Routing | @tanstack/react-router, @tanstack/router-plugin | Type-safe routes and URL parameters; the plugin generates the route tree from `src/routes/` |
 | Server data | @tanstack/react-query | A cache that live updates can patch (§4.5) |
 | Long lists | @tanstack/react-virtual | Measures card heights; works with data-based drop positions |
 | Drag and drop | @dnd-kit/core, @dnd-kit/sortable | Custom drag overlay, touch and keyboard support, announcements (§4.5) |
@@ -1539,19 +1542,25 @@ All versions are pinned exactly, with lock files for NuGet and npm. Dependabot p
 | Markdown | react-markdown, remark-gfm, rehype-sanitize | No HTML; sanitized output |
 | Ordering keys | fractional-indexing | Same algorithm as the server |
 | Small helpers | react-easy-crop (avatar), qrcode (2FA), lucide-react (icons), @fontsource-variable/inter (self-hosted font) | Small and widely used |
-| Lint and format | eslint, typescript-eslint, eslint-plugin-react-hooks, eslint-plugin-jsx-a11y, @tanstack/eslint-plugin-query, eslint-plugin-boundaries, prettier | Required (§14.1) |
+| Lint and format | eslint, typescript-eslint, eslint-plugin-react-hooks, eslint-plugin-jsx-a11y, @tanstack/eslint-plugin-query, eslint-plugin-boundaries with eslint-import-resolver-typescript, globals, prettier | Required (§14.1); the resolver lets the boundaries rules follow TypeScript imports |
+
+**Versions held back.** Two tools stay below their newest major version until the packages that depend on them catch up. Dependabot ignores their major updates (`.github/dependabot.yml`):
+
+- **TypeScript 5.x:** typescript-eslint supports TypeScript below 6.1, and openapi-typescript requires 5.x.
+- **ESLint 9:** eslint-plugin-jsx-a11y supports ESLint up to 9.
 
 ### Tests
 
 | Purpose | Package |
 |---|---|
 | .NET tests | xunit.v3 |
+| Code coverage | coverlet.MTP (Cobertura reports, MIT license) |
 | Assertions | Shouldly |
 | Test doubles | NSubstitute |
 | Real PostgreSQL in tests | Testcontainers.PostgreSql |
 | In-process API host | Microsoft.AspNetCore.Mvc.Testing |
 | Fake clock | Microsoft.Extensions.TimeProvider.Testing |
-| Architecture rules | TngTech.ArchUnitNET |
+| Architecture rules | TngTech.ArchUnitNET, TngTech.ArchUnitNET.xUnitV3 |
 | MCP client | ModelContextProtocol |
 | Frontend unit and component tests | vitest, @testing-library/react, @testing-library/user-event, msw, jsdom |
 | End-to-end tests | @playwright/test, @axe-core/playwright, otpauth |
@@ -1668,10 +1677,10 @@ The image is built by a multi-stage `Dockerfile` (§4.2):
 | Service | Image | Notes |
 |---|---|---|
 | `app` | built from the repository | Port `${FLOWE_HTTP_BIND:-127.0.0.1}:${FLOWE_HTTP_PORT:-8080}`; volumes for files (`/data/files`) and keys (`/data/keys`); starts once the database is healthy |
-| `db` | `postgres:18` | Volume mounted at `/var/lib/postgresql` (the location changed in PostgreSQL 18); port not published. `POSTGRES_USER` is the superuser `postgres`, whose password only this container receives. On first initialization, a script from `deploy/postgres-init/` creates the owner role `flowe` (not a superuser) and the `flowe` database it owns. The app creates the runtime role itself (see [Persistence](#8-persistence)). |
+| `db` | `postgres:18` | Volume mounted at `/var/lib/postgresql` (the location changed in PostgreSQL 18); port not published. `POSTGRES_USER` is the superuser `postgres`, whose password only this container receives. On first initialization, a script from `deploy/postgres-init/` creates the owner role (not a superuser) and the database it owns, named by `FLOWE_DB_USER` and `FLOWE_DB_NAME`, both `flowe` by default. A second script restricts the superuser to the container's Unix socket, so it can't sign in over the network; the health check therefore signs in as the owner. The app creates the runtime role itself (see [Persistence](#8-persistence)). |
 | `caddy` | `caddy:2`, profile `https` | `docker compose --profile https up -d` obtains certificates automatically for `FLOWE_DOMAIN`. Reaches the app over the Compose network, not through the published port. |
 
-- **No configuration needed for a first run:** `docker compose up` works without a `.env` file (§2.3). Every variable has a default that suits `http://localhost:8080`, including a development database password. The database isn't reachable from outside the Compose network, and the app warns at startup if that password is used anywhere but `localhost`.
+- **No configuration needed for a first run:** `docker compose up` works without a `.env` file (§2.3). Every variable has a default that suits `http://localhost:8080`, including a development database password. The database isn't reachable from outside the Compose network, the superuser can't sign in over the network at all, and the app refuses to start with the development owner password unless its public URL is a loopback address (see [Startup checks](#startup-checks)).
 - **The app's port is published on `127.0.0.1` only,** by default. `http://localhost:8080` works on the machine itself, and nothing else can reach the app unencrypted. Docker's port publishing bypasses host firewalls such as `ufw`, so binding to the loopback address is the only reliable way to keep the port private. Setups without the Caddy profile that need access from other machines set `FLOWE_HTTP_BIND=0.0.0.0`; the README explains the risk.
 - **HTTPS redirect:** when the public URL is HTTPS, a request that arrived over plain HTTP, directly or through a trusted proxy, is redirected to the public URL with status 308. HSTS then keeps browsers on HTTPS. A password is therefore never typed into a page loaded over HTTP. The one exception is `/health` (see Running below).
 - **Passwords are set on first initialization only.** The database container applies `FLOWE_DB_SUPERUSER_PASSWORD` and the owner password when its volume is empty. Changing them later means changing them in PostgreSQL too; the README explains how.
@@ -1683,10 +1692,11 @@ Environment variables, documented in `.env.example`:
 
 | Group | Variables |
 |---|---|
-| Required for links and OAuth | the public URL (`FLOWE_PUBLIC_BASE_URL`) |
-| Compose and network | HTTP bind address (`FLOWE_HTTP_BIND`) and port; database owner password (`FLOWE_DB_PASSWORD`, given to the app); database superuser password (`FLOWE_DB_SUPERUSER_PASSWORD`, given only to the database container); domain for Caddy; trusted proxy networks |
+| Required for links and OAuth | the public URL (`FLOWE_PUBLIC_BASE_URL`); Compose derives its default from the published port, `http://localhost:${FLOWE_HTTP_PORT}` |
+| Compose and network | HTTP bind address (`FLOWE_HTTP_BIND`) and port (`FLOWE_HTTP_PORT`); domain for Caddy (`FLOWE_DOMAIN`); trusted proxy networks |
+| Database | host (`FLOWE_DB_HOST`, default `db`), port (`FLOWE_DB_PORT`, default 5432), database name (`FLOWE_DB_NAME`, default `flowe`), owner role and its password (`FLOWE_DB_USER`, default `flowe`, and `FLOWE_DB_PASSWORD`, given to the app and to the database container's first initialization); superuser password (`FLOWE_DB_SUPERUSER_PASSWORD`, given only to the database container). The defaults point at Compose's `db` service; the others let Flowe use a PostgreSQL server of its operator's. |
 | OAuth | allowed redirect hosts (`FLOWE_OAUTH_ALLOWED_REDIRECT_HOSTS`, empty by default) |
-| Limits and logging | upload size limits; storage quota per user (`FLOWE_STORAGE_QUOTA_PER_USER_MB`, default 2048); projects owned per user (`FLOWE_MAX_OWNED_PROJECTS_PER_USER`, default 100); tasks per project (`FLOWE_MAX_TASKS_PER_PROJECT`, default 10,000); rate-limit overrides; work-limiter overrides; audit and activity log retention; log level |
+| Limits and logging | upload size limits; storage quota per user (`FLOWE_STORAGE_QUOTA_PER_USER_MB`, default 2048); projects owned per user (`FLOWE_MAX_OWNED_PROJECTS_PER_USER`, default 100); tasks per project (`FLOWE_MAX_TASKS_PER_PROJECT`, default 10,000); rate-limit overrides; work-limiter overrides; audit and activity log retention; log level (`FLOWE_LOG_LEVEL`, default `Information`) |
 | AGPL | the source code URL (see below) |
 
 ### Source code link (AGPL)
@@ -1700,13 +1710,14 @@ The AGPL license requires offering the source code to everyone who uses Flowe ov
 ### Running
 
 - **Startup sequence:**
-  1. Connect to the database as the owner role, retrying with growing delays.
-  2. Apply migrations.
-  3. Set up the runtime role: create it if needed, give it a new random password, apply the grants. Copy the log retention periods into `system_settings`.
-  4. Close the owner connection and open the connection pool as the runtime role.
-  5. Enter setup mode if needed, and log the setup code.
-  6. Start background jobs.
-  7. Start serving requests.
+  1. Check the settings, and refuse to start on an invalid value or on the development owner password outside a local public URL (see [Startup checks](#startup-checks)).
+  2. Connect to the database as the owner role, retrying with growing delays.
+  3. Apply migrations.
+  4. Set up the runtime role: create it if needed, give it a new random password, apply the grants. Copy the log retention periods into `system_settings`.
+  5. Close the owner connection and open the connection pool as the runtime role.
+  6. Enter setup mode if needed, and log the setup code.
+  7. Start background jobs.
+  8. Start serving requests.
 - **Upgrading:** `git pull && docker compose up -d --build`. Migrations apply automatically (§4.2).
 - **Health:** `/health` answers 200 when the database is reachable and migrations are applied, and 503 otherwise. Compose's health check runs `flowe healthcheck`, because the image has no shell or curl. The subcommand calls `http://localhost:8080/health` inside the container, so `/health` is exempt from the HTTPS redirect and from host-name filtering. It reveals nothing but the status code, so answering it under any host name and over plain HTTP is harmless.
 - **Logs:** structured JSON on standard output, each entry with a trace ID. The same ID is returned to clients as `traceId` in errors, which links a user's error report to the log (§14.6). Request logs record the method, route, status and duration — never query strings, bodies or secrets.
@@ -1796,7 +1807,7 @@ The plan follows §16.3, with two additions marked ➕.
 | 5 | Full board | As in §16.3, including the trash (soft delete becomes visible) and the activity log viewer |
 | 6 | Live | Hub, messages, cache updates, glide animations, popups, presence |
 | 7 | Tokens and MCP | Tokens with scopes, channel rules, the MCP server and tools for every existing feature. From here on, every slice includes its MCP tools (§16.1). |
-| 8 | Security and administration | As in §16.3, including re-authentication, and log retention with its cleanup job. Until then, both logs are kept in full. ➕ Setup gains 2FA enrolment; an existing Super Admin without 2FA is sent to enrolment by the normal rules. |
+| 8 | Security and administration | As in §16.3, including re-authentication, and log retention with its cleanup job. Until then, both logs are kept in full. Sign-in throttling is completed: the growing delays after wrong passwords, per username and IP address, and known devices, which the 2FA throttle uses too (see [Rate limiting](#20-rate-limiting)). ➕ Setup gains 2FA enrolment; an existing Super Admin without 2FA is sent to enrolment by the normal rules. |
 | 9 | OAuth for MCP | |
 | 10 | Remaining should-haves | Archive, board filters, My tasks, WIP limits |
 | 11 | Nice-to-haves | §15.3, including checklists and attachments. Their groundwork comes earlier: file storage arrives with avatars (step 4), and this document already designs both into the task model (lists, counters, count limits, trash behaviour). Adding them later therefore needs no restructuring (§2.4). |
@@ -1805,7 +1816,7 @@ The skeleton (increment 2) contains:
 
 - solution and projects, CI, Compose, database and migrations, with the owner and runtime database roles;
 - the unit of work with row locks and the lock-order check;
-- setup page and setup code; sign-in and sign-out with sessions, CSRF protection and per-IP rate limits;
+- setup page and setup code; sign-in and sign-out with sessions, CSRF protection and per-IP rate limits. Sign-in gives generic errors, hashes a password for unknown usernames too, and caps concurrent password hashing; the rest of sign-in throttling comes with step 8;
 - the app shell with header and themes, the "Source code" link, `LICENSE`, `CONTRIBUTING.md`, `CHANGELOG.md` and `docs/api.md`;
 - the OpenAPI → TypeScript pipeline;
 - test infrastructure: unit, integration with template databases, architecture, and a Playwright smoke test;

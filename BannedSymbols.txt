@@ -1,0 +1,21 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+//
+// APIs the build refuses (BannedApiAnalyzers, rule RS0030). One documentation ID per line,
+// followed by the reason the build reports.
+
+// The system clock. All code gets the current time from TimeProvider (ADR 0021).
+P:System.DateTime.Now;Use TimeProvider.GetUtcNow() instead (ADR 0021).
+P:System.DateTime.UtcNow;Use TimeProvider.GetUtcNow() instead (ADR 0021).
+P:System.DateTime.Today;Use TimeProvider.GetUtcNow() instead (ADR 0021).
+P:System.DateTimeOffset.Now;Use TimeProvider.GetUtcNow() instead (ADR 0021).
+P:System.DateTimeOffset.UtcNow;Use TimeProvider.GetUtcNow() instead (ADR 0021).
+M:System.Guid.CreateVersion7;Reads the system clock. Pass TimeProvider.GetUtcNow() to Guid.CreateVersion7(DateTimeOffset) instead (ADR 0021).
+
+// SQL built from strings. FromSql, SqlQuery and ExecuteSql turn interpolated values into parameters (ADR 0005).
+M:Microsoft.EntityFrameworkCore.RelationalQueryableExtensions.FromSqlRaw``1(Microsoft.EntityFrameworkCore.DbSet{``0},System.String,System.Object[]);Use FromSql with an interpolated string (ADR 0005).
+M:Microsoft.EntityFrameworkCore.RelationalDatabaseFacadeExtensions.SqlQueryRaw``1(Microsoft.EntityFrameworkCore.Infrastructure.DatabaseFacade,System.String,System.Object[]);Use SqlQuery with an interpolated string (ADR 0005).
+M:Microsoft.EntityFrameworkCore.RelationalDatabaseFacadeExtensions.ExecuteSqlRaw(Microsoft.EntityFrameworkCore.Infrastructure.DatabaseFacade,System.String,System.Object[]);Use ExecuteSql with an interpolated string (ADR 0005).
+M:Microsoft.EntityFrameworkCore.RelationalDatabaseFacadeExtensions.ExecuteSqlRaw(Microsoft.EntityFrameworkCore.Infrastructure.DatabaseFacade,System.String,System.Collections.Generic.IEnumerable{System.Object});Use ExecuteSql with an interpolated string (ADR 0005).
+M:Microsoft.EntityFrameworkCore.RelationalDatabaseFacadeExtensions.ExecuteSqlRawAsync(Microsoft.EntityFrameworkCore.Infrastructure.DatabaseFacade,System.String,System.Threading.CancellationToken);Use ExecuteSqlAsync with an interpolated string (ADR 0005).
+M:Microsoft.EntityFrameworkCore.RelationalDatabaseFacadeExtensions.ExecuteSqlRawAsync(Microsoft.EntityFrameworkCore.Infrastructure.DatabaseFacade,System.String,System.Object[]);Use ExecuteSqlAsync with an interpolated string (ADR 0005).
+M:Microsoft.EntityFrameworkCore.RelationalDatabaseFacadeExtensions.ExecuteSqlRawAsync(Microsoft.EntityFrameworkCore.Infrastructure.DatabaseFacade,System.String,System.Collections.Generic.IEnumerable{System.Object},System.Threading.CancellationToken);Use ExecuteSqlAsync with an interpolated string (ADR 0005).

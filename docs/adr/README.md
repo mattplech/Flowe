@@ -67,6 +67,8 @@ ADRs 0001–0031 were accepted together with the architecture document on 2026-1
 | [0029](0029-secret-links-carry-tokens-in-the-url-fragment.md) | Secret links carry their token in the URL fragment | Accepted |
 | [0030](0030-log-retention.md) | Log retention | Accepted |
 | [0031](0031-revoking-access-during-a-password-reset.md) | Revoking access during a password reset | Accepted |
+| [0032](0032-runtime-database-role-named-after-the-database.md) | Runtime database role named after the database | Accepted |
+| [0033](0033-development-database-passwords-only-for-local-use.md) | Development database passwords only for local use | Accepted |
 
 ## Adding an ADR
 

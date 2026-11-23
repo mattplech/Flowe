@@ -1,0 +1,16 @@
+<!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
+<!-- The layer rules that project references can't express (ADR 0001, ADR 0024). -->
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <PackageReference Include="TngTech.ArchUnitNET.xUnitV3" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\Flowe.Api\Flowe.Api.csproj" />
+    <ProjectReference Include="..\..\src\Flowe.Application\Flowe.Application.csproj" />
+    <ProjectReference Include="..\..\src\Flowe.Domain\Flowe.Domain.csproj" />
+    <ProjectReference Include="..\..\src\Flowe.Infrastructure\Flowe.Infrastructure.csproj" />
+    <ProjectReference Include="..\..\src\Flowe.Mcp\Flowe.Mcp.csproj" />
+    <ProjectReference Include="..\..\src\Flowe.Web\Flowe.Web.csproj" />
+  </ItemGroup>
+</Project>

@@ -1,0 +1,133 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+#
+# Every push and pull request (ADR 0025). Actions are pinned to commits; Dependabot updates them.
+
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  DOTNET_NOLOGO: true
+  DOTNET_CLI_TELEMETRY_OPTOUT: true
+
+jobs:
+  backend:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: global.json
+      - name: Restore from the lock files
+        run: dotnet restore Flowe.slnx --locked-mode
+      - name: Check formatting
+        run: dotnet format Flowe.slnx --verify-no-changes --no-restore
+      - name: Build (warnings are errors, vulnerable packages fail)
+        run: dotnet build Flowe.slnx --configuration Release --no-restore -p:OpenApiGenerateDocuments=false
+      - name: Test (integration tests use the runner's Docker)
+        run: >
+          dotnet test --solution Flowe.slnx --configuration Release --no-build
+          --results-directory TestResults --coverlet --coverlet-output-format cobertura
+      - name: Coverage summary
+        if: always()
+        run: |
+          python3 - <<'PY' >> "$GITHUB_STEP_SUMMARY"
+          import glob, xml.etree.ElementTree as ElementTree
+          print("| Coverage file | Lines | Branches |\n|---|---|---|")
+          for path in sorted(glob.glob("TestResults/*.cobertura*.xml")):
+              root = ElementTree.parse(path).getroot()
+              print(f"| {path} | {float(root.get('line-rate')):.1%} | {float(root.get('branch-rate')):.1%} |")
+          PY
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: coverage
+          path: TestResults/*.cobertura*.xml
+          if-no-files-found: ignore
+
+  frontend:
+    runs-on: ubuntu-24.04
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run format:check
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build
+      - name: Fail on a known vulnerability of any severity
+        run: npm audit --audit-level=info
+      - name: Fail if the generated route tree isn't committed
+        run: git diff --exit-code -- src/app/routeTree.gen.ts
+
+  contract:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: global.json
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - name: Regenerate the OpenAPI documents
+        run: dotnet build src/Flowe.Web/Flowe.Web.csproj --configuration Release
+      - name: Regenerate the TypeScript client
+        working-directory: web
+        run: |
+          npm ci
+          npm run api:generate
+      - name: Fail if anything generated differs from what is committed
+        run: git diff --exit-code -- web/openapi web/src/shared/api
+
+  e2e:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - name: Start the Compose stack on a clean machine, without a .env file
+        run: docker compose up --detach --build --wait
+      - name: Install Playwright and its browsers
+        working-directory: web
+        run: |
+          npm ci
+          npx playwright install --with-deps chromium firefox webkit
+      - name: Run the end-to-end tests
+        working-directory: web
+        run: npm run e2e
+      - name: Show the app's logs
+        if: failure()
+        run: docker compose logs
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: failure()
+        with:
+          name: playwright-report
+          path: |
+            web/playwright-report
+            web/test-results
+      - name: Stop the stack
+        if: always()
+        run: docker compose down --volumes
