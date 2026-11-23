@@ -1,0 +1,11 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+
+dist
+playwright-report
+test-results
+blob-report
+package-lock.json
+
+# Generated, and compared byte for byte in CI (ADR 0016)
+openapi
+src/**/*.gen.ts

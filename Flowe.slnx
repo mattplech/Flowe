@@ -1,0 +1,15 @@
+<!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Flowe.Api/Flowe.Api.csproj" />
+    <Project Path="src/Flowe.Application/Flowe.Application.csproj" />
+    <Project Path="src/Flowe.Domain/Flowe.Domain.csproj" />
+    <Project Path="src/Flowe.Infrastructure/Flowe.Infrastructure.csproj" />
+    <Project Path="src/Flowe.Mcp/Flowe.Mcp.csproj" />
+    <Project Path="src/Flowe.Web/Flowe.Web.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Flowe.Architecture.Tests/Flowe.Architecture.Tests.csproj" />
+    <Project Path="tests/Flowe.Integration.Tests/Flowe.Integration.Tests.csproj" />
+  </Folder>
+</Solution>

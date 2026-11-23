@@ -1,0 +1,11 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+#
+# For development only: publishes the database on the loopback address, so the backend can run
+# with `dotnet run` outside a container (see CONTRIBUTING.md):
+#
+#   docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d db
+
+services:
+  db:
+    ports:
+      - "127.0.0.1:5432:5432"

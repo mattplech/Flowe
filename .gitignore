@@ -1,0 +1,32 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+
+# Local configuration and secrets
+.env
+*.local.json
+
+# .NET build output
+bin/
+obj/
+TestResults/
+*.trx
+*.coverage
+*.cobertura.xml
+
+# The web app's build, copied into the image at build time
+src/Flowe.Web/wwwroot/
+
+# Node
+node_modules/
+web/dist/
+web/test-results/
+web/playwright-report/
+web/blob-report/
+web/playwright/.cache/
+
+# Editors and operating systems
+.vs/
+.idea/
+*.user
+*.suo
+.DS_Store
+Thumbs.db

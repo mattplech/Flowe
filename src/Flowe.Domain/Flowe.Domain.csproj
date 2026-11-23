@@ -1,0 +1,4 @@
+<!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
+<!-- Entities, value objects, rules, domain events and permission catalogs. References nothing but the BCL (ADR 0001). -->
+<Project Sdk="Microsoft.NET.Sdk">
+</Project>
