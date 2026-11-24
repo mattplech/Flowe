@@ -1,0 +1,19 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+using System.ComponentModel.DataAnnotations;
+using Microsoft.Extensions.Configuration;
+
+namespace Flowe.Infrastructure.RateLimiting;
+
+/// <summary>The per-user limits of the pipeline (architecture: Rate limiting), each changeable through its variable.</summary>
+public sealed class RateLimitOptions
+{
+    /// <summary>How many commands a user may send at once before the steady rate applies.</summary>
+    [ConfigurationKeyName("FLOWE_RATE_LIMIT_WRITES_BURST")]
+    [Range(1, 100_000)]
+    public int WritesBurst { get; init; } = 120;
+
+    [ConfigurationKeyName("FLOWE_RATE_LIMIT_WRITES_PER_SECOND")]
+    [Range(0.01, 10_000)]
+    public double WritesPerSecond { get; init; } = 3;
+}

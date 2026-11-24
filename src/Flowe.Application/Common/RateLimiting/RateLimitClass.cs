@@ -1,0 +1,13 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+namespace Flowe.Application.Common.RateLimiting;
+
+/// <summary>
+/// The per-user limits of the pipeline, counted across all channels (architecture: Rate limiting).
+/// The other classes of that table (board loads, searches, log queries, …) join with their operations.
+/// </summary>
+public enum RateLimitClass
+{
+    /// <summary>Every command of a signed-in user: a burst allowance that refills steadily.</summary>
+    Writes,
+}

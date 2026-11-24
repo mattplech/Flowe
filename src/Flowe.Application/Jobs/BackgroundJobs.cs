@@ -1,0 +1,17 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+using Flowe.Application.Accounts.CleanUpExpiredCredentials;
+
+namespace Flowe.Application.Jobs;
+
+/// <summary>The jobs the scheduler runs (architecture: Background jobs). The others join with their features.</summary>
+public static class BackgroundJobs
+{
+    public static IReadOnlyList<JobDefinition> All { get; } =
+    [
+        JobDefinition.For<CleanUpExpiredCredentials, CredentialCleanup>(
+            "Credential cleanup",
+            TimeSpan.FromHours(1),
+            new CleanUpExpiredCredentials()),
+    ];
+}

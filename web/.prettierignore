@@ -9,3 +9,4 @@ package-lock.json
 # Generated, and compared byte for byte in CI (ADR 0016)
 openapi
 src/**/*.gen.ts
+src/**/*.gen.css

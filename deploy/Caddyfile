@@ -4,5 +4,5 @@
 # certificate for FLOWE_DOMAIN and reaches the app over the Compose network (ADR 0026).
 
 {$FLOWE_DOMAIN} {
-	reverse_proxy app:8080
+	reverse_proxy flowe:8080
 }

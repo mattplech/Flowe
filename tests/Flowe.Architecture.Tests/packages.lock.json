@@ -245,14 +245,6 @@
           "Microsoft.Extensions.Options": "10.0.15"
         }
       },
-      "Microsoft.Extensions.Logging.Abstractions": {
-        "type": "Transitive",
-        "resolved": "10.0.15",
-        "contentHash": "s5xzXGWqqlmmThMnQ1rnmL7QLwbluB2JqX9NaK8C9HPuHzN7kfmiddTRbwts5rQssATkh2B18RrofjeUD8g14A==",
-        "dependencies": {
-          "Microsoft.Extensions.DependencyInjection.Abstractions": "10.0.15"
-        }
-      },
       "Microsoft.Extensions.Options": {
         "type": "Transitive",
         "resolved": "10.0.15",
@@ -499,23 +491,27 @@
       "flowe": {
         "type": "Project",
         "dependencies": {
-          "Flowe.Api": "[1.0.0, )",
-          "Flowe.Infrastructure": "[1.0.0, )",
-          "Flowe.Mcp": "[1.0.0, )",
+          "Flowe.Api": "[0.1.0, )",
+          "Flowe.Infrastructure": "[0.1.0, )",
+          "Flowe.Mcp": "[0.1.0, )",
+          "NetEscapades.AspNetCore.SecurityHeaders": "[1.3.1, )",
+          "Scrutor": "[7.0.0, )",
           "Serilog.AspNetCore": "[10.0.0, )"
         }
       },
       "flowe.api": {
         "type": "Project",
         "dependencies": {
-          "Flowe.Application": "[1.0.0, )",
+          "Flowe.Application": "[0.1.0, )",
           "Microsoft.AspNetCore.OpenApi": "[10.0.15, )"
         }
       },
       "flowe.application": {
         "type": "Project",
         "dependencies": {
-          "Flowe.Domain": "[1.0.0, )"
+          "Flowe.Domain": "[0.1.0, )",
+          "FluentValidation": "[12.2.0, )",
+          "Microsoft.Extensions.Logging.Abstractions": "[10.0.15, )"
         }
       },
       "flowe.domain": {
@@ -525,15 +521,17 @@
         "type": "Project",
         "dependencies": {
           "EFCore.NamingConventions": "[10.0.1, )",
-          "Flowe.Application": "[1.0.0, )",
-          "Flowe.Domain": "[1.0.0, )",
-          "Npgsql.EntityFrameworkCore.PostgreSQL": "[10.0.4, )"
+          "Flowe.Application": "[0.1.0, )",
+          "Flowe.Domain": "[0.1.0, )",
+          "MyCSharp.HttpUserAgentParser": "[3.1.6, )",
+          "Npgsql.EntityFrameworkCore.PostgreSQL": "[10.0.4, )",
+          "zxcvbn-core": "[7.0.92, )"
         }
       },
       "flowe.mcp": {
         "type": "Project",
         "dependencies": {
-          "Flowe.Application": "[1.0.0, )"
+          "Flowe.Application": "[0.1.0, )"
         }
       },
       "EFCore.NamingConventions": {
@@ -546,6 +544,12 @@
           "Microsoft.EntityFrameworkCore.Relational": "[10.0.1, 11.0.0)",
           "Microsoft.Extensions.DependencyInjection.Abstractions": "10.0.1"
         }
+      },
+      "FluentValidation": {
+        "type": "CentralTransitive",
+        "requested": "[12.2.0, )",
+        "resolved": "12.2.0",
+        "contentHash": "DR3lFbdnKucaaj1/8zMNOACMz/64igzox1yVZSFVsLxYB5mxAB+wFP1WZ8fjwrZnbU1KA1DoMzHKYKxUfuZ4wQ=="
       },
       "Microsoft.AspNetCore.OpenApi": {
         "type": "CentralTransitive",
@@ -568,6 +572,30 @@
           "Microsoft.Extensions.Logging": "10.0.15"
         }
       },
+      "Microsoft.Extensions.Logging.Abstractions": {
+        "type": "CentralTransitive",
+        "requested": "[10.0.15, )",
+        "resolved": "10.0.15",
+        "contentHash": "s5xzXGWqqlmmThMnQ1rnmL7QLwbluB2JqX9NaK8C9HPuHzN7kfmiddTRbwts5rQssATkh2B18RrofjeUD8g14A==",
+        "dependencies": {
+          "Microsoft.Extensions.DependencyInjection.Abstractions": "10.0.15"
+        }
+      },
+      "MyCSharp.HttpUserAgentParser": {
+        "type": "CentralTransitive",
+        "requested": "[3.1.6, )",
+        "resolved": "3.1.6",
+        "contentHash": "PmGxCD5U5zSEVKzxvzdsCTLppBDFH/ExsK7Sqeom5CwBvjEFDit3AamiQvAOnkaVSQQWBQ9hba8gHfXNyxWmXQ==",
+        "dependencies": {
+          "Microsoft.Extensions.DependencyInjection.Abstractions": "8.0.2"
+        }
+      },
+      "NetEscapades.AspNetCore.SecurityHeaders": {
+        "type": "CentralTransitive",
+        "requested": "[1.3.1, )",
+        "resolved": "1.3.1",
+        "contentHash": "wccVMVSGq9nQ43SjJl1s/VaAo+iWauJYWiZy/Hkvszk2vCQdq7aRn7GL3LTBMsnHuI13JRMfCi9Lk8747+njUg=="
+      },
       "Npgsql.EntityFrameworkCore.PostgreSQL": {
         "type": "CentralTransitive",
         "requested": "[10.0.4, )",
@@ -577,6 +605,16 @@
           "Microsoft.EntityFrameworkCore": "[10.0.15, 11.0.0)",
           "Microsoft.EntityFrameworkCore.Relational": "[10.0.15, 11.0.0)",
           "Npgsql": "10.0.4"
+        }
+      },
+      "Scrutor": {
+        "type": "CentralTransitive",
+        "requested": "[7.0.0, )",
+        "resolved": "7.0.0",
+        "contentHash": "wHWaroody48jnlLoq/REwUltIFLxplXyHTP+sttrc8P7+jkiVqf38afDidJNv4qgD/6zz2NKOYg06xLZ1bG7wQ==",
+        "dependencies": {
+          "Microsoft.Extensions.DependencyInjection.Abstractions": "10.0.0",
+          "Microsoft.Extensions.DependencyModel": "10.0.0"
         }
       },
       "Serilog.AspNetCore": {
@@ -593,6 +631,12 @@
           "Serilog.Sinks.Debug": "3.0.0",
           "Serilog.Sinks.File": "7.0.0"
         }
+      },
+      "zxcvbn-core": {
+        "type": "CentralTransitive",
+        "requested": "[7.0.92, )",
+        "resolved": "7.0.92",
+        "contentHash": "3CKGKJe4SnFrks38EuF4iq1DT6IqsyNu/zMQp9GOpaipb7qdZndjjTXQa1/dkNh/OoxD0/aTcIBrRrbD4ALeGQ=="
       }
     }
   }

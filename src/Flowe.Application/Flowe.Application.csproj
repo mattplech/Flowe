@@ -2,6 +2,18 @@
 <!-- Use cases, authorization, validation, ports and DTOs. Never references EF Core, ASP.NET Core or Infrastructure (ADR 0001). -->
 <Project Sdk="Microsoft.NET.Sdk">
   <ItemGroup>
+    <PackageReference Include="FluentValidation" />
+    <!-- The logging decorator of the pipeline, and the setup code in the log (architecture: Application core). -->
+    <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\Flowe.Domain\Flowe.Domain.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="Flowe.Application.Tests" />
+    <!-- NSubstitute creates doubles of internal ports in the unit tests. -->
+    <InternalsVisibleTo Include="DynamicProxyGenAssembly2" />
   </ItemGroup>
 </Project>

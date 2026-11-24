@@ -38,7 +38,7 @@ Run from the repository root:
 
 ```sh
 dotnet build Flowe.slnx               # also writes web/openapi/flowe-v1.json
-dotnet test --solution Flowe.slnx     # architecture and integration tests; needs Docker
+dotnet test --solution Flowe.slnx     # unit, architecture and integration tests; needs Docker
 dotnet format Flowe.slnx              # fixes formatting; CI checks it with --verify-no-changes
 ```
 
@@ -61,20 +61,42 @@ npm run build
 
 ### End-to-end tests
 
-The Playwright tests run against the app as Compose builds it from source:
+The Playwright tests run against the app as Compose builds it from source. Every browser signs in from the same address, so the per-IP limit on signing in is raised for them.
+
+Linux:
 
 ```sh
+export FLOWE_RATE_LIMIT_ANONYMOUS_PER_MINUTE=1000 FLOWE_LOG_FORMAT=json
 docker compose up --detach --build --wait
 cd web
 npx playwright install    # once, to download the browsers
 npm run e2e
 cd ..
-docker compose down
+docker compose down --volumes
 ```
+
+Windows:
+
+```bat
+set "FLOWE_RATE_LIMIT_ANONYMOUS_PER_MINUTE=1000" && set "FLOWE_LOG_FORMAT=json"
+docker compose up --detach --build --wait
+cd web
+npx playwright install
+npm run e2e
+cd ..
+docker compose down --volumes
+```
+
+Settings can also go in the `.env` file in the repository root, which Compose reads.
+
+- The tests reach the app on the port Compose publishes it on: `FLOWE_HTTP_PORT` from the environment, otherwise from `.env`, otherwise 8080 ([web/playwright.config.ts](web/playwright.config.ts)).
+- The first test completes setup through the setup page, with the setup code it reads from `docker compose logs flowe`. Against a stack that is already set up, it is skipped, and the other tests sign in with the account it created ([web/e2e/superAdmin.ts](web/e2e/superAdmin.ts)). A stack set up in any other way, such as by hand in a browser, doesn't have that account, so the sign-in tests fail. `docker compose down --volumes` deletes the database, so the next run starts from setup again.
+- To keep a stack of your own untouched, run the tests against a separate one: set `COMPOSE_PROJECT_NAME` (for example `flowe-e2e`) and `FLOWE_HTTP_PORT` in the environment, for both the `docker compose` commands and `npm run e2e`.
+- The tests fail on any accessibility violation axe finds, and on any Content Security Policy violation the browser reports.
 
 ## Running the app
 
-**The whole stack**, as users run it: `docker compose up --build`, then open <http://localhost:8080>. No `.env` file is needed; [.env.example](.env.example) lists every setting and its default.
+**The whole stack**, as users run it: `docker compose up --build`, then open <http://localhost:8080>. No `.env` file is needed; [.env.example](.env.example) lists every setting and its default. The first visit opens the setup page, which asks for the setup code from the log: `docker compose logs flowe | grep SETUP`.
 
 **While developing**, with hot reload:
 
@@ -91,6 +113,8 @@ docker compose down
    ```sh
    dotnet run --project src/Flowe.Web
    ```
+
+   Until setup is complete, its console shows the setup code at every start. The console shows the log as text; the image logs JSON unless `FLOWE_LOG_FORMAT=text` is set.
 
 3. Start the web app at <http://localhost:5173>. Vite forwards `/api`, `/hubs`, `/mcp`, `/oauth`, `/.well-known` and `/health` to the backend, so the browser sees one origin, as in production:
 
@@ -114,7 +138,9 @@ These files are generated, committed, and compared in CI, which fails when they 
 |---|---|
 | `web/openapi/flowe-v1.json` | `dotnet build`: the OpenAPI document of REST API version 1 |
 | `web/src/shared/api/schema.gen.ts` | `npm run api:generate` in `web/`, after the OpenAPI document changes |
+| `web/src/shared/api/limits.gen.ts` | `npm run api:generate` in `web/`: the text limits of the request fields, for forms |
 | `web/src/app/routeTree.gen.ts` | `npm run dev` or `npm run build` in `web/`, after routes change |
+| `web/src/shared/tokens/tokens.gen.css` | `npm run dev` or `npm run build` in `web/`, after the design tokens in `tokens.ts` change |
 
 Never edit them by hand.
 
@@ -133,18 +159,20 @@ The conventions are described once, in the architecture's [Code quality and conv
 ## Proposing changes
 
 - **Requirements come first.** A feature, endpoint, setting, permission or dependency that the requirements don't describe is proposed in an issue and written into [docs/requirements.md](docs/requirements.md) before it is built (§2.2).
-- **Design decisions are recorded** in an ADR, in the same change. Accepted ADRs aren't rewritten; a changed decision gets a new ADR that supersedes the old one. The [ADR index](docs/adr/README.md) explains the format.
+- **Design decisions are recorded** in an ADR, in the same change. Accepted ADRs aren't rewritten. A changed decision gets a new ADR: when it replaces only part of the old one, the old one stays Accepted and gets a dated **Revised** line linking the new ADR; when it replaces all of it, the old one becomes *Superseded*, with the date. A correction that leaves the decision as it was is made in place and dated in a **Revised** line. [Changing an accepted ADR](docs/adr/README.md#changing-an-accepted-adr) has the details.
 - **Changes are vertical slices** (§2.3): one feature through every layer, with its migration, tests and documentation.
 - **A change is done** when it meets the definition of done (§2.5): it works in the UI and through the REST API, authorization is tested, every CI job passes, and the documentation matches the code.
 - **Workflow:** work on a branch and open a pull request against `main`. Every CI job must pass before a pull request is merged, and a review checks the change against the requirements and the architecture.
 
 ## Troubleshooting
 
-**`docker compose up` reports that port 8080 is not available.** Another program uses the port, or, on Windows, the port is in a range the system reserves (`netsh interface ipv4 show excludedportrange protocol=tcp` lists them). Publish the app on another port, e.g. `FLOWE_HTTP_PORT=8480`, in `.env` or the environment. The end-to-end tests follow the same variable.
+**`docker compose up` reports that port 8080 is not available.** Another program uses the port, or, on Windows, the port is in a range the system reserves (`netsh interface ipv4 show excludedportrange protocol=tcp` lists them). Publish the app on another port, e.g. `FLOWE_HTTP_PORT=8480`, in `.env` or the environment. The end-to-end tests read the same variable, from either place.
 
 **Integration tests fail to start a container.** Docker isn't running, or the current user can't reach it.
 
 **The app stops with "FLOWE_DB_PASSWORD is still the development password".** The public URL isn't a local address, so the published default password isn't accepted (ADR 0033). Set `FLOWE_DB_PASSWORD`; for an existing database, change the owner's password in PostgreSQL too, as the README describes.
+
+**The end-to-end sign-in tests fail with "The username or password is wrong."** The stack was set up with an account other than the one the setup test creates, for example by hand in a browser. The setup test skips any stack that is already set up, so that account is never created. Run the tests against a new stack: `docker compose down --volumes` deletes the database and all of its data, or a separate `COMPOSE_PROJECT_NAME` leaves the existing stack untouched ([End-to-end tests](#end-to-end-tests)).
 
 **A database created before a change to `deploy/postgres-init/` doesn't have it.** The init scripts run only when the database volume is created. A development database without data worth keeping can be recreated with `docker compose down --volumes`, which deletes all of its data.
 

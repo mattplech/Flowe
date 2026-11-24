@@ -20,15 +20,15 @@ Every ADR has the same sections:
 | **Alternatives considered** | Other options and why they weren't chosen |
 | **Consequences** | What becomes easier or harder as a result |
 
-The header lists the status, the date and related sections. In it, `§` + number always refers to a section of [requirements.md](../requirements.md); architecture sections are linked by name.
+The header lists the status, the date, any revisions and related sections. In it, `§` + number always refers to a section of [requirements.md](../requirements.md); architecture sections are linked by name.
 
 ## Statuses
 
 | Status | Meaning |
 |---|---|
 | Proposed | Written and under review. Edited in place, so that it always reads as a new record: no revision notes, and no "earlier version" among the alternatives. An option that was dropped during review is listed as an alternative with the reason. |
-| Accepted | Approved. From now on it isn't rewritten: a changed decision gets a new ADR that supersedes it. |
-| Superseded by NNNN | Replaced by a later ADR, kept for history. |
+| Accepted | Approved. From now on its decision isn't rewritten; see [Changing an accepted ADR](#changing-an-accepted-adr). It stays Accepted when a later ADR replaces only part of it. |
+| Superseded by NNNN | Replaced as a whole by a later ADR, kept for history. |
 
 ADRs 0001–0031 were accepted together with the architecture document on 2026-11-22.
 
@@ -69,6 +69,19 @@ ADRs 0001–0031 were accepted together with the architecture document on 2026-1
 | [0031](0031-revoking-access-during-a-password-reset.md) | Revoking access during a password reset | Accepted |
 | [0032](0032-runtime-database-role-named-after-the-database.md) | Runtime database role named after the database | Accepted |
 | [0033](0033-development-database-passwords-only-for-local-use.md) | Development database passwords only for local use | Accepted |
+| [0034](0034-content-security-policy-allows-inline-styles.md) | The Content Security Policy allows inline styles | Accepted |
+| [0035](0035-readable-text-logs-as-an-option.md) | Readable text logs as an option | Accepted |
+| [0036](0036-password-strength-estimated-with-zxcvbn.md) | Password strength estimated with zxcvbn | Accepted |
+
+## Changing an accepted ADR
+
+Every change to an accepted ADR is dated in its header, so a reader can tell what it said when.
+
+- **A correction that leaves the decision as it was,** such as a renamed identifier, is made in place. A **Revised** line in the header gives the date and the change.
+- **A decision replaced in part** by a later ADR keeps its text and its status, Accepted. A **Revised** line gives the date, names the part that was replaced and links the new ADR, e.g. `- **Revised:** 2026-11-24 (password rules: … ADR 0036 records that decision)`. The new ADR lists the old one under **Related**.
+- **A decision replaced as a whole** gets a new ADR. The old one keeps its text; its status becomes `Superseded by NNNN (date)`, and its row in the index says so. The new ADR lists the old one under **Related**.
+
+Each revision gets a **Revised** line of its own, the oldest first.
 
 ## Adding an ADR
 

@@ -29,6 +29,15 @@
     <IsPackable>false</IsPackable>
   </PropertyGroup>
 
+  <PropertyGroup Label="Version and source">
+    <!-- The app's version; releases are tagged v<Version> (architecture: Documentation). -->
+    <Version>0.1.0</Version>
+    <!-- The AGPL "Source code" link points here, at the commit the SDK records in the version
+         when it builds from a Git checkout (architecture: Source code link). -->
+    <RepositoryUrl>https://github.com/mattplech/Flowe</RepositoryUrl>
+    <GenerateRepositoryUrlAttribute>true</GenerateRepositoryUrlAttribute>
+  </PropertyGroup>
+
   <ItemGroup>
     <AdditionalFiles Include="$(MSBuildThisFileDirectory)BannedSymbols.txt" />
   </ItemGroup>

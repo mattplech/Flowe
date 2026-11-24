@@ -1,0 +1,8 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+using Flowe.Application.Common.Requests;
+
+namespace Flowe.Application.Setup.GetSystemStatus;
+
+/// <summary>What the web app needs before anyone signs in: whether setup is required, the source code link, and the password strength threshold.</summary>
+public sealed record GetSystemStatus : IQuery<SystemStatus>, IAnonymousRequest;

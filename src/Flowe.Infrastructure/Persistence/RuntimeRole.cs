@@ -37,6 +37,19 @@ internal static class RuntimeRole
             IF to_regclass('public."__EFMigrationsHistory"') IS NOT NULL THEN
                 EXECUTE format('REVOKE INSERT, UPDATE, DELETE ON "__EFMigrationsHistory" FROM %I', runtime_role);
             END IF;
+
+            -- The audit log is append-only. Its trigger refuses deletes of recent entries as well,
+            -- and only the table's owner could disable the trigger (ADR 0027).
+            IF to_regclass('public.audit_log') IS NOT NULL THEN
+                EXECUTE format('REVOKE UPDATE ON audit_log FROM %I', runtime_role);
+            END IF;
+
+            -- The one settings row is the owner's to create. The runtime role changes only the
+            -- columns the app itself changes; the log retention periods will stay the owner's.
+            IF to_regclass('public.system_settings') IS NOT NULL THEN
+                EXECUTE format('REVOKE INSERT, UPDATE, DELETE ON system_settings FROM %I', runtime_role);
+                EXECUTE format('GRANT UPDATE (setup_completed_at) ON system_settings TO %I', runtime_role);
+            END IF;
         END
         $$
         """;

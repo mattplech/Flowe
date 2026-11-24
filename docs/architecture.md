@@ -1,7 +1,7 @@
 # Flowe — Architecture
 
 **Status:** Accepted (2026-11-22)
-**Last updated:** 2026-11-22
+**Last updated:** 2026-11-23
 
 This document describes how Flowe is built: its structure, how requests flow through it, and how each concern (authorization, real-time updates, ordering, and so on) works. *Why* each option was chosen over the alternatives is recorded in the [Architecture Decision Records](adr/README.md). *What* Flowe must do is specified in [requirements.md](requirements.md).
 
@@ -170,7 +170,7 @@ flowchart BT
 | Project | May reference | Must not use (checked by the compiler or architecture tests) |
 |---|---|---|
 | Flowe.Domain | BCL only | any other project or package |
-| Flowe.Application | Domain; FluentValidation | EF Core, ASP.NET Core, SignalR, MCP SDK, Identity, Infrastructure |
+| Flowe.Application | Domain; FluentValidation; Microsoft.Extensions.Logging.Abstractions | EF Core, ASP.NET Core, SignalR, MCP SDK, Identity, Infrastructure |
 | Flowe.Infrastructure | Application, Domain; EF Core, Npgsql, Identity, OpenIddict core and its EF Core stores, ImageSharp, Markdig | Api, Mcp, Web |
 | Flowe.Api | Application; ASP.NET Core, SignalR, OpenIddict's ASP.NET Core server and validation integration | Infrastructure, Domain, OpenIddict's EF Core stores |
 | Flowe.Mcp | Application; MCP SDK | Infrastructure, Domain |
@@ -309,7 +309,7 @@ Authorization runs before validation. A caller who can't see a project gets 404,
   | `Conflict`, `ConcurrencyConflict` | 409 |
   | `RateLimited` | 429 |
   | `Busy` | 503, with `Retry-After` |
-- Codes are stable, dotted and lower-case: `task.not_found`, `project.key_unavailable`, `project.limit_reached`, `project.task_limit_reached`, `column.name_in_trash`, `file.quota_exceeded`, `concurrency.conflict`, `access.channel_not_allowed`, `access.outside_credential_scope`, `access.read_only_credential`, `auth.two_factor_enrolment_required`, `auth.reauthentication_required`, `rate_limit.exceeded`, `server.busy`. They are defined in one catalog in Application and published in the OpenAPI document.
+- Codes are stable, dotted and lower-case: `task.not_found`, `project.key_unavailable`, `project.limit_reached`, `project.task_limit_reached`, `column.name_in_trash`, `file.quota_exceeded`, `concurrency.conflict`, `access.channel_not_allowed`, `access.outside_credential_scope`, `access.read_only_credential`, `auth.two_factor_enrolment_required`, `auth.reauthentication_required`, `auth.sign_in_failed`, `csrf.token_invalid`, `csrf.cross_origin`, `setup.required`, `request.malformed`, `rate_limit.exceeded`, `server.busy`, `server.error`. They are defined in one catalog in Application (`Errors`) and published in the OpenAPI document, as the values of the `code` field of every error response. Domain rules that refuse an operation return their own code, which must be in the catalog; the catalog decides its kind.
 - REST turns errors into Problem Details (see [REST API](#15-rest-api)); MCP turns them into tool results that tell the agent what to do differently (see [MCP server](#17-mcp-server)).
 
 ### Actor and request context
@@ -507,7 +507,7 @@ Disabling 2FA, regenerating recovery codes, changing the password and deleting o
 | `ProjectRole` | Name, rank, permissions | Built-in roles can't change |
 | Credentials | `Session`, `PendingSignIn`, `AccessToken`, `InviteLink`, `ResetLink`, `RecoveryCode`, `OAuthConnection`; tokens and connections with their `CredentialScope` | Single use, expiry, maximum lifetimes, failure counts |
 | `SystemSettings` | Registration mode, global 2FA requirement, audit and activity log retention (copied from the configuration at startup), setup completion time | Setup completes only once; retention periods within their range |
-| Records | `ActivityLogEntry`, `AuditLogEntry` | Append-only |
+| Records | `ActivityLogEntry`, `AuditLogEntry`. They live in Application, next to the recorders that write them from the actor context, because their channel is the actor's. | Append-only |
 | `ColumnSortPreference` | User, column, sort mode | |
 
 The C# type for tasks is `TaskItem`, because `Task` would clash with `System.Threading.Tasks.Task` in nearly every async signature. Everywhere else — tables, API, events, UI — it is "task", as in the glossary.
@@ -630,6 +630,7 @@ The app uses two PostgreSQL roles (§14.3):
   3. applies the grants from one idempotent script in Infrastructure, so tables added by a migration are covered at once. The runtime role may read the migration history, for the health check, but not change it.
 
   Then the app closes the owner connection and opens its pool as the runtime role.
+- **Both roles sign in with a password.** The connections turn GSSAPI (Kerberos) encryption off: the image has no Kerberos library, and Npgsql's attempt to load one would print an error at every connection. TLS to the database isn't affected.
 - **What this protects against:** an SQL injection or a bug runs with the runtime role's rights. It can't disable or drop the audit trigger (only a table's owner can), truncate a table, change the schema, or shorten log retention. The claims in [Retention](#retention-103) rely on this.
 - **What it doesn't protect against:** code running inside the app process. That code can read the owner password from the environment. Protection against it is out of scope; it means the server is already compromised.
 - **Tests:** integration tests start the app the same way, and a test checks that the runtime role is refused `UPDATE` and young-row `DELETE` on the audit log, `TRUNCATE`, `ALTER TABLE`, `UPDATE` of the retention columns, and `INSERT` and `DELETE` on `system_settings`.
@@ -681,10 +682,11 @@ Tasks, columns, tags and projects carry two counters; checklist items carry a `v
   | Adding a tag to a task | The tag with `FOR SHARE`, so it can't be deleted meanwhile; then the task |
   | Field edits and other list edits on a task | The task |
   | Demoting, deactivating or deleting a Super Admin | The active Super Admin user rows (see [Authentication](#13-authentication)) |
+  | Completing setup | A transaction-scoped advisory lock (`pg_advisory_xact_lock`), outside the row lock order: setup takes no other lock, and nothing else takes this one. The `system_settings` row has no level of its own. |
   | Creating a project, ownership changes, uploads | The user row of the owner or uploader, for the project limit and the storage quota (see [Domain model](#7-domain-model)) |
 
-- **How code takes locks:** repository methods that load for a change lock what they load (`GetForMoveAsync` locks the task's current column, the target column and the task). The unit of work records the lowest level locked so far and throws if a request locks out of order. Tests therefore fail on a wrong order, long before it could deadlock in production.
-- **A lock timeout** of 5 seconds per transaction turns a stuck lock into a `server.busy` error instead of a hanging request.
+- **How code takes locks:** repository methods that load for a change lock what they load (`GetForMoveAsync` locks the task's current column, the target column and the task). EF Core has no locking clause, so a query asks for one with `ForNoKeyUpdate(level)` or `ForShare(level)`; an interceptor appends the clause, refuses a lock outside a transaction, and records the lowest level locked so far, throwing if a request locks out of order. Tests therefore fail on a wrong order, long before it could deadlock in production. A locking query must not join other tables, whose rows the clause would lock too.
+- **A lock timeout** of 5 seconds per transaction (`SET LOCAL lock_timeout`, set when the unit of work begins its transaction) turns a stuck lock into a `server.busy` error instead of a hanging request.
 - **What locks make unnecessary:**
   - retries: no request is ever repeated with fresh data;
   - a database-generated `revision`: it is incremented in memory on the locked row, so two updates can't produce the same number;
@@ -780,7 +782,7 @@ The design is described in [ADR 0006](adr/0006-domain-events-and-transactional-l
   - `actor_rank` and `target_rank`: the system ranks at the moment of the event (see Visibility below);
   - old and new values where relevant.
 - **No project content:** only identifiers and project metadata.
-- **Append-only:** the application has no way to edit entries, and a database trigger rejects every `UPDATE`. The trigger also rejects every `DELETE` except of entries older than the audit log retention period (see Retention below). The runtime database role has no `UPDATE` or `TRUNCATE` right on the table and can't disable the trigger (see [Database roles](#database-roles)). There are no foreign keys, so entries survive project deletion and account anonymization unchanged.
+- **Append-only:** the application has no way to edit entries, and a database trigger rejects every `UPDATE`. The trigger also rejects every `DELETE` except of entries older than the audit log retention period (see Retention below). Until retention arrives with step 8 of the [Delivery plan](#31-delivery-plan), it rejects every `DELETE`. The runtime database role has no `UPDATE` or `TRUNCATE` right on the table and can't disable the trigger (see [Database roles](#database-roles)). There are no foreign keys, so entries survive project deletion and account anonymization unchanged.
 - **What writes entries:**
   - changes, through their domain events;
   - read operations that use a system permission (listing users, …), through the authorization decorator, before the operation runs and in their own transaction;
@@ -842,9 +844,13 @@ The design is described in [ADR 0006](adr/0006-domain-events-and-transactional-l
 
 The design is described in [ADR 0012](adr/0012-two-factor-authentication-on-aspnet-core-identity.md).
 
-- **Two records per user:** Infrastructure has an Identity account that shares its ID with the Domain `User`. Identity provides password hashing (PBKDF2), password validation and the 2FA flag. Its own cookie sign-in isn't used.
+- **Two records per user:** Infrastructure has an Identity account (`accounts`) that shares its ID with the Domain `User`. Identity provides password hashing (PBKDF2), password validation and the 2FA flag. Its own cookie sign-in isn't used. Until 2FA arrives (step 8), the account holds only the password hash, which Identity's `PasswordHasher` computes; the 2FA fields and token providers join it then.
+- **Password hashing runs under the work limiter** (see [Rate limiting](#20-rate-limiting)), and before any lock is taken, so a slow hash never holds a database lock.
 - **No email** anywhere (§6.1). **Account lockout is disabled** (§6.4); throttling replaces it (see [Rate limiting](#20-rate-limiting)).
-- **Password policy:** 12–128 characters, no composition rules, not equal to or containing the username, and not on an offline list of common passwords. The list is a permissively licensed one (such as SecLists), filtered to entries of 12+ characters and embedded in the application.
+- **Password policy:** 12–128 characters, no composition rules, not equal to or containing the username, and not easy to guess ([ADR 0036](adr/0036-password-strength-estimated-with-zxcvbn.md)):
+  - zxcvbn estimates the guesses a password needs, offline, and scores it from 0 to 4. It recognises common passwords, dictionary words, names, keyboard runs, repeats, sequences, dates and l33t spellings. Below the score set by `FLOWE_PASSWORD_MIN_STRENGTH` (2, 3 or 4; by default 3, about 10⁸ guesses) the password is refused with the field error `too_weak`.
+  - The username, each word of the display name, and "flowe" are passed to zxcvbn as words tied to the account, so a password built from them scores lower.
+  - Infrastructure implements the Application port `IPasswordStrength` with `zxcvbn-core`. The web app runs zxcvbn-ts with the same words, and the threshold from the system status (`passwordMinStrength`), and shows a strength meter with zxcvbn's hints while the password is typed. It loads the dictionaries only then, and doesn't block sending: the server's check decides.
 - **Usernames** are unique regardless of letter case. An anonymized account has no username, which frees the name immediately (§6.9).
 - **Old usernames as sign-in aliases** (§6.1): a `username_claims` table holds every name in use, keyed by the lower-case name: each account's current username, and old usernames with the account and an expiry 30 days after the change. Its primary key makes a name unique across both, so registration, renaming and the alias can't collide, even at the same moment.
   - Sign-in looks the name up in `username_claims`, so an old name finds the account. After signing in with an old name, the web app shows the new one.
@@ -950,7 +956,9 @@ The design is described in [ADR 0013](adr/0013-oauth-authorization-server-for-mc
 - **Setup** (§6.2):
   - On startup, while setup hasn't been completed, the app generates a code (`XXXX-XXXX-XXXX`, 60 bits) and writes it to the log in a clearly marked block. Each restart in setup mode generates a new one.
   - `GET /api/v1/system/status` reports that setup is required. All other API endpoints answer 409 `setup.required`, and the web app redirects to `/setup`.
-  - Completing setup creates the Super Admin and records the completion in one transaction, under a database lock so that two simultaneous attempts can't both succeed. Setup mode can never return.
+  - Completing setup creates the Super Admin and records the completion in one transaction, under a database lock so that two simultaneous attempts can't both succeed (see [Concurrency](#9-concurrency)). Setup mode can never return.
+  - Only the code's hash is kept, in memory. It is compared regardless of letter case, spaces and hyphens. The code uses Crockford's Base32 alphabet, which leaves out letters that are easily confused.
+  - After setup, the new Super Admin signs in on the normal sign-in page (§6.2).
 - **Registration** (§6.3): invite-only (the default) or open.
   - Invite links look like `/register#invite=<token>`, with a 256-bit token stored as a hash. They are single-use and expire after 1–30 days.
   - When the page opens, it checks whether the invite is still valid (rate-limited per IP). The invite is consumed only when the account is created, in the same transaction.
@@ -1089,7 +1097,7 @@ The design is described in [ADR 0015](adr/0015-rest-api-conventions-and-versioni
   - `deprecated` flags in the old version's OpenAPI document;
   - `Deprecation` and `Sunset` headers on every response of the old version.
 - **The old version is kept for at least 6 months** after the deprecation notice, then its folder is deleted. The web app uses the newest version and moves first.
-- **Not versioned:** the hub and its messages, and the authentication endpoints the web app's sign-in uses. Only the web app uses them, and it is always deployed together with the server.
+- **Not versioned:** the hub and its messages, and the authentication endpoints the web app's sign-in uses (`/api/v1/auth/…` and `/api/v1/session`, in `Flowe.Api/Authentication/`). Only the web app uses them, and it is always deployed together with the server. They appear in the OpenAPI document so the web app's types are generated like all others.
 
 ### Resources
 
@@ -1147,7 +1155,7 @@ Errors use Problem Details (RFC 9457):
 
 The design is described in [ADR 0016](adr/0016-openapi-and-typescript-client-generation.md).
 
-1. **The document** is produced by ASP.NET Core's built-in OpenAPI support (OpenAPI 3.1), including the XML documentation comments. Small transformers add:
+1. **The document** is produced by ASP.NET Core's built-in OpenAPI support (OpenAPI 3.1), including the XML documentation comments, whose line breaks are normalized so the document is the same on every platform. It lists no `servers`, because the generator would take them from the request's `Host` header; paths are relative to wherever the document was fetched from. Small transformers add:
    - the partial-update fields;
    - the error-code list and Problem Details schemas;
    - authentication schemes;
@@ -1156,7 +1164,7 @@ The design is described in [ADR 0016](adr/0016-openapi-and-typescript-client-gen
 2. **At build time,** one document per API version is written to `web/openapi/` (`flowe-v1.json`, later `flowe-v2.json`) whenever `Flowe.Web` builds. The startup code notices when the generator runs it and skips database work and background jobs. Documents of frozen versions must not change (see [REST API](#15-rest-api)).
 3. **The client code** is generated in the frontend, from the newest version's document only:
    - `npm run api:generate` runs `openapi-typescript` and writes `web/src/shared/api/schema.gen.ts`;
-   - a small script writes `limits.gen.ts`, the text limits for form fields.
+   - a small script (`web/scripts/generate-limits.ts`) writes `limits.gen.ts`, the text limits for form fields, from the `minLength` and `maxLength` the document gives each request field. Requests publish them with `Length` and `MaxLength` attributes whose values are the Domain's constants.
 4. **Requests** go through `openapi-fetch`, with one middleware that:
    - adds the CSRF header;
    - turns errors into typed Problem Details;
@@ -1352,7 +1360,7 @@ This section summarises how Flowe protects itself, organised by threat. Details 
 
 | Threat | Measures |
 |---|---|
-| Password guessing | Per-IP and per-username throttling with growing delays; known devices counted per device; common-password list; slow password hashing; generic error messages; unknown usernames take as long as known ones |
+| Password guessing | Per-IP and per-username throttling with growing delays; known devices counted per device; password strength estimate; slow password hashing; generic error messages; unknown usernames take as long as known ones |
 | Guessing 2FA codes | Per-user throttling up to 1 hour, stored in the database; a pending sign-in, kept on the server, ends after 5 wrong codes or 5 minutes; codes can't be reused; the user is warned after their next sign-in |
 | Stolen session cookie | `HttpOnly`, `Secure`, `__Host-` prefix; sessions visible and revocable at any time; 30-day absolute expiry; re-authentication before creating credentials or invite links, changing 2FA, signing out other sessions, using system access to projects, and destructive or administrative actions |
 | Passwords sent over plain HTTP | When the public URL is HTTPS, plain-HTTP requests are redirected before any page loads; the app's own port is published only on `127.0.0.1` by default; HSTS (see [Deployment and operations](#28-deployment-and-operations)) |
@@ -1388,7 +1396,7 @@ This section summarises how Flowe protects itself, organised by threat. Details 
 
 Set by NetEscapades.AspNetCore.SecurityHeaders:
 
-- `Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; connect-src 'self'; font-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'`
+- `Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; font-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'`. Inline styles are allowed, so libraries such as React Aria can inject their own; scripts are not, and nothing is loaded from other origins ([ADR 0034](adr/0034-content-security-policy-allows-inline-styles.md)).
 - `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer`, a restrictive `Permissions-Policy`, `Cross-Origin-Opener-Policy: same-origin`
 - `Strict-Transport-Security` (HSTS) when the site is served over HTTPS
 
@@ -1396,7 +1404,7 @@ Supporting rules:
 
 - **No inline scripts:** the script that applies the theme before the first paint is a static file.
 - **Self-hosted fonts:** fonts are served by Flowe itself.
-- **API reference page:** Scalar's scripts and styles are served by Flowe itself. If Scalar needs more than the policy above (inline styles, for example), its page gets a policy of its own, limited to `/api/docs`, that still loads nothing from other origins. If Scalar can't work under such a policy, the interactive page is dropped and only the OpenAPI documents are published.
+- **API reference page:** Scalar's scripts and styles are served by Flowe itself. If Scalar needs more than the policy above (inline scripts, for example), its page gets a policy of its own, limited to `/api/docs`, that still loads nothing from other origins. If Scalar can't work under such a policy, the interactive page is dropped and only the OpenAPI documents are published.
 
 ### Startup checks
 
@@ -1481,7 +1489,7 @@ web/src/
 
 ### Design tokens and themes
 
-- **Tokens** (colors, spacing, radii, typography, motion) are defined once in TypeScript and turned into CSS variables for the light and dark theme.
+- **Tokens** (colors, spacing, radii, typography, motion) are defined once in TypeScript (`shared/tokens/tokens.ts`) and turned into CSS variables for the light and dark theme. A small Vite plugin writes them to `tokens.gen.css` whenever Vite starts, like the router plugin writes its route tree; the file is committed and compared in CI. A static file works under the Content Security Policy, which allows no styles injected at runtime.
 - **The default theme** follows the system; the user can override it (§13.1).
 - **Tag and priority colors** are separate palettes. Tag chips use solid pre-blended tints per theme (§8.6).
 - **A contrast test** computes WCAG contrast for every palette color in both themes, including on the trash backgrounds, and fails below 4.5:1.
@@ -1519,7 +1527,8 @@ All versions are pinned exactly, with lock files for NuGet and npm. Dependabot p
 | Images | SixLabors.ImageSharp | Pure .NET, no native libraries; re-encodes JPEG, PNG and WebP |
 | Markdown to plain text | Markdig | Card previews (§8.3) |
 | Device names | MyCSharp.HttpUserAgentParser | "Firefox on Windows" in the session list |
-| Logging | Serilog.AspNetCore | Structured JSON logs to standard output |
+| Password strength | zxcvbn-core | Offline estimate of how easy a password is to guess ([ADR 0036](adr/0036-password-strength-estimated-with-zxcvbn.md)); the only .NET port of zxcvbn in wide use |
+| Logging | Serilog.AspNetCore | Structured JSON logs to standard output, or readable text ([ADR 0035](adr/0035-readable-text-logs-as-an-option.md)) |
 | Security headers | NetEscapades.AspNetCore.SecurityHeaders | All headers in one place |
 | Banned APIs | Microsoft.CodeAnalysis.BannedApiAnalyzers | Makes the build refuse the system clock and other banned APIs |
 
@@ -1539,6 +1548,7 @@ All versions are pinned exactly, with lock files for NuGet and npm. Dependabot p
 | Live updates | @microsoft/signalr | Required (§4.1) |
 | UI state | zustand | Small store for drag and animation state |
 | Forms | react-hook-form | Tracks unsaved changes; shows server errors per field |
+| Password strength | @zxcvbn-ts/core, @zxcvbn-ts/language-common, @zxcvbn-ts/language-en | Maintained zxcvbn port; the strength meter while a password is typed ([ADR 0036](adr/0036-password-strength-estimated-with-zxcvbn.md)) |
 | Markdown | react-markdown, remark-gfm, rehype-sanitize | No HTML; sanitized output |
 | Ordering keys | fractional-indexing | Same algorithm as the server |
 | Small helpers | react-easy-crop (avatar), qrcode (2FA), lucide-react (icons), @fontsource-variable/inter (self-hosted font) | Small and widely used |
@@ -1600,7 +1610,7 @@ The design is described in [ADR 0024](adr/0024-testing-strategy.md).
 
 - **A database per test class:** one migrated template database is created per run, and each test class gets its own copy. That is fast, and classes stay independent and can run in parallel.
 - **Authorization is tested in three layers.** About 150 operations × 12 kinds of actor × 4 channels × several scopes is far too many cases to write one by one, and a hand-written table that size would only be a second copy of the rules, with its own mistakes. Instead, the rules are written down once, independently of the production code, and the cases are generated from them:
-  1. **The rules, as small tables.** The expected outcome is a pure function of the operation's declaration and the actor: category × channel (§6.10, 8 categories × 5 channels: browser, REST API token, MCP token, OAuth, System), permission × project role (§7.2, 40 rows), system permission × system role (§6.7), plus the rules for 2FA enrolment, scopes, re-authentication, rank and system access. The tables are copied from the requirements by hand, and the production decision function is tested exhaustively against them.
+  1. **The rules, as small tables.** The expected outcome is a pure function of the operation's declaration and the actor: category × channel (§6.10, 8 categories × 5 channels: browser, REST API token, MCP token, OAuth, System), permission × project role (§7.2, 40 rows), system permission × system role (§6.7), plus the rules for 2FA enrolment, scopes, re-authentication, rank and system access. The tables are copied from the requirements by hand, and the production decision function (`AuthorizationRules`) is tested exhaustively against them.
   2. **What each operation declares.** One hand-written row per operation: kind, category, permission, query or command, re-authentication. This is the operation table of [Authorization](#6-authorization) in test form. A test compares it with the policies in the code, and reviewers compare it with the document. A new operation without a row fails the build.
   3. **The wiring, generated.** For every operation, every actor and every channel, the expected outcome is computed from layers 1 and 2, and the request is sent through REST, MCP or both. Each operation has one hand-written factory that builds a valid request; allowed changes run against objects created for that case. This proves the policies are actually enforced at every entry point.
 
@@ -1676,7 +1686,7 @@ The image is built by a multi-stage `Dockerfile` (§4.2):
 
 | Service | Image | Notes |
 |---|---|---|
-| `app` | built from the repository | Port `${FLOWE_HTTP_BIND:-127.0.0.1}:${FLOWE_HTTP_PORT:-8080}`; volumes for files (`/data/files`) and keys (`/data/keys`); starts once the database is healthy |
+| `flowe` | built from the repository | Port `${FLOWE_HTTP_BIND:-127.0.0.1}:${FLOWE_HTTP_PORT:-8080}`; volumes for files (`/data/files`) and keys (`/data/keys`); starts once the database is healthy |
 | `db` | `postgres:18` | Volume mounted at `/var/lib/postgresql` (the location changed in PostgreSQL 18); port not published. `POSTGRES_USER` is the superuser `postgres`, whose password only this container receives. On first initialization, a script from `deploy/postgres-init/` creates the owner role (not a superuser) and the database it owns, named by `FLOWE_DB_USER` and `FLOWE_DB_NAME`, both `flowe` by default. A second script restricts the superuser to the container's Unix socket, so it can't sign in over the network; the health check therefore signs in as the owner. The app creates the runtime role itself (see [Persistence](#8-persistence)). |
 | `caddy` | `caddy:2`, profile `https` | `docker compose --profile https up -d` obtains certificates automatically for `FLOWE_DOMAIN`. Reaches the app over the Compose network, not through the published port. |
 
@@ -1684,7 +1694,8 @@ The image is built by a multi-stage `Dockerfile` (§4.2):
 - **The app's port is published on `127.0.0.1` only,** by default. `http://localhost:8080` works on the machine itself, and nothing else can reach the app unencrypted. Docker's port publishing bypasses host firewalls such as `ufw`, so binding to the loopback address is the only reliable way to keep the port private. Setups without the Caddy profile that need access from other machines set `FLOWE_HTTP_BIND=0.0.0.0`; the README explains the risk.
 - **HTTPS redirect:** when the public URL is HTTPS, a request that arrived over plain HTTP, directly or through a trusted proxy, is redirected to the public URL with status 308. HSTS then keeps browsers on HTTPS. A password is therefore never typed into a page loaded over HTTP. The one exception is `/health` (see Running below).
 - **Passwords are set on first initialization only.** The database container applies `FLOWE_DB_SUPERUSER_PASSWORD` and the owner password when its volume is empty. Changing them later means changing them in PostgreSQL too; the README explains how.
-- **Three volumes to back up:** database, files and keys. Losing the keys volume signs everyone out and makes authenticator secrets and OAuth keys unreadable.
+- **Data Protection keys** are written to the keys volume, `/data/keys`, under the fixed application name `Flowe`. The app does this when Microsoft's .NET image reports that it runs in a container (`DOTNET_RUNNING_IN_CONTAINER`); outside a container, as with `dotnet run` and the integration tests, it uses ASP.NET Core's default location in the user profile. The keys are stored unencrypted (see [Known limitations](#known-limitations)), so ASP.NET Core warns "No XML encryptor configured" whenever it creates one: on first start and when a key is rotated, every 90 days.
+- **Three volumes to back up:** database, files and keys. Losing the keys volume makes authenticator secrets and OAuth keys unreadable and forgets every known device. It signs nobody out: sessions are stored in the database, not in cookies protected with Data Protection (see [Authentication](#13-authentication)).
 
 ### Configuration
 
@@ -1696,15 +1707,16 @@ Environment variables, documented in `.env.example`:
 | Compose and network | HTTP bind address (`FLOWE_HTTP_BIND`) and port (`FLOWE_HTTP_PORT`); domain for Caddy (`FLOWE_DOMAIN`); trusted proxy networks |
 | Database | host (`FLOWE_DB_HOST`, default `db`), port (`FLOWE_DB_PORT`, default 5432), database name (`FLOWE_DB_NAME`, default `flowe`), owner role and its password (`FLOWE_DB_USER`, default `flowe`, and `FLOWE_DB_PASSWORD`, given to the app and to the database container's first initialization); superuser password (`FLOWE_DB_SUPERUSER_PASSWORD`, given only to the database container). The defaults point at Compose's `db` service; the others let Flowe use a PostgreSQL server of its operator's. |
 | OAuth | allowed redirect hosts (`FLOWE_OAUTH_ALLOWED_REDIRECT_HOSTS`, empty by default) |
-| Limits and logging | upload size limits; storage quota per user (`FLOWE_STORAGE_QUOTA_PER_USER_MB`, default 2048); projects owned per user (`FLOWE_MAX_OWNED_PROJECTS_PER_USER`, default 100); tasks per project (`FLOWE_MAX_TASKS_PER_PROJECT`, default 10,000); rate-limit overrides; work-limiter overrides; audit and activity log retention; log level (`FLOWE_LOG_LEVEL`, default `Information`) |
-| AGPL | the source code URL (see below) |
+| Limits and logging | upload size limits; storage quota per user (`FLOWE_STORAGE_QUOTA_PER_USER_MB`, default 2048); projects owned per user (`FLOWE_MAX_OWNED_PROJECTS_PER_USER`, default 100); tasks per project (`FLOWE_MAX_TASKS_PER_PROJECT`, default 10,000); rate-limit overrides (`FLOWE_RATE_LIMIT_ANONYMOUS_PER_MINUTE`, default 10; `FLOWE_RATE_LIMIT_WRITES_BURST`, default 120; `FLOWE_RATE_LIMIT_WRITES_PER_SECOND`, default 3; the others join with their operations); work-limiter overrides (`FLOWE_WORK_LIMIT_PASSWORD_HASHING`, default the number of CPU cores; `FLOWE_WORK_QUEUE_PASSWORD_HASHING`, default 50); audit and activity log retention; log level (`FLOWE_LOG_LEVEL`, default `Information`); log format (`FLOWE_LOG_FORMAT`, `json` or `text`, default `json`) |
+| Passwords | the zxcvbn score a new password needs (`FLOWE_PASSWORD_MIN_STRENGTH`: 2, 3 or 4, default 3; [ADR 0036](adr/0036-password-strength-estimated-with-zxcvbn.md)) |
+| AGPL | the source code URL (`FLOWE_SOURCE_URL`, see below) |
 
 ### Source code link (AGPL)
 
 The AGPL license requires offering the source code to everyone who uses Flowe over the network.
 
 - **Where the link appears:** the user menu, and the footer of every page reachable without signing in (sign-in, registration, setup and password reset), show a **Source code** link (§13.2).
-- **Default target:** the public repository, at the exact commit the image was built from. The .NET SDK reads the commit from the repository's `.git` directory and records it in the app's version information, as it does for every build with Source Link. The `.git` directory is copied into the backend build stage only, never into the runtime image. Without it (for example, a build from a source archive), the link points to the repository's release tag for the app's version, and the app logs a warning.
+- **Default target:** the public repository (`RepositoryUrl` in `Directory.Build.props`), at the exact commit the image was built from. The .NET SDK reads the commit from the repository's `.git` directory and records it in the app's version information, as it does for every build with Source Link. The `.git` directory is copied into the backend build stage only, never into the runtime image. Without it (for example, a build from a source archive), the link points to the repository's release tag for the app's version, and the app logs a warning.
 - **Modified installations** must point the link to their own source through `FLOWE_SOURCE_URL`.
 
 ### Running
@@ -1720,8 +1732,9 @@ The AGPL license requires offering the source code to everyone who uses Flowe ov
   8. Start serving requests.
 - **Upgrading:** `git pull && docker compose up -d --build`. Migrations apply automatically (§4.2).
 - **Health:** `/health` answers 200 when the database is reachable and migrations are applied, and 503 otherwise. Compose's health check runs `flowe healthcheck`, because the image has no shell or curl. The subcommand calls `http://localhost:8080/health` inside the container, so `/health` is exempt from the HTTPS redirect and from host-name filtering. It reveals nothing but the status code, so answering it under any host name and over plain HTTP is harmless.
-- **Logs:** structured JSON on standard output, each entry with a trace ID. The same ID is returned to clients as `traceId` in errors, which links a user's error report to the log (§14.6). Request logs record the method, route, status and duration — never query strings, bodies or secrets.
-- **Emergency command** (§6.6): `docker compose exec app flowe emergency-reset --username <name>`.
+- **Logs:** structured JSON on standard output, each entry with a trace ID. The same ID is returned to clients as `traceId` in errors, which links a user's error report to the log (§14.6). Request logs record the method, path, status and duration, plus the matched route as a field — never query strings, bodies or secrets. Paths carry no secrets, because secret links keep their tokens in the URL fragment ([ADR 0029](adr/0029-secret-links-carry-tokens-in-the-url-fragment.md)); the path also shows what was requested when no route matched.
+  - `FLOWE_LOG_FORMAT=text` writes one line per entry instead, for operators who read `docker compose logs` without a log collector: `<UTC time> [<level>]: <message>`, then `[trace <id>]` when the entry has one; an exception follows on the next lines. Local development uses it through `appsettings.Development.json` ([ADR 0035](adr/0035-readable-text-logs-as-an-option.md)).
+- **Emergency command** (§6.6): `docker compose exec flowe flowe emergency-reset --username <name>`.
   - It runs as a separate process: connects to the database as the owner role (it doesn't know the runtime role's password), checks that the account is an active Super Admin, removes its 2FA, and prints a new reset link.
   - The audit log records the actor "System (emergency command)".
   - The running app checks credentials in the database on every request, so the change takes effect immediately.
@@ -1824,6 +1837,10 @@ The skeleton (increment 2) contains:
 - the job scheduler, with expired-session cleanup as its first job;
 - ➕ **a drag-and-drop prototype**, kept out of production code. It tries dnd-kit, Motion and virtualization with 500 generated tasks, confirms the approach, and measures the virtualization threshold.
 
+The transport protections of [Security](#22-security) and [Deployment and operations](#28-deployment-and-operations) — trusted-proxy forwarded headers with a setting for the proxy networks, the HTTPS redirect, HSTS and host-name filtering — are a separate task after the skeleton. They depend on each other: behind the Compose Caddy profile, an HTTPS redirect without trusted forwarded headers would loop, and Compose has to give the proxy an address the app can trust. Until then, every user behind a reverse proxy shares the proxy's IP address for the per-IP limits. The security headers and the Content Security Policy arrive with the skeleton.
+
+The generated wiring tests of the authorization (layer 3 in [Testing strategy](#25-testing-strategy)) need more than one channel and system role to vary; they arrive with the second system role in step 4. The skeleton has the rule tables (layer 1) and the declaration table (layer 2).
+
 ---
 
 ## 32. Risks
@@ -1833,7 +1850,7 @@ The skeleton (increment 2) contains:
 | Dragging in virtualized columns with the swing animation is the hardest technical problem (§8.5, §14.5) | A prototype before any board code; drop positions computed from data. The newer `@dnd-kit/react` is evaluated in the prototype too. The fallback is a higher virtualization threshold. |
 | OpenIddict may not support Client ID Metadata Documents, Dynamic Client Registration, resource indicators or loopback redirects with any port out of the box | Build them on OpenIddict's extension points; check the then-current release before step 9 |
 | The MCP specification and its C# SDK change quickly | Implement against the current specification at steps 7 and 9; pin the SDK version; integration tests cover the behaviour |
-| A strict Content Security Policy may break a library that injects styles | Checked in the skeleton; any relaxation is narrow and recorded in an ADR |
+| The Content Security Policy may break a library that needs more than it allows | Checked in the skeleton: the end-to-end tests fail on any policy violation. Styles that libraries inject, such as React Aria's, are allowed as inline styles ([ADR 0034](adr/0034-content-security-policy-allows-inline-styles.md)); any further relaxation is recorded in an ADR too. |
 | A newly published vulnerability fails the build without any code change | Intended (§14.3); fixed by updating the package, usually through a Dependabot pull request |
 | An instance with "keep forever" retention or very heavy agent use grows a large activity log | Retention bounds it by default (§10.3). If batch deletes ever become too slow, monthly partitions can replace them without changing the settings ([ADR 0030](adr/0030-log-retention.md)). |
 | A command forgets a lock, or takes locks in the wrong order | The unit of work checks the order on every lock and fails tests on a violation; the concurrency tests cover each kind of command; unique constraints remain as a backstop ([ADR 0007](adr/0007-versions-revisions-and-row-locks.md)) |

@@ -126,7 +126,7 @@ An increment is done when:
 ### 4.2 Hosting and deployment
 
 - One process serves everything. One container image, built with a multi-stage Dockerfile that builds both frontend and backend.
-- `docker-compose.yml` runs the app and PostgreSQL, with named volumes for database data, uploaded files and ASP.NET Core Data Protection keys (otherwise every container restart signs everyone out).
+- `docker-compose.yml` runs the app and PostgreSQL, with named volumes for database data, uploaded files and ASP.NET Core Data Protection keys (otherwise a new container can no longer read what the old one protected with them, such as authenticator secrets).
 - `docker compose up` builds the image from the checked-out source. No prebuilt image or registry is required.
 - Configuration through environment variables, documented in `.env.example`, including the public base URL of the installation.
 - Exactly one app instance. Scaling out is out of scope.
@@ -259,7 +259,7 @@ These are expensive to add later. Each must exist from the first milestone that 
   - Display names can look alike (e.g. Latin "a" and Cyrillic "а"). Where telling people apart matters — member search, member lists and the admin area — the username is shown next to the display name.
 - **Avatar:** optional image upload with cropping (JPEG, PNG or WebP; validated and re-encoded). Fallback: initials.
 - **No email addresses.** Flowe never collects or sends email.
-- **Password policy:** at least 12 characters; at least 64 characters allowed; no composition rules; no forced periodic changes; very common passwords rejected (using an offline list).
+- **Password policy:** at least 12 characters; at least 64 characters allowed; no composition rules; no forced periodic changes; passwords that are easy to guess rejected, using an offline strength estimate that recognises common passwords, dictionary words, names and patterns, and counts the username and display name against the password. How strong a password must be is a setting with three levels, the middle one by default. While a new password is typed, its strength, the strength needed and hints for improving it are shown.
 - **Status:** Active, Deactivated or Deleted (anonymized).
 - **No guest access.** Every page except sign-in, registration, setup and password reset requires a signed-in user. Everyone else is redirected to the sign-in page.
 
@@ -267,7 +267,7 @@ These are expensive to add later. Each must exist from the first milestone that 
 
 - While no users exist, the app is in setup mode. On startup it generates a one-time setup code and writes it to the container log. Every page redirects to `/setup`.
 - The setup page requires the setup code and creates the first user as Super Admin, including mandatory 2FA enrolment (§6.5).
-- When setup completes, the code is invalidated and setup mode can never be entered again.
+- When setup completes, the code is invalidated and setup mode can never be entered again. The new Super Admin then signs in on the sign-in page, with the username filled in.
 
 ### 6.3 Registration
 
@@ -927,7 +927,7 @@ In addition to §6:
 
 - Markdown is rendered without raw HTML, and the output is sanitized.
 - Uploads are validated by content (not by file name) and size-limited. Images are re-encoded. Files are served with safe headers (`X-Content-Type-Options: nosniff`; non-image files as downloads).
-- Security headers, including a Content Security Policy. HSTS when served over HTTPS.
+- Security headers, including a Content Security Policy that allows no inline scripts and loads nothing from other sites. Inline styles are allowed. HSTS when served over HTTPS.
 - Tokens, setup codes, invite links and reset links are generated with a cryptographically secure generator and stored only as hashes.
 - Rate limiting:
   - Per IP address on sign-in, 2FA, password reset, registration and setup.
@@ -975,6 +975,7 @@ A project can hold at most 10,000 tasks that aren't archived, including those in
 ### 14.6 Operations
 
 - Health check endpoint. Structured logs to standard output (container logs) with correlation IDs.
+- A setting switches the logs from JSON, the default for log collectors, to one readable line of text per entry, for reading the container logs directly. Both formats include the correlation ID.
 - No manual steps on first start or upgrade (§4.2).
 
 ### 14.7 Documentation

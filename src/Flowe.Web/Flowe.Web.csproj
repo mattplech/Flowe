@@ -14,6 +14,8 @@
 
   <ItemGroup>
     <PackageReference Include="Microsoft.Extensions.ApiDescription.Server" PrivateAssets="all" />
+    <PackageReference Include="NetEscapades.AspNetCore.SecurityHeaders" />
+    <PackageReference Include="Scrutor" />
     <PackageReference Include="Serilog.AspNetCore" />
   </ItemGroup>
 
@@ -21,6 +23,11 @@
     <ProjectReference Include="..\Flowe.Api\Flowe.Api.csproj" />
     <ProjectReference Include="..\Flowe.Infrastructure\Flowe.Infrastructure.csproj" />
     <ProjectReference Include="..\Flowe.Mcp\Flowe.Mcp.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- For tests of hosting details that no endpoint exposes, such as the log format. -->
+    <InternalsVisibleTo Include="Flowe.Integration.Tests" />
   </ItemGroup>
 
   <ItemGroup>

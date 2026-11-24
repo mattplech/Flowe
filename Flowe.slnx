@@ -9,7 +9,9 @@
     <Project Path="src/Flowe.Web/Flowe.Web.csproj" />
   </Folder>
   <Folder Name="/tests/">
+    <Project Path="tests/Flowe.Application.Tests/Flowe.Application.Tests.csproj" />
     <Project Path="tests/Flowe.Architecture.Tests/Flowe.Architecture.Tests.csproj" />
+    <Project Path="tests/Flowe.Domain.Tests/Flowe.Domain.Tests.csproj" />
     <Project Path="tests/Flowe.Integration.Tests/Flowe.Integration.Tests.csproj" />
   </Folder>
 </Solution>

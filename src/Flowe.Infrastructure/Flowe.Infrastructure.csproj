@@ -8,7 +8,9 @@
   <ItemGroup>
     <PackageReference Include="EFCore.NamingConventions" />
     <PackageReference Include="Microsoft.EntityFrameworkCore.Design" PrivateAssets="all" />
+    <PackageReference Include="MyCSharp.HttpUserAgentParser" />
     <PackageReference Include="Npgsql.EntityFrameworkCore.PostgreSQL" />
+    <PackageReference Include="zxcvbn-core" />
   </ItemGroup>
 
   <ItemGroup>

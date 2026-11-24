@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+using Flowe.Api;
 using Flowe.Infrastructure.Persistence;
 using Microsoft.Extensions.Options;
 

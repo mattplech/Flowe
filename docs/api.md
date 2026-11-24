@@ -1,0 +1,102 @@
+# Flowe API guide
+
+Everything the Flowe web app does is also available through a REST API, for scripts, and an MCP server, for AI agents acting on behalf of a user. This guide explains how to use them: authentication, conventions, errors, limits, and how the API changes over time.
+
+The reference for every endpoint is the OpenAPI document. A running Flowe serves it at `/api/v1/openapi.json` to signed-in users, and the repository keeps it in [web/openapi/flowe-v1.json](../web/openapi/flowe-v1.json).
+
+> **Status.** Flowe is in development. The API so far covers first-run setup and signing in, which the web app uses. Personal access tokens for scripts and the MCP server arrive in later releases; this guide grows with them.
+
+## Contents
+
+1. [Authentication](#authentication)
+2. [Conventions](#conventions)
+3. [Errors](#errors)
+4. [Rate limits and a busy server](#rate-limits-and-a-busy-server)
+5. [Versions and deprecations](#versions-and-deprecations)
+
+## Authentication
+
+| Credential | Who uses it | How it is sent |
+|---|---|---|
+| Session cookie | The web app | Set by signing in; sent by the browser |
+| REST API token `flowe_api_…` | Scripts | `Authorization: Bearer …` — *not available yet* |
+| MCP token `flowe_mcp_…`, or OAuth | AI agents, at `/mcp` | `Authorization: Bearer …` — *not available yet* |
+
+Requests that change something (`POST`, `PUT`, `PATCH`, `DELETE`) with the session cookie must also:
+
+- come from Flowe's own pages: the `Origin` header must be Flowe's address, or, where a browser leaves it out, `Sec-Fetch-Site` must be `same-origin`;
+- carry the session's CSRF token in the `X-CSRF-Token` header. `GET /api/v1/session` returns it.
+
+Requests with a bearer token need neither, because another website can't make a browser send one.
+
+## Conventions
+
+- **Paths** start with the API version: `/api/v1/…`. They are lower case, with words joined by hyphens.
+- **JSON** uses camelCase field names and strings for enumerations. Numbers are always JSON numbers, never strings.
+- **Unknown fields and values:** a version only ever *adds* endpoints, optional fields and enumeration values (see [Versions and deprecations](#versions-and-deprecations)). Ignore fields you don't know, and handle enumeration values you don't know.
+- **Identifiers:** every object has an `id`, a UUID that never changes. Projects and tasks also have a `key` that people use, such as `WEB` and `WEB-42`; wherever a path names a project or a task, either form works.
+- **Times** are ISO 8601, in the signed-in user's time zone, with its offset.
+- **Responses are never cached:** every API response carries `Cache-Control: no-store`.
+- **Text** is trimmed and normalized to Unicode NFC. Each field's limits are in the OpenAPI document (`minLength`, `maxLength`); lengths count Unicode characters, not bytes.
+
+## Errors
+
+Every error is a [Problem Details](https://www.rfc-editor.org/rfc/rfc9457) response, with the content type `application/problem+json`:
+
+```json
+{
+  "type": "urn:flowe:error:validation.failed",
+  "title": "One or more fields are invalid.",
+  "status": 400,
+  "code": "validation.failed",
+  "errors": {
+    "username": [{ "code": "too_short", "message": "At least 3 characters." }]
+  },
+  "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01"
+}
+```
+
+- **Decide by `code`,** never by `title` or `message`: codes never change once released, while the text may be reworded. The OpenAPI document lists every code, as the values of `code`.
+- **`errors`** lists every invalid field at once, by the field's name in the request, each with a code such as `required`, `too_short`, `too_long` or `invalid_characters`.
+- **`traceId`** is written to Flowe's log too. Quote it when you report a problem.
+
+| Status | Meaning | Examples |
+|---|---|---|
+| 400 | The request is invalid; nothing changed | `validation.failed`, `request.malformed` |
+| 401 | Not signed in, or the credentials are wrong | `auth.unauthenticated`, `auth.sign_in_failed` |
+| 403 | Signed in, but not allowed this way | `access.channel_not_allowed`, `csrf.token_invalid`, `csrf.cross_origin` |
+| 409 | The request conflicts with the current state | `setup.required`, `setup.already_completed` |
+| 429 | Too many requests; see below | `rate_limit.exceeded` |
+| 500 | A fault on the server; the response contains no details | `server.error` |
+| 503 | The server is busy; see below | `server.busy` |
+
+A project you can't see answers 404, like one that doesn't exist, so the API never reveals which projects exist.
+
+## Rate limits and a busy server
+
+- **429 `rate_limit.exceeded`:** you sent more requests than allowed. Wait the number of seconds in the `Retry-After` header, then try again. Limits count per user across the web app, the REST API and MCP together, so switching channels doesn't reset them. Requests that need no sign-in, such as signing in, are limited per IP address.
+- **503 `server.busy`:** the server is doing as much expensive work as it allows at once, for example checking passwords. Wait the number of seconds in `Retry-After`, then try again.
+
+Every limit is set by the operator of the Flowe installation; the defaults are in [.env.example](../.env.example). Normal work, such as changing 20 tasks in a row, stays well within them.
+
+## Versions and deprecations
+
+This section is the one place where Flowe's API versioning policy and current deprecations are defined. The changelog, the OpenAPI documents and the API's response headers point here.
+
+- **The version is part of the path:** `/api/v1/…`. It is independent of Flowe's release numbers and changes only when the API breaks compatibility.
+- **Within a version, changes are only additive:** new endpoints, new optional fields, new enumeration values. Existing behavior doesn't change.
+- **A breaking change creates a new version,** such as `/api/v2/…`. Both versions then work side by side. Only the endpoints the web app's sign-in uses (`/api/v1/auth/…` and `/api/v1/session`) are exempt: they serve the web app alone, which is always deployed together with the server.
+- **The old version is deprecated** when the new one is released. A deprecation is announced in:
+  - the table below;
+  - the changelog, under "Deprecated";
+  - the old version's OpenAPI document, where its operations are marked `deprecated`;
+  - every response of the old version, through the `Deprecation` and `Sunset` headers.
+- **A deprecated version keeps working for at least 6 months** after the announcement. Then it is removed.
+
+### Current deprecations
+
+| Version | Deprecated since | Removed no earlier than | Replaced by |
+|---|---|---|---|
+| — | — | — | — |
+
+There are none: `v1` is the current and only version.
