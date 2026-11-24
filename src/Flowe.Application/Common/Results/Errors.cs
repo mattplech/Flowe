@@ -1,0 +1,82 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+using Flowe.Domain.Common;
+using Flowe.Domain.Settings;
+
+namespace Flowe.Application.Common.Results;
+
+/// <summary>
+/// The catalog of error codes: the one place they are defined, published in the OpenAPI document
+/// (architecture: Application core, Results and errors). Codes never change once released.
+/// </summary>
+public static class Errors
+{
+    // Declared first: the definitions below add themselves to it as they are initialized.
+    private static readonly List<Error> Catalog = [];
+
+    public static Error ValidationFailed { get; } =
+        Define("validation.failed", ErrorKind.Validation, "One or more fields are invalid.");
+
+    /// <summary>A body that isn't JSON of the expected shape, so its fields can't even be checked.</summary>
+    public static Error MalformedRequest { get; } =
+        Define("request.malformed", ErrorKind.Validation, "The request isn't valid JSON of the expected shape.");
+
+    public static Error Unauthenticated { get; } =
+        Define("auth.unauthenticated", ErrorKind.Unauthenticated, "Sign in to continue.");
+
+    /// <summary>The one answer to every failed sign-in, so it reveals nothing (requirements §6.4).</summary>
+    public static Error SignInFailed { get; } =
+        Define("auth.sign_in_failed", ErrorKind.Unauthenticated, "The username or password is wrong.");
+
+    public static Error ChannelNotAllowed { get; } =
+        Define("access.channel_not_allowed", ErrorKind.ChannelNotAllowed, "This operation isn't available through this channel.");
+
+    public static Error CsrfTokenInvalid { get; } =
+        Define("csrf.token_invalid", ErrorKind.Forbidden, "The request's X-CSRF-Token header is missing or doesn't match the session.");
+
+    public static Error CrossOriginRequest { get; } =
+        Define("csrf.cross_origin", ErrorKind.Forbidden, "Requests that change something must come from Flowe's own pages, or carry a token.");
+
+    public static Error SetupRequired { get; } =
+        Define("setup.required", ErrorKind.Conflict, "Flowe hasn't been set up yet. Complete setup first.");
+
+    public static Error SetupAlreadyCompleted { get; } = Define(SystemSettings.SetupAlreadyCompleted, ErrorKind.Conflict);
+
+    public static Error RateLimitExceeded { get; } =
+        Define("rate_limit.exceeded", ErrorKind.RateLimited, "Too many requests. Try again later.");
+
+    public static Error ServerBusy { get; } =
+        Define("server.busy", ErrorKind.Busy, "The server is busy. Try again in a moment.");
+
+    public static Error Unexpected { get; } =
+        Define("server.error", ErrorKind.Unexpected, "Something went wrong on the server. Report the trace ID if it happens again.");
+
+    /// <summary>Every code in the catalog, for the OpenAPI document and the tests.</summary>
+    public static IReadOnlyList<Error> All => Catalog;
+
+    public static Error Validation(IReadOnlyDictionary<string, IReadOnlyList<FieldError>> fieldErrors) =>
+        ValidationFailed with { FieldErrors = fieldErrors };
+
+    public static Error Validation(string field, FieldError fieldError) =>
+        Validation(new Dictionary<string, IReadOnlyList<FieldError>> { [field] = [fieldError] });
+
+    public static Error RateLimited(TimeSpan retryAfter) => RateLimitExceeded with { RetryAfter = retryAfter };
+
+    public static Error Busy(TimeSpan retryAfter) => ServerBusy with { RetryAfter = retryAfter };
+
+    /// <summary>A rule the domain refused. Its code must be in the catalog, which decides its kind.</summary>
+    public static Error FromDomain(DomainError error) =>
+        Catalog.Find(known => known.Code == error.Code) is { } known
+            ? known with { Message = error.Message }
+            : throw new InvalidOperationException($"The domain error {error.Code} isn't in the error catalog.");
+
+    private static Error Define(string code, ErrorKind kind, string message)
+    {
+        var error = new Error(code, message, kind);
+        Catalog.Add(error);
+        return error;
+    }
+
+    private static Error Define(DomainError domainError, ErrorKind kind) =>
+        Define(domainError.Code, kind, domainError.Message);
+}

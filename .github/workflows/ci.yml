@@ -74,8 +74,8 @@ jobs:
       - run: npm run build
       - name: Fail on a known vulnerability of any severity
         run: npm audit --audit-level=info
-      - name: Fail if the generated route tree isn't committed
-        run: git diff --exit-code -- src/app/routeTree.gen.ts
+      - name: Fail if the generated route tree or design tokens aren't committed
+        run: git diff --exit-code -- src/app/routeTree.gen.ts src/shared/tokens/tokens.gen.css
 
   contract:
     runs-on: ubuntu-24.04
@@ -109,6 +109,10 @@ jobs:
           cache: npm
           cache-dependency-path: web/package-lock.json
       - name: Start the Compose stack on a clean machine, without a .env file
+        # Every browser signs in from the same address, so the per-IP limit on sign-ins is raised;
+        # the integration tests check the limit itself.
+        env:
+          FLOWE_RATE_LIMIT_ANONYMOUS_PER_MINUTE: 1000
         run: docker compose up --detach --build --wait
       - name: Install Playwright and its browsers
         working-directory: web

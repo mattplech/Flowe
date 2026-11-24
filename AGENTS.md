@@ -4,15 +4,16 @@ Instructions for AI coding agents working on the Flowe repository. Human contrib
 
 ## Current state
 
-Delivery step 2, the skeleton ([Delivery plan](docs/architecture.md#31-delivery-plan)), is in progress.
+Delivery step 2, the skeleton ([Delivery plan](docs/architecture.md#31-delivery-plan)), is complete apart from the separate tasks below. Step 3, the first demo, comes next.
 
-- **Done: the structure.** The solution with its six projects and their references; shared build settings, analyzers and banned APIs; central package management with lock files; the Dockerfile, Compose file and its development override; CI, CodeQL and Dependabot; the web app's scaffold (Vite, React Compiler, TanStack Router, ESLint with folder boundaries, Prettier, Vitest, Playwright); the OpenAPI → TypeScript pipeline, still without endpoints.
-- **Done: database startup.** The app connects as the owner role, applies migrations (none exist yet), sets up the runtime role ([ADR 0032](docs/adr/0032-runtime-database-role-named-after-the-database.md)), and serves requests through the runtime pool. `/health` and `flowe healthcheck` work.
-- **Done: default passwords** ([ADR 0033](docs/adr/0033-development-database-passwords-only-for-local-use.md)). The app refuses the development owner password unless `FLOWE_PUBLIC_BASE_URL` is a loopback address, and the PostgreSQL superuser can't sign in over the network.
-- **Done: tests.** Architecture tests for the layer rules; integration tests on a template database per run; a Playwright smoke test on six browser, device and theme combinations. `Flowe.Domain.Tests` and `Flowe.Application.Tests` are created with the first Domain and Application code.
-- **Next: the rest of step 2.** The unit of work with row locks and the lock-order check; actor context and the pipeline; domain events with activity and audit recording; setup page and setup code; sign-in and sign-out with sessions, CSRF protection and per-IP rate limits; the app shell with header, themes and the "Source code" link; `docs/api.md`; the job scheduler with expired-session cleanup.
+- **Done: structure and startup.** Six projects with their references, analyzers and banned APIs; central package management; Docker, Compose, CI, CodeQL and Dependabot; database startup with the owner and runtime roles ([ADR 0032](docs/adr/0032-runtime-database-role-named-after-the-database.md)); the development-password check ([ADR 0033](docs/adr/0033-development-database-passwords-only-for-local-use.md)); `/health`.
+- **Done: the application core.** Requests and handlers with policies; the pipeline (logging → rate limiting → authorization → validation → transaction); the error catalog; actor and request context; the unit of work with domain events, row locks and the lock-order check; the audit and activity log recorders; the job scheduler with the credential cleanup job.
+- **Done: setup and sign-in.** The setup code in the log and the setup page; sign-in and sign-out with server-side sessions, CSRF protection, the per-IP limit, the per-user write limit and the cap on password hashing; the password strength estimate (zxcvbn), with a strength meter on the setup page.
+- **Done: the web app.** The app shell with the user menu and the "Source code" link; design tokens and themes; the typed API client; setup and sign-in pages; the Content Security Policy.
+- **Done: tests.** Domain, Application, architecture and integration tests; the authorization rule tables and the operation declaration table; Vitest; Playwright for setup, sign-in and accessibility on six browser, device and theme combinations, failing on any Content Security Policy violation.
 - **Separate task before step 3:** the drag-and-drop prototype that measures the virtualization threshold (ADR 0023).
-- `Flowe.Domain`, `Flowe.Application` and `Flowe.Mcp` contain no code yet; the start page is a placeholder.
+- **Separate task after the skeleton:** the transport protections — trusted-proxy forwarded headers, HTTPS redirect, HSTS and host filtering ([Delivery plan](docs/architecture.md#31-delivery-plan)).
+- `Flowe.Mcp` contains no code yet; the start page is a placeholder until projects exist.
 
 ## Where things are
 
@@ -31,7 +32,10 @@ Each document has a table of contents. Read the sections your task touches rathe
 2. **Build only what is described.** A feature, endpoint, setting, permission or dependency that the requirements don't describe is proposed first. It is built only once it has been agreed and written into the requirements (§2.2).
 3. **Record decisions in the same change.**
    - Requirement changes go into `docs/requirements.md`.
-   - Design decisions go into an ADR; the format and statuses are in the [ADR index](docs/adr/README.md). Accepted ADRs aren't rewritten: a changed decision gets a new ADR that supersedes the old one.
+   - Design decisions go into an ADR; the format and statuses are in the [ADR index](docs/adr/README.md). Accepted ADRs aren't rewritten; every change to one is dated in its header ([Changing an accepted ADR](docs/adr/README.md#changing-an-accepted-adr)):
+     - a correction that leaves the decision as it was is made in place, with a dated **Revised** line;
+     - a decision replaced in part gets a new ADR, and the old one stays Accepted with a dated **Revised** line that names the replaced part and links the new ADR;
+     - a decision replaced as a whole gets a new ADR, and the old one becomes `Superseded by NNNN (date)`.
    - A Proposed ADR is edited in place, so that it reads as if it were new: no revision notes in the header, no "earlier version" wording. A dropped option becomes an alternative with the reason it lost.
 4. **Follow the process:** vertical slices (§2.3), the delivery order (§16.3 and the architecture's [Delivery plan](docs/architecture.md#31-delivery-plan)), and the definition of done (§2.5).
 5. **Respect the layers** ([Solution structure](docs/architecture.md#2-solution-structure)):

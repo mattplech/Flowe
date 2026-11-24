@@ -8,5 +8,507 @@
     },
     "version": "v1"
   },
-  "paths": { }
+  "paths": {
+    "/api/v1/system/status": {
+      "get": {
+        "tags": [
+          "Setup"
+        ],
+        "summary": "Whether setup is required, and where the source code of the running version is.",
+        "operationId": "GetSystemStatus",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SystemStatus"
+                }
+              }
+            }
+          }
+        },
+        "security": [ ]
+      }
+    },
+    "/api/v1/setup": {
+      "post": {
+        "tags": [
+          "Setup"
+        ],
+        "summary": "Creates the first user as Super Admin, with the setup code from the app's log.",
+        "operationId": "CompleteSetup",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CompleteSetup"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          }
+        },
+        "security": [ ]
+      }
+    },
+    "/api/v1/auth/sign-in": {
+      "post": {
+        "tags": [
+          "Session"
+        ],
+        "summary": "Signs in with a username and password, and sets the session cookie.",
+        "operationId": "SignIn",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SignIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          }
+        },
+        "security": [ ]
+      }
+    },
+    "/api/v1/session": {
+      "get": {
+        "tags": [
+          "Session"
+        ],
+        "summary": "The signed-in user and the session's CSRF token.",
+        "operationId": "GetSession",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CurrentSession"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Session"
+        ],
+        "summary": "Ends the current session and removes its cookie.",
+        "operationId": "SignOut",
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "ApiProblem": {
+        "required": [
+          "type",
+          "title",
+          "status",
+          "code",
+          "traceId"
+        ],
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string",
+            "description": "The code as a URN: `urn:flowe:error:validation.failed`."
+          },
+          "title": {
+            "type": "string",
+            "description": "A sentence for people. Clients decide by Code, never by this text."
+          },
+          "status": {
+            "type": "integer",
+            "description": "The HTTP status code.",
+            "format": "int32"
+          },
+          "code": {
+            "enum": [
+              "validation.failed",
+              "request.malformed",
+              "auth.unauthenticated",
+              "auth.sign_in_failed",
+              "access.channel_not_allowed",
+              "csrf.token_invalid",
+              "csrf.cross_origin",
+              "setup.required",
+              "setup.already_completed",
+              "rate_limit.exceeded",
+              "server.busy",
+              "server.error"
+            ],
+            "type": "string",
+            "description": "The stable error code, from the catalog listed in this document."
+          },
+          "errors": {
+            "type": [
+              "null",
+              "object"
+            ],
+            "additionalProperties": {
+              "type": "array",
+              "items": {
+                "$ref": "#/components/schemas/FieldError"
+              }
+            },
+            "description": "Every invalid field, by its name in the request."
+          },
+          "traceId": {
+            "type": "string",
+            "description": "Quoted in error reports; the application log has the same ID."
+          }
+        },
+        "description": "Every error response: Problem Details (RFC 9457) with Flowe's stable error code, every invalid\nfield, and the trace ID that links an error report to the log (architecture: REST API, Errors)."
+      },
+      "CompleteSetup": {
+        "required": [
+          "setupCode",
+          "username",
+          "displayName",
+          "password",
+          "timeZone"
+        ],
+        "type": "object",
+        "properties": {
+          "setupCode": {
+            "type": "string"
+          },
+          "username": {
+            "maxLength": 32,
+            "minLength": 3,
+            "type": "string"
+          },
+          "displayName": {
+            "maxLength": 64,
+            "minLength": 1,
+            "type": "string"
+          },
+          "password": {
+            "maxLength": 128,
+            "minLength": 12,
+            "type": "string"
+          },
+          "timeZone": {
+            "maxLength": 64,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "description": "Creates the first user as Super Admin, with the setup code from the log (requirements §6.2).\nThe time zone is the IANA zone the browser reports, the user's zone from then on (requirements\n§13.3). The new Super Admin then signs in. 2FA enrolment joins setup with step 8 of the\ndelivery plan."
+      },
+      "CurrentSession": {
+        "required": [
+          "user",
+          "csrfToken"
+        ],
+        "type": "object",
+        "properties": {
+          "user": {
+            "$ref": "#/components/schemas/CurrentUser"
+          },
+          "csrfToken": {
+            "type": "string"
+          }
+        },
+        "description": "The signed-in user, and the CSRF token that every request that changes something sends back in\nits X-CSRF-Token header (ADR 0010)."
+      },
+      "CurrentUser": {
+        "required": [
+          "id",
+          "username",
+          "displayName"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "username": {
+            "type": "string"
+          },
+          "displayName": {
+            "type": "string"
+          }
+        }
+      },
+      "FieldError": {
+        "required": [
+          "code",
+          "message"
+        ],
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "message": {
+            "type": "string"
+          }
+        },
+        "description": "One rule a field broke, e.g. `too_long` with \"At most 32 characters.\"."
+      },
+      "SignIn": {
+        "required": [
+          "username",
+          "password"
+        ],
+        "type": "object",
+        "properties": {
+          "username": {
+            "maxLength": 32,
+            "type": "string"
+          },
+          "password": {
+            "maxLength": 128,
+            "type": "string"
+          }
+        },
+        "description": "Signs in with a username and password (requirements §6.4). Any failure gives the same generic error."
+      },
+      "SystemStatus": {
+        "required": [
+          "setupRequired",
+          "sourceCodeUrl",
+          "passwordMinStrength"
+        ],
+        "type": "object",
+        "properties": {
+          "setupRequired": {
+            "type": "boolean",
+            "description": "True until the first Super Admin exists; the web app then shows only the setup page."
+          },
+          "sourceCodeUrl": {
+            "type": "string",
+            "description": "The source code of the running version, linked from every page (requirements §13.2).",
+            "format": "uri"
+          },
+          "passwordMinStrength": {
+            "type": "integer",
+            "description": "The lowest zxcvbn score, from 2 to 4, that a new password needs (requirements §6.1), so the\nweb app's strength meter uses the server's threshold (ADR 0036).",
+            "format": "int32"
+          }
+        }
+      }
+    },
+    "securitySchemes": {
+      "session": {
+        "type": "apiKey",
+        "description": "The session cookie set by signing in; flowe_session on plain http://localhost. Requests that change something also send the session's CSRF token in X-CSRF-Token.",
+        "name": "__Host-flowe_session",
+        "in": "cookie"
+      }
+    }
+  },
+  "security": [
+    {
+      "session": [ ]
+    }
+  ],
+  "tags": [
+    {
+      "name": "Setup"
+    },
+    {
+      "name": "Session"
+    }
+  ]
 }

@@ -6,7 +6,7 @@
 name: flowe
 
 services:
-  app:
+  flowe:
     build: .
     restart: unless-stopped
     depends_on:
@@ -21,6 +21,17 @@ services:
       # The development password works only while the public URL is local (ADR 0033).
       FLOWE_DB_PASSWORD: ${FLOWE_DB_PASSWORD:-flowe-development-password}
       FLOWE_LOG_LEVEL: ${FLOWE_LOG_LEVEL:-Information}
+      FLOWE_LOG_FORMAT: ${FLOWE_LOG_FORMAT:-json}
+      # Rate limits and caps on expensive work (architecture: Rate limiting). Empty means the
+      # app's default, which for password hashing is one at a time per CPU core.
+      FLOWE_RATE_LIMIT_ANONYMOUS_PER_MINUTE: ${FLOWE_RATE_LIMIT_ANONYMOUS_PER_MINUTE:-10}
+      FLOWE_RATE_LIMIT_WRITES_BURST: ${FLOWE_RATE_LIMIT_WRITES_BURST:-120}
+      FLOWE_RATE_LIMIT_WRITES_PER_SECOND: ${FLOWE_RATE_LIMIT_WRITES_PER_SECOND:-3}
+      FLOWE_WORK_LIMIT_PASSWORD_HASHING: ${FLOWE_WORK_LIMIT_PASSWORD_HASHING:-}
+      FLOWE_WORK_QUEUE_PASSWORD_HASHING: ${FLOWE_WORK_QUEUE_PASSWORD_HASHING:-50}
+      FLOWE_PASSWORD_MIN_STRENGTH: ${FLOWE_PASSWORD_MIN_STRENGTH:-3}
+      # Installations that modify Flowe point the Source code link to their own source (AGPL).
+      FLOWE_SOURCE_URL: ${FLOWE_SOURCE_URL:-}
     # Published on the loopback address by default: Docker's port publishing bypasses host
     # firewalls, so this is the only reliable way to keep the unencrypted port private.
     ports:
@@ -63,7 +74,7 @@ services:
     profiles: ["https"]
     restart: unless-stopped
     depends_on:
-      - app
+      - flowe
     environment:
       FLOWE_DOMAIN: ${FLOWE_DOMAIN:-localhost}
     ports:

@@ -24,6 +24,8 @@ COPY src/Flowe.Mcp/Flowe.Mcp.csproj src/Flowe.Mcp/packages.lock.json src/Flowe.M
 COPY src/Flowe.Web/Flowe.Web.csproj src/Flowe.Web/packages.lock.json src/Flowe.Web/
 RUN dotnet restore src/Flowe.Web/Flowe.Web.csproj --locked-mode
 COPY src/ src/
+# The SDK records the commit in the version, and the Source code link points to it (ADR 0026).
+COPY .git/ .git/
 COPY --from=web /src/web/dist/ src/Flowe.Web/wwwroot/
 # The OpenAPI documents are committed; generating them here would start the app during the build.
 RUN dotnet publish src/Flowe.Web/Flowe.Web.csproj --configuration Release --no-restore --output /app \
@@ -35,7 +37,7 @@ FROM mcr.microsoft.com/dotnet/aspnet:10.0.15-noble-chiseled-extra@sha256:cae5b96
 WORKDIR /app
 COPY --from=backend /app ./
 COPY --from=backend --chown=$APP_UID:$APP_UID /data /data
-# `flowe` runs the app and its subcommands, e.g. `docker compose exec app flowe healthcheck`.
+# `flowe` runs the app and its subcommands, e.g. `docker compose exec flowe flowe healthcheck`.
 ENV PATH=/app:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
 USER $APP_UID
 EXPOSE 8080

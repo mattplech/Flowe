@@ -3,16 +3,21 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test } from '@playwright/test';
 
-test('the start page loads', async ({ page }) => {
-  await page.goto('/');
+test('the sign-in page loads, with the source code link in its footer', async ({ page }) => {
+  await page.goto('/sign-in');
 
   await expect(page).toHaveTitle('Flowe');
-  await expect(page.getByRole('heading', { name: 'Flowe' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Sign in' })).toBeVisible();
+  await expect(
+    page.getByRole('contentinfo').getByRole('link', { name: 'Source code' }),
+  ).toBeVisible();
 });
 
-test('the start page has no accessibility violations', async ({ page }) => {
-  await page.goto('/');
-  await expect(page.getByRole('heading', { name: 'Flowe' })).toBeVisible();
+test('the sign-in page has no accessibility violations', async ({ page }) => {
+  await page.goto('/sign-in');
+  // Firefox's page process can crash during the scan if a retried toBeVisible() came first;
+  // waitFor() checks the same and leaves nothing behind.
+  await page.getByRole('heading', { name: 'Sign in' }).waitFor();
 
   const results = await new AxeBuilder({ page }).analyze();
 

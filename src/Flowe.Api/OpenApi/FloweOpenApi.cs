@@ -1,0 +1,107 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+using System.Text.Json.Nodes;
+using Flowe.Api.Authentication;
+using Flowe.Api.Http;
+using Flowe.Application.Common.Results;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.OpenApi;
+using Microsoft.OpenApi;
+
+namespace Flowe.Api.OpenApi;
+
+/// <summary>
+/// What the built-in generator can't infer (ADR 0016): the authentication scheme, the catalog of
+/// error codes, and which properties are always present, so the generated TypeScript types don't
+/// mark every field optional.
+/// </summary>
+internal static class FloweOpenApi
+{
+    public const string Version1 = "v1";
+
+    private const string SessionScheme = "session";
+
+    public static void Configure(OpenApiOptions options)
+    {
+        options.AddDocumentTransformer((document, _, _) =>
+        {
+            document.Info = new OpenApiInfo
+            {
+                Title = "Flowe API",
+                Version = Version1,
+                License = new OpenApiLicense { Name = "AGPL-3.0-or-later", Identifier = "AGPL-3.0-or-later" },
+            };
+
+            // At runtime the generator would list the request's Host header as the server. Links
+            // are never built from the request (architecture: Security), so the paths stay relative
+            // to wherever the document was fetched from, as in the committed document.
+            document.Servers = [];
+            document.Components ??= new OpenApiComponents();
+            document.Components.SecuritySchemes ??= new Dictionary<string, IOpenApiSecurityScheme>();
+            document.Components.SecuritySchemes[SessionScheme] = new OpenApiSecurityScheme
+            {
+                Type = SecuritySchemeType.ApiKey,
+                In = ParameterLocation.Cookie,
+                Name = "__Host-flowe_session",
+                Description = "The session cookie set by signing in; flowe_session on plain http://localhost. "
+                    + $"Requests that change something also send the session's CSRF token in {CsrfProtection.TokenHeader}.",
+            };
+            document.Security = [new OpenApiSecurityRequirement { [new OpenApiSecuritySchemeReference(SessionScheme, document)] = [] }];
+            return Task.CompletedTask;
+        });
+
+        options.AddOperationTransformer((operation, context, _) =>
+        {
+            // Endpoints without a signed-in user (requirements §4.3) need no credential.
+            if (context.Description.ActionDescriptor.EndpointMetadata.OfType<IAllowAnonymous>().Any())
+            {
+                operation.Security = [];
+            }
+
+            operation.Summary = SameOnEveryPlatform(operation.Summary);
+            operation.Description = SameOnEveryPlatform(operation.Description);
+            return Task.CompletedTask;
+        });
+
+        options.AddSchemaTransformer((schema, context, _) =>
+        {
+            schema.Description = SameOnEveryPlatform(schema.Description);
+            foreach (var property in (schema.Properties ?? new Dictionary<string, IOpenApiSchema>()).Values.OfType<OpenApiSchema>())
+            {
+                property.Description = SameOnEveryPlatform(property.Description);
+            }
+
+            MarkNonNullablePropertiesRequired(schema);
+            if (context.JsonTypeInfo.Type == typeof(ApiProblem)
+                && schema.Properties?.TryGetValue("code", out var code) == true
+                && code is OpenApiSchema codeSchema)
+            {
+                codeSchema.Enum = [.. Errors.All.Select(error => (JsonNode)JsonValue.Create(error.Code))];
+            }
+
+            return Task.CompletedTask;
+        });
+    }
+
+    /// <summary>
+    /// Records list every property in their constructor, so only properties that may be null may
+    /// be missing. Without this, the generated TypeScript types would mark every field optional.
+    /// </summary>
+    private static void MarkNonNullablePropertiesRequired(OpenApiSchema schema)
+    {
+        if (schema.Properties is null)
+        {
+            return;
+        }
+
+        schema.Required = new HashSet<string>(schema.Properties
+            .Where(property => property.Value.Type is not { } type || !type.HasFlag(JsonSchemaType.Null))
+            .Select(property => property.Key));
+    }
+
+    /// <summary>
+    /// Descriptions come from XML comments, whose line breaks follow the platform that builds. The
+    /// committed document must be the same wherever it is generated (ADR 0016).
+    /// </summary>
+    private static string? SameOnEveryPlatform(string? text) => text?.ReplaceLineEndings("\n");
+}

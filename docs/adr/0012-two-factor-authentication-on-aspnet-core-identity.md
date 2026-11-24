@@ -2,7 +2,8 @@
 
 - **Status:** Accepted (2026-11-22)
 - **Date:** 2026-11-20
-- **Related:** requirements §4.1, §6.1, §6.4, §6.5, §6.6, §6.7, §14.3 · architecture: [Authentication](../architecture.md#13-authentication), [Rate limiting](../architecture.md#20-rate-limiting) · ADR 0018
+- **Revised:** 2026-11-24 (password rules: the list of common passwords is replaced by an offline strength estimate with zxcvbn, whose threshold is a setting; [ADR 0036](0036-password-strength-estimated-with-zxcvbn.md) records that decision)
+- **Related:** requirements §4.1, §6.1, §6.4, §6.5, §6.6, §6.7, §14.3 · architecture: [Authentication](../architecture.md#13-authentication), [Rate limiting](../architecture.md#20-rate-limiting) · ADR 0018, ADR 0036
 
 ## Context
 

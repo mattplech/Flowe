@@ -1,0 +1,47 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+import { http, HttpResponse, type JsonBodyType } from 'msw';
+import { setupServer } from 'msw/node';
+import type { ApiProblem, ErrorCode } from '../api';
+
+/** The API as the tests see it: each test sets the answers it needs (Vitest only). */
+export const server = setupServer();
+
+export const sourceCodeUrl = 'https://github.com/mattplech/Flowe/tree/abc123';
+
+export function problem(
+  status: number,
+  code: ErrorCode,
+  title: string,
+  errors?: ApiProblem['errors'],
+): HttpResponse<JsonBodyType> {
+  return HttpResponse.json(
+    {
+      type: `urn:flowe:error:${code}`,
+      title,
+      status,
+      code,
+      errors: errors ?? null,
+      traceId: 'test',
+    },
+    { status, headers: { 'Content-Type': 'application/problem+json' } },
+  );
+}
+
+export const handlers = {
+  status: (setupRequired: boolean, passwordMinStrength = 3) =>
+    http.get('*/api/v1/system/status', () =>
+      HttpResponse.json({ setupRequired, sourceCodeUrl, passwordMinStrength }),
+    ),
+  signedIn: (displayName = 'Jana Nováková') =>
+    http.get('*/api/v1/session', () =>
+      HttpResponse.json({
+        user: { id: '0193a8a0-0000-7000-8000-000000000001', username: 'jana', displayName },
+        csrfToken: 'csrf-token',
+      }),
+    ),
+  signedOut: () =>
+    http.get('*/api/v1/session', () =>
+      problem(401, 'auth.unauthenticated', 'Sign in to continue.'),
+    ),
+};

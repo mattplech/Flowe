@@ -1,0 +1,44 @@
+/* SPDX-License-Identifier: AGPL-3.0-or-later */
+
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  min-height: 44px;
+  padding: 0 var(--space-5);
+  border: 1px solid transparent;
+  border-radius: var(--radius-medium);
+  font: inherit;
+  font-weight: var(--font-weight-medium);
+  cursor: pointer;
+  transition: background-color var(--motion-duration-short) var(--motion-easing);
+}
+
+.button[data-disabled] {
+  cursor: default;
+  opacity: 0.6;
+}
+
+.button[data-focus-visible] {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+.primary {
+  background: var(--color-accent);
+  color: var(--color-on-accent);
+}
+
+.primary[data-hovered] {
+  background: var(--color-accent-hover);
+}
+
+.quiet {
+  background: transparent;
+  color: var(--color-text);
+}
+
+.quiet[data-hovered] {
+  background: var(--color-background);
+}

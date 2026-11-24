@@ -1,0 +1,160 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+using Flowe.Application.Common.Actors;
+using Flowe.Application.Common.Authorization;
+using Flowe.Application.Common.Persistence;
+using Flowe.Application.Common.Pipeline;
+using Flowe.Application.Common.RateLimiting;
+using Flowe.Application.Common.Requests;
+using Flowe.Application.Common.Results;
+using Flowe.Application.Setup;
+using Flowe.Application.Tests.Fakes;
+using FluentValidation;
+using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Time.Testing;
+using NSubstitute;
+using PipelineDefinition = Flowe.Application.Common.Pipeline.Pipeline;
+
+namespace Flowe.Application.Tests.Common.Pipeline;
+
+/// <summary>Each step of the pipeline in isolation, and their order (architecture: The pipeline).</summary>
+public sealed class PipelineTests
+{
+    private static readonly TestCommand ValidCommand = new("name", "abc");
+
+    private readonly ICommandHandler<TestCommand, string> _inner = Substitute.For<ICommandHandler<TestCommand, string>>();
+    private readonly PolicyRegistry _policies = PolicyRegistry.FromTypes([typeof(TestCommandHandler)]);
+    private readonly ActorContext _actorContext = new();
+
+    public PipelineTests() =>
+        _inner.HandleAsync(Arg.Any<TestCommand>(), Arg.Any<CancellationToken>()).Returns("handled");
+
+    [Fact]
+    public void The_decorators_run_in_the_documented_order()
+    {
+        PipelineDefinition.CommandDecorators.ShouldBe(
+        [
+            typeof(LoggingCommandDecorator<,>),
+            typeof(RateLimitingCommandDecorator<,>),
+            typeof(AuthorizationCommandDecorator<,>),
+            typeof(ValidationCommandDecorator<,>),
+            typeof(TransactionDecorator<,>),
+        ]);
+        PipelineDefinition.QueryDecorators.ShouldBe(
+        [
+            typeof(LoggingQueryDecorator<,>),
+            typeof(RateLimitingQueryDecorator<,>),
+            typeof(AuthorizationQueryDecorator<,>),
+            typeof(ValidationQueryDecorator<,>),
+        ]);
+    }
+
+    [Fact]
+    public async Task Logging_passes_the_result_on_unchanged()
+    {
+        var decorator = new LoggingCommandDecorator<TestCommand, string>(_inner, NullLoggerFactory.Instance, new FakeTimeProvider());
+
+        var result = await decorator.HandleAsync(ValidCommand, TestContext.Current.CancellationToken);
+
+        result.Value.ShouldBe("handled");
+    }
+
+    [Fact]
+    public async Task Rate_limiting_counts_every_command_of_a_user_as_a_write()
+    {
+        var limiter = Substitute.For<IRateLimiter>();
+        limiter.TryAcquire(RateLimitClass.Writes, Arg.Any<string>()).Returns(RateLimitDecision.Refused(TimeSpan.FromSeconds(7)));
+        _actorContext.Set(TestData.BrowserActor(TestData.SuperAdmin()));
+        var decorator = new RateLimitingCommandDecorator<TestCommand, string>(_inner, _actorContext, _policies, limiter);
+
+        var result = await decorator.HandleAsync(ValidCommand, TestContext.Current.CancellationToken);
+
+        result.Error.Code.ShouldBe(Errors.RateLimitExceeded.Code);
+        result.Error.RetryAfter.ShouldBe(TimeSpan.FromSeconds(7));
+        await _inner.DidNotReceiveWithAnyArgs().HandleAsync(default!, Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Rate_limiting_leaves_requests_without_a_user_to_the_HTTP_layer()
+    {
+        var limiter = Substitute.For<IRateLimiter>();
+        var decorator = new RateLimitingCommandDecorator<TestCommand, string>(_inner, _actorContext, _policies, limiter);
+
+        await decorator.HandleAsync(ValidCommand, TestContext.Current.CancellationToken);
+
+        limiter.DidNotReceiveWithAnyArgs().TryAcquire(default, default!);
+    }
+
+    [Fact]
+    public async Task Authorization_refuses_before_the_handler_runs()
+    {
+        var decorator = new AuthorizationCommandDecorator<TestCommand, string>(
+            _inner, _policies, _actorContext, new SetupMode(new FakeSecrets()));
+
+        var result = await decorator.HandleAsync(ValidCommand, TestContext.Current.CancellationToken);
+
+        result.Error.ShouldBe(Errors.Unauthenticated);
+        await _inner.DidNotReceiveWithAnyArgs().HandleAsync(default!, Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Validation_reports_every_invalid_field_by_its_JSON_name()
+    {
+        IValidator<TestCommand>[] validators = [new TestCommandValidator()];
+        var decorator = new ValidationCommandDecorator<TestCommand, string>(_inner, validators);
+
+        var result = await decorator.HandleAsync(new TestCommand("", "abcd"), TestContext.Current.CancellationToken);
+
+        result.Error.Code.ShouldBe(Errors.ValidationFailed.Code);
+        result.Error.FieldErrors.ShouldNotBeNull();
+        result.Error.FieldErrors["name"].ShouldBe([new FieldError("required", "Required.")]);
+        result.Error.FieldErrors["otherField"].ShouldBe([new FieldError("too_long", "At most 3 characters.")]);
+        await _inner.DidNotReceiveWithAnyArgs().HandleAsync(default!, Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task The_transaction_step_opens_the_unit_of_work_and_closes_it_afterwards()
+    {
+        List<string> calls = [];
+        var unitOfWork = Substitute.For<IUnitOfWork>();
+        unitOfWork.Open().Returns(_ =>
+        {
+            calls.Add("open");
+            return new RecordingScope(calls);
+        });
+        _inner.HandleAsync(ValidCommand, Arg.Any<CancellationToken>()).Returns(_ =>
+        {
+            calls.Add("handle");
+            return "handled";
+        });
+        var decorator = new TransactionDecorator<TestCommand, string>(_inner, unitOfWork);
+
+        await decorator.HandleAsync(ValidCommand, TestContext.Current.CancellationToken);
+
+        calls.ShouldBe(["open", "handle", "close"]);
+    }
+
+    [Fact]
+    public async Task A_busy_server_becomes_an_error_with_a_retry_time()
+    {
+        var unitOfWork = Substitute.For<IUnitOfWork>();
+        unitOfWork.Open().Returns(Substitute.For<IAsyncDisposable>());
+        _inner.HandleAsync(Arg.Any<TestCommand>(), Arg.Any<CancellationToken>())
+            .Returns<Task<Result<string>>>(_ => throw new ServerBusyException { RetryAfter = TimeSpan.FromSeconds(3) });
+        var decorator = new TransactionDecorator<TestCommand, string>(_inner, unitOfWork);
+
+        var result = await decorator.HandleAsync(ValidCommand, TestContext.Current.CancellationToken);
+
+        result.Error.Code.ShouldBe(Errors.ServerBusy.Code);
+        result.Error.RetryAfter.ShouldBe(TimeSpan.FromSeconds(3));
+    }
+
+    private sealed class RecordingScope(List<string> calls) : IAsyncDisposable
+    {
+        public ValueTask DisposeAsync()
+        {
+            calls.Add("close");
+            return ValueTask.CompletedTask;
+        }
+    }
+}

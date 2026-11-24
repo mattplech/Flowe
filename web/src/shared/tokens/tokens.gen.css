@@ -1,0 +1,58 @@
+/* Generated from src/shared/tokens/tokens.ts by vite-plugin-design-tokens.ts. Do not edit it by hand. */
+
+:root {
+  color-scheme: light dark;
+  --color-background: #f5f6f8;
+  --color-surface: #ffffff;
+  --color-border: #d5d9e0;
+  --color-text: #1a1e26;
+  --color-text-muted: #555c6b;
+  --color-accent: #3149c4;
+  --color-accent-hover: #263aa3;
+  --color-on-accent: #ffffff;
+  --color-link: #2f46bd;
+  --color-danger: #b3261e;
+  --color-danger-surface: #fdecea;
+  --color-focus: #3149c4;
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-5: 1.5rem;
+  --space-6: 2rem;
+  --space-7: 3rem;
+  --radius-small: 0.375rem;
+  --radius-medium: 0.625rem;
+  --radius-large: 1rem;
+  --radius-round: 999px;
+  --font-family: 'Inter Variable', system-ui, sans-serif;
+  --font-size-small: 0.875rem;
+  --font-size-body: 1rem;
+  --font-size-large: 1.25rem;
+  --font-size-title: 1.75rem;
+  --font-weight-regular: 400;
+  --font-weight-medium: 550;
+  --font-weight-bold: 650;
+  --font-line-height: 1.5;
+  --motion-duration-short: 120ms;
+  --motion-duration-medium: 200ms;
+  --motion-easing: cubic-bezier(0.2, 0, 0, 1);
+  --shadow-raised: 0 1px 2px rgb(0 0 0 / 0.08), 0 4px 12px rgb(0 0 0 / 0.08);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --color-background: #111419;
+    --color-surface: #1a1e26;
+    --color-border: #353c49;
+    --color-text: #e7e9ee;
+    --color-text-muted: #a5acba;
+    --color-accent: #8fa3ff;
+    --color-accent-hover: #aab9ff;
+    --color-on-accent: #0c111f;
+    --color-link: #a3b4ff;
+    --color-danger: #ff8f85;
+    --color-danger-surface: #3b1e1c;
+    --color-focus: #8fa3ff;
+  }
+}

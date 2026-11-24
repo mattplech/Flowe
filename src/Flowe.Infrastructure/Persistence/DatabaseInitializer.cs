@@ -41,6 +41,11 @@ internal sealed partial class DatabaseInitializer(
         LogReady(logger, runtimeRole);
     }
 
+    /// <summary>
+    /// Flowe signs in with a password. Npgsql would otherwise first try GSSAPI (Kerberos)
+    /// encryption, which needs a native library the image doesn't contain; every attempt would
+    /// print "Cannot load library libgssapi_krb5.so.2" to the console. TLS isn't affected.
+    /// </summary>
     private static string ConnectionString(DatabaseOptions settings, string username, string password) =>
         new NpgsqlConnectionStringBuilder
         {
@@ -49,6 +54,7 @@ internal sealed partial class DatabaseInitializer(
             Database = settings.Name,
             Username = username,
             Password = password,
+            GssEncryptionMode = GssEncryptionMode.Disable,
         }.ConnectionString;
 
     /// <summary>

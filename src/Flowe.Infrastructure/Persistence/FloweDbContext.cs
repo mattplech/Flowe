@@ -1,5 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+using Flowe.Application.Logs;
+using Flowe.Domain.Sessions;
+using Flowe.Domain.Settings;
+using Flowe.Domain.Users;
+using Flowe.Infrastructure.Accounts;
+using Flowe.Infrastructure.Persistence.Locking;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
 
@@ -8,6 +14,23 @@ namespace Flowe.Infrastructure.Persistence;
 /// <summary>The one EF Core context. Mapping is configured in Infrastructure, never in Domain (ADR 0005).</summary>
 public sealed class FloweDbContext(DbContextOptions<FloweDbContext> options) : DbContext(options)
 {
+    public DbSet<User> Users => Set<User>();
+
+    public DbSet<Session> Sessions => Set<Session>();
+
+    public DbSet<SystemSettings> SystemSettings => Set<SystemSettings>();
+
+    public DbSet<AuditLogEntry> AuditLog => Set<AuditLogEntry>();
+
+    public DbSet<ActivityLogEntry> ActivityLog => Set<ActivityLogEntry>();
+
+    /// <summary>The locks of the command this context serves: one context per request (ADR 0007).</summary>
+    public LockOrder LockOrder { get; } = new();
+
+    internal DbSet<Account> Accounts => Set<Account>();
+
+    internal DbSet<UsernameClaim> UsernameClaims => Set<UsernameClaim>();
+
     /// <summary>Options for a context on the given connection pool, configured like every other context.</summary>
     internal static DbContextOptions<FloweDbContext> CreateOptions(NpgsqlDataSource dataSource)
     {
@@ -23,7 +46,8 @@ public sealed class FloweDbContext(DbContextOptions<FloweDbContext> options) : D
     internal static void Configure(DbContextOptionsBuilder builder, NpgsqlDataSource dataSource) =>
         builder
             .UseNpgsql(dataSource)
-            .UseSnakeCaseNamingConvention();
+            .UseSnakeCaseNamingConvention()
+            .AddInterceptors(RowLockInterceptor.Instance);
 
     protected override void OnModelCreating(ModelBuilder modelBuilder) =>
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(FloweDbContext).Assembly);

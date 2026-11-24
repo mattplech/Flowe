@@ -11,6 +11,8 @@
 !.editorconfig
 !src/
 !web/
+# The backend build stage reads the commit from it for the Source code link; the runtime image never gets it.
+!.git/
 
 src/*/bin/
 src/*/obj/
