@@ -90,7 +90,7 @@ docker compose down --volumes
 Settings can also go in the `.env` file in the repository root, which Compose reads.
 
 - The tests reach the app on the port Compose publishes it on: `FLOWE_HTTP_PORT` from the environment, otherwise from `.env`, otherwise 8080 ([web/playwright.config.ts](web/playwright.config.ts)).
-- The first test completes setup through the setup page, with the setup code it reads from `docker compose logs flowe`. Against a stack that is already set up, it is skipped, and the other tests sign in with the account it created ([web/e2e/superAdmin.ts](web/e2e/superAdmin.ts)). A stack set up in any other way, such as by hand in a browser, doesn't have that account, so the sign-in tests fail. `docker compose down --volumes` deletes the database, so the next run starts from setup again.
+- The first test completes setup through the setup page, with the setup code it reads from `docker compose logs flowe`. Against a stack that is already set up, it is skipped, and the other tests sign in with the account it created ([web/e2e/superAdmin.ts](web/e2e/superAdmin.ts)). A stack set up in any other way, such as by hand in a browser, doesn't have that account: the setup test then fails, saying so, and the other tests don't run. `docker compose down --volumes` deletes the database, so the next run starts from setup again.
 - To keep a stack of your own untouched, run the tests against a separate one: set `COMPOSE_PROJECT_NAME` (for example `flowe-e2e`) and `FLOWE_HTTP_PORT` in the environment, for both the `docker compose` commands and `npm run e2e`.
 - The tests fail on any accessibility violation axe finds, and on any Content Security Policy violation the browser reports.
 
@@ -172,7 +172,7 @@ The conventions are described once, in the architecture's [Code quality and conv
 
 **The app stops with "FLOWE_DB_PASSWORD is still the development password".** The public URL isn't a local address, so the published default password isn't accepted (ADR 0033). Set `FLOWE_DB_PASSWORD`; for an existing database, change the owner's password in PostgreSQL too, as the README describes.
 
-**The end-to-end sign-in tests fail with "The username or password is wrong."** The stack was set up with an account other than the one the setup test creates, for example by hand in a browser. The setup test skips any stack that is already set up, so that account is never created. Run the tests against a new stack: `docker compose down --volumes` deletes the database and all of its data, or a separate `COMPOSE_PROJECT_NAME` leaves the existing stack untouched ([End-to-end tests](#end-to-end-tests)).
+**The end-to-end setup test fails with "The stack is already set up, but signing in as e2eadmin fails".** The stack was set up with an account other than the one the setup test creates, for example by hand in a browser. The setup test doesn't set up a stack twice, so that account is never created. Run the tests against a new stack: `docker compose down --volumes` deletes the database and all of its data, or a separate `COMPOSE_PROJECT_NAME` leaves the existing stack untouched ([End-to-end tests](#end-to-end-tests)).
 
 **A database created before a change to `deploy/postgres-init/` doesn't have it.** The init scripts run only when the database volume is created. A development database without data worth keeping can be recreated with `docker compose down --volumes`, which deletes all of its data.
 

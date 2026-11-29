@@ -1,0 +1,363 @@
+/* SPDX-License-Identifier: AGPL-3.0-or-later */
+
+/*
+ * The page's side margin: wide on desktops, narrower on tablets and phones. The rows that scroll
+ * sideways reach into it, so their cards scroll to the edge of the window.
+ */
+.page {
+  --page-margin: var(--layout-page-margin);
+
+  max-width: calc(var(--layout-content-width) + 2 * var(--page-margin));
+  margin: 0 auto;
+  padding: var(--space-8) var(--page-margin);
+}
+
+@media (max-width: 64rem) {
+  .page {
+    --page-margin: var(--layout-page-margin-tablet);
+  }
+}
+
+@media (max-width: 48rem) {
+  .page {
+    --page-margin: var(--layout-page-margin-phone);
+
+    padding-block: var(--space-6) var(--space-7);
+  }
+}
+
+/*
+ * Cards are sized by the width of the content, not of the window: one column below two minimum
+ * card widths, then two, three and at most four. A card is never narrower than the minimum, since
+ * a column only appears once it fits, and never wider than the maximum, so a row doesn't stretch
+ * its cards. The rows that scroll use the same width, so their cards line up with the grid.
+ */
+.content {
+  container-type: inline-size;
+}
+
+.sections {
+  --gap: var(--layout-card-gap);
+  --columns: 1;
+  --card-width: 100%;
+  /* On phones, the next card in a row peeks in, which shows that the row scrolls. */
+  --row-card-width: min(calc(100cqi - 3rem), var(--layout-card-max-width));
+
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-8);
+}
+
+@container (min-width: 34rem) {
+  .sections {
+    --columns: 2;
+    --card-width: min(calc((100cqi - var(--gap)) / 2), var(--layout-card-max-width));
+    --row-card-width: var(--card-width);
+  }
+}
+
+@container (min-width: 51.25rem) {
+  .sections {
+    --columns: 3;
+    --card-width: min(calc((100cqi - 2 * var(--gap)) / 3), var(--layout-card-max-width));
+  }
+}
+
+@container (min-width: 68.75rem) {
+  .sections {
+    --columns: 4;
+    --card-width: min(calc((100cqi - 3 * var(--gap)) / 4), var(--layout-card-max-width));
+  }
+}
+
+/* Welcome */
+
+.welcome {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--space-4) var(--space-6);
+}
+
+.greeting {
+  display: flex;
+  flex: 1 1 24rem;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.title {
+  font-size: var(--font-size-display);
+  font-weight: var(--font-weight-semibold);
+  letter-spacing: -0.01em;
+  line-height: 2.75rem;
+  overflow-wrap: anywhere;
+}
+
+.summary {
+  margin: 0;
+  color: var(--color-text-muted);
+  line-height: 1.375rem;
+}
+
+.newProject {
+  flex: none;
+}
+
+@media (max-width: 48rem) {
+  .title {
+    font-size: var(--font-size-brand);
+    line-height: 2.25rem;
+  }
+
+  .newProject {
+    width: 100%;
+  }
+}
+
+/* Sections */
+
+.section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  min-width: 0;
+}
+
+.rowHeading {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.rowIcon {
+  display: inline-flex;
+  flex: none;
+  color: var(--color-text);
+}
+
+.rowTitle {
+  flex: 1;
+  min-width: 0;
+  font-size: var(--font-size-section);
+  font-weight: var(--font-weight-semibold);
+  line-height: 1.5rem;
+}
+
+.rowMeta {
+  flex: none;
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-small);
+  line-height: 1rem;
+}
+
+/* The arrows sit after the meta text and take no extra height from the heading. */
+.rowArrows {
+  display: flex;
+  flex: none;
+  gap: var(--space-2);
+  margin-block: -0.375rem;
+  margin-left: var(--space-3);
+}
+
+.rowArrow {
+  width: 2rem;
+  height: 2rem;
+}
+
+.rowArrow[data-disabled] {
+  border-color: var(--color-line);
+  color: var(--color-line);
+}
+
+/* Touch screens swipe, and the next card peeks in; the arrows would only crowd the heading. */
+@media (hover: none) {
+  .rowArrows {
+    display: none;
+  }
+}
+
+/*
+ * The row scrolls sideways. It reaches into the page margin on both sides, and pads itself by the
+ * same amount, so the first card lines up with the page while the others scroll to the window's
+ * edge. The padding above and below keeps a hovered card's shadow and the focus ring visible.
+ */
+.scroller {
+  margin: calc(-1 * var(--space-2)) calc(-1 * var(--page-margin)) calc(-1 * var(--space-5));
+  padding: var(--space-2) var(--page-margin) var(--space-5);
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scroll-padding-inline: var(--page-margin);
+  scroll-snap-type: x mandatory;
+}
+
+/*
+ * Where more cards are hidden, the row fades out over the page margin, so a cut-off card reads as
+ * "there's more" rather than as a layout error.
+ */
+.fadeStart {
+  --fade-start: var(--page-margin);
+}
+
+.fadeEnd {
+  --fade-end: var(--page-margin);
+}
+
+.fadeStart,
+.fadeEnd {
+  mask-image: linear-gradient(
+    to right,
+    transparent,
+    black var(--fade-start, 0px),
+    black calc(100% - var(--fade-end, 0px)),
+    transparent
+  );
+}
+
+/*
+ * A scroll bar that reads as a control, not as a divider: a rounded thumb in the muted text color
+ * on a faint track. Chromium and Safari take the pseudo-elements; Firefox only takes the color.
+ */
+.scroller::-webkit-scrollbar {
+  height: 0.625rem;
+}
+
+.scroller::-webkit-scrollbar-track {
+  margin-inline: var(--page-margin);
+  border-radius: var(--radius-round);
+  background: var(--color-surface-raised);
+}
+
+.scroller::-webkit-scrollbar-thumb {
+  border-radius: var(--radius-round);
+  background: var(--color-border);
+}
+
+.scroller::-webkit-scrollbar-thumb:hover {
+  background: var(--color-text-muted);
+}
+
+@supports not selector(::-webkit-scrollbar) {
+  .scroller {
+    scrollbar-color: var(--color-border) var(--color-surface-raised);
+  }
+}
+
+.row {
+  display: flex;
+  gap: var(--gap);
+  width: max-content;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.rowItem {
+  width: var(--row-card-width);
+  scroll-snap-align: start;
+}
+
+/* All projects */
+
+.allHeading {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.allTitle {
+  font-size: var(--font-size-heading);
+  font-weight: var(--font-weight-semibold);
+  line-height: 1.75rem;
+}
+
+.count {
+  padding: 0.125rem var(--space-2);
+  border-radius: var(--radius-chip);
+  background: var(--color-surface-raised);
+  color: var(--color-text-muted);
+  font-size: var(--font-size-caption);
+  font-weight: var(--font-weight-medium);
+  line-height: 1rem;
+}
+
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3) var(--space-6);
+  min-width: 0;
+}
+
+.toolbar > :first-child {
+  flex: 0 1 auto;
+}
+
+.toolbarActions {
+  display: flex;
+  flex: 0 1 auto;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.filter {
+  width: 15rem;
+}
+
+.sort {
+  flex: none;
+}
+
+@media (max-width: 48rem) {
+  .toolbar > :first-child,
+  .toolbarActions {
+    flex-basis: 100%;
+  }
+
+  .filter {
+    flex: 1;
+    width: auto;
+  }
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(var(--columns), var(--card-width));
+  gap: var(--gap);
+  margin: var(--space-2) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.gridItem {
+  min-width: 0;
+}
+
+.empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-1);
+  margin-top: var(--space-2);
+  padding: var(--space-8) var(--space-6);
+  border: 1px dashed var(--color-line);
+  border-radius: var(--radius-card);
+  text-align: center;
+}
+
+.emptyTitle {
+  margin: 0;
+  font-weight: var(--font-weight-semibold);
+}
+
+.emptyHint {
+  max-width: 28rem;
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-control);
+}

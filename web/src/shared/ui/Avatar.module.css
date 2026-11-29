@@ -1,0 +1,40 @@
+/* SPDX-License-Identifier: AGPL-3.0-or-later */
+
+.avatar {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--radius-round);
+  background: var(--accent-soft);
+  color: var(--accent-strong);
+  font-weight: var(--font-weight-semibold);
+  line-height: 1;
+  user-select: none;
+}
+
+.small {
+  width: 1.5rem;
+  height: 1.5rem;
+  font-size: 0.625rem;
+}
+
+.large {
+  width: 2.25rem;
+  height: 2.25rem;
+  font-size: var(--font-size-small);
+}
+
+.stack {
+  display: inline-flex;
+  flex: none;
+}
+
+/* A ring in the surface color separates avatars that overlap. */
+.stacked {
+  box-shadow: 0 0 0 2px var(--color-surface);
+}
+
+.stacked + .stacked {
+  margin-left: -0.25rem;
+}

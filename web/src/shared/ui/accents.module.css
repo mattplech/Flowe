@@ -1,0 +1,41 @@
+/* SPDX-License-Identifier: AGPL-3.0-or-later */
+
+/*
+ * One class per accent color. Each sets --accent-soft and --accent-strong, which tags, project
+ * icons and avatars use for their fill and their text.
+ */
+
+.blue {
+  --accent-soft: var(--accent-blue-soft);
+  --accent-strong: var(--accent-blue-strong);
+}
+
+.violet {
+  --accent-soft: var(--accent-violet-soft);
+  --accent-strong: var(--accent-violet-strong);
+}
+
+.teal {
+  --accent-soft: var(--accent-teal-soft);
+  --accent-strong: var(--accent-teal-strong);
+}
+
+.green {
+  --accent-soft: var(--accent-green-soft);
+  --accent-strong: var(--accent-green-strong);
+}
+
+.amber {
+  --accent-soft: var(--accent-amber-soft);
+  --accent-strong: var(--accent-amber-strong);
+}
+
+.rose {
+  --accent-soft: var(--accent-rose-soft);
+  --accent-strong: var(--accent-rose-strong);
+}
+
+.slate {
+  --accent-soft: var(--accent-slate-soft);
+  --accent-strong: var(--accent-slate-strong);
+}

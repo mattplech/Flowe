@@ -154,6 +154,18 @@ export interface components {
              *     web app's strength meter uses the server's threshold (ADR 0036).
              */
             passwordMinStrength: number;
+            /** @description The running version, shown in the footer of every page (requirements §13.2). */
+            version: string;
+            /**
+             * Format: uri
+             * @description The footer's "What's new" link: the changelog in the linked source.
+             */
+            changelogUrl: string;
+            /**
+             * Format: uri
+             * @description The footer's "Documentation" link: the documentation in the linked source.
+             */
+            documentationUrl: string;
         };
     };
     responses: never;

@@ -13,5 +13,11 @@ internal sealed class GetSystemStatusHandler(SetupMode setupMode, ISourceCodeLin
     public static OperationPolicy Policy { get; } = OperationPolicy.Anonymous().DuringSetup();
 
     public Task<Result<SystemStatus>> HandleAsync(GetSystemStatus query, CancellationToken cancellationToken) =>
-        Task.FromResult<Result<SystemStatus>>(new SystemStatus(setupMode.IsActive, sourceCodeLink.Url, passwordStrength.MinScore));
+        Task.FromResult<Result<SystemStatus>>(new SystemStatus(
+            setupMode.IsActive,
+            sourceCodeLink.Url,
+            passwordStrength.MinScore,
+            sourceCodeLink.Version,
+            sourceCodeLink.ChangelogUrl,
+            sourceCodeLink.DocumentationUrl));
 }

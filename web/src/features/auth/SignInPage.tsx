@@ -5,6 +5,7 @@ import { Controller, useForm } from 'react-hook-form';
 import { limits } from '../../shared/api';
 import { Alert, Button, Form, TextField } from '../../shared/ui';
 import { AnonymousPage } from './AnonymousPage';
+import styles from './AnonymousPage.module.css';
 import { useSignIn, type SignInRequest } from './api';
 import { fieldErrorsOf, formErrorOf } from './errors';
 import { safeReturnUrl } from './returnUrl';
@@ -61,7 +62,7 @@ export function SignInPage({ returnUrl, username = '' }: SignInPageProps) {
             />
           )}
         />
-        <Button type="submit" isDisabled={signIn.isPending}>
+        <Button type="submit" isDisabled={signIn.isPending} className={styles.submit}>
           Sign in
         </Button>
       </Form>

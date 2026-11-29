@@ -20,6 +20,9 @@ public sealed class SetupModeTests(FloweApp app) : IClassFixture<FloweApp>
         status.GetProperty("setupRequired").GetBoolean().ShouldBeTrue();
         status.GetProperty("sourceCodeUrl").GetString().ShouldStartWith("https://github.com/mattplech/Flowe/tree/");
         status.GetProperty("passwordMinStrength").GetInt32().ShouldBe(3);
+        status.GetProperty("version").GetString().ShouldNotBeNull().ShouldMatch(@"^\d+\.\d+\.\d+");
+        status.GetProperty("changelogUrl").GetString().ShouldBe($"{status.GetProperty("sourceCodeUrl").GetString()}/CHANGELOG.md");
+        status.GetProperty("documentationUrl").GetString().ShouldBe($"{status.GetProperty("sourceCodeUrl").GetString()}/docs");
     }
 
     [Fact]

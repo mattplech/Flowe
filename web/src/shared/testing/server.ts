@@ -8,6 +8,7 @@ import type { ApiProblem, ErrorCode } from '../api';
 export const server = setupServer();
 
 export const sourceCodeUrl = 'https://github.com/mattplech/Flowe/tree/abc123';
+export const version = '0.1.0';
 
 export function problem(
   status: number,
@@ -31,7 +32,14 @@ export function problem(
 export const handlers = {
   status: (setupRequired: boolean, passwordMinStrength = 3) =>
     http.get('*/api/v1/system/status', () =>
-      HttpResponse.json({ setupRequired, sourceCodeUrl, passwordMinStrength }),
+      HttpResponse.json({
+        setupRequired,
+        sourceCodeUrl,
+        passwordMinStrength,
+        version,
+        changelogUrl: `${sourceCodeUrl}/CHANGELOG.md`,
+        documentationUrl: `${sourceCodeUrl}/docs`,
+      }),
     ),
   signedIn: (displayName = 'Jana Nováková') =>
     http.get('*/api/v1/session', () =>

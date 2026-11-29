@@ -8,4 +8,13 @@ namespace Flowe.Application.Setup.GetSystemStatus;
 /// The lowest zxcvbn score, from 2 to 4, that a new password needs (requirements §6.1), so the
 /// web app's strength meter uses the server's threshold (ADR 0036).
 /// </param>
-public sealed record SystemStatus(bool SetupRequired, Uri SourceCodeUrl, int PasswordMinStrength);
+/// <param name="Version">The running version, shown in the footer of every page (requirements §13.2).</param>
+/// <param name="ChangelogUrl">The footer's "What's new" link: the changelog in the linked source.</param>
+/// <param name="DocumentationUrl">The footer's "Documentation" link: the documentation in the linked source.</param>
+public sealed record SystemStatus(
+    bool SetupRequired,
+    Uri SourceCodeUrl,
+    int PasswordMinStrength,
+    string Version,
+    Uri ChangelogUrl,
+    Uri DocumentationUrl);

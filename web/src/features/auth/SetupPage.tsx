@@ -5,6 +5,7 @@ import { Controller, useForm, useWatch } from 'react-hook-form';
 import { limits } from '../../shared/api';
 import { Alert, Button, Form, TextField } from '../../shared/ui';
 import { AnonymousPage } from './AnonymousPage';
+import styles from './AnonymousPage.module.css';
 import { useCompleteSetup, type CompleteSetupRequest } from './api';
 import { fieldErrorsOf, formErrorOf } from './errors';
 import { PasswordStrengthMeter } from './PasswordStrengthMeter';
@@ -40,11 +41,10 @@ export function SetupPage() {
   });
 
   return (
-    <AnonymousPage title="Set up Flowe">
-      <p>
-        Enter the setup code from the app’s log, then create the first account. It becomes the Super
-        Admin of this installation.
-      </p>
+    <AnonymousPage
+      title="Set up Flowe"
+      intro="Enter the setup code from the app’s log, then create the first account. It becomes the Super Admin of this installation."
+    >
       <Form fieldErrors={fieldErrorsOf(completeSetup.error)} onSubmit={() => void submit()}>
         {formError !== undefined && <Alert>{formError}</Alert>}
         <Controller
@@ -104,7 +104,7 @@ export function SetupPage() {
           )}
         />
         <PasswordStrengthMeter strength={strength} />
-        <Button type="submit" isDisabled={completeSetup.isPending}>
+        <Button type="submit" isDisabled={completeSetup.isPending} className={styles.submit}>
           Complete setup
         </Button>
       </Form>

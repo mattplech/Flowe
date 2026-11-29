@@ -1,30 +1,56 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import { describe, expect, it } from 'vitest';
-import { palettes, type Palette } from './tokens';
+import { accents, palettes, type Palette } from './tokens';
 
 /**
- * WCAG AA contrast, at least 4.5:1, for every text color on the backgrounds it appears on, in both
- * themes (requirements §13.1, architecture: Design tokens and themes). The tag and priority
- * palettes join this test when they arrive.
+ * WCAG AA contrast in both themes (requirements §13.1, architecture: Design tokens and themes):
+ * at least 4.5:1 for every text color on the backgrounds it appears on, and 3:1 for the borders
+ * of controls, the focus ring and icons that carry meaning on their own. The priority palette
+ * joins this test when it arrives.
  */
-const pairs: [foreground: keyof Palette, background: keyof Palette][] = [
+const textPairs: [foreground: keyof Palette, background: keyof Palette][] = [
   ['text', 'background'],
   ['text', 'surface'],
+  ['text', 'surfaceRaised'],
   ['textMuted', 'background'],
   ['textMuted', 'surface'],
+  ['textMuted', 'surfaceRaised'],
   ['link', 'surface'],
   ['link', 'background'],
-  ['onAccent', 'accent'],
-  ['onAccent', 'accentHover'],
+  ['link', 'primarySoft'],
+  ['primary', 'surface'],
+  ['onPrimary', 'primary'],
+  ['onPrimary', 'primaryHover'],
+  ['onPrimary', 'primaryPressed'],
+  ['success', 'surface'],
   ['danger', 'surface'],
   ['text', 'dangerSurface'],
 ];
 
-describe.each(Object.entries(palettes))('the %s theme', (_, palette) => {
-  it.each(pairs)('%s on %s has a contrast of at least 4.5:1', (foreground, background) => {
+const interfacePairs: [foreground: keyof Palette, background: keyof Palette][] = [
+  ['border', 'surface'],
+  ['border', 'background'],
+  ['focus', 'surface'],
+  ['focus', 'background'],
+  ['favorite', 'surface'],
+];
+
+describe.each(Object.entries(palettes))('the %s theme', (theme, palette) => {
+  it.each(textPairs)('%s on %s has a contrast of at least 4.5:1', (foreground, background) => {
     expect(contrast(palette[foreground], palette[background])).toBeGreaterThanOrEqual(4.5);
   });
+
+  it.each(interfacePairs)('%s on %s has a contrast of at least 3:1', (foreground, background) => {
+    expect(contrast(palette[foreground], palette[background])).toBeGreaterThanOrEqual(3);
+  });
+
+  it.each(Object.entries(accents[theme as keyof typeof accents]))(
+    'the %s accent has a contrast of at least 4.5:1',
+    (_, accent) => {
+      expect(contrast(accent.strong, accent.soft)).toBeGreaterThanOrEqual(4.5);
+    },
+  );
 });
 
 function contrast(first: string, second: string): number {

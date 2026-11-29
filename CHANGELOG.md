@@ -11,8 +11,9 @@ Every release of Flowe is listed here. The format follows [Keep a Changelog](htt
 - A health endpoint, `/health`, and the `flowe healthcheck` command that Compose uses.
 - First-run setup: until the first account exists, the app writes a one-time setup code to its log, and the setup page creates the first user as Super Admin with it.
 - Signing in and out with a username and password. Sessions last 30 days and are kept on the server; expired ones are deleted every hour.
-- The app shell: a header with the user menu (name, Source code, Sign out), and a light and a dark theme that follow the system.
-- A "Source code" link to the source of the running version, as the AGPL requires: in the user menu and on the setup and sign-in pages. `FLOWE_SOURCE_URL` points it elsewhere for modified installations.
+- The app shell in the new visual design: a header with the new Flowe logo, the navigation menu button and the command palette's search field (both disabled until those features arrive) and the user menu (name, Source code, Sign out); a footer on every page with the running version and links to What's new, Documentation and Source code; and a light and a dark theme that follow the system.
+- The home page: a greeting, project invitations, recent projects and all projects (filter tabs, filter field, sort, project cards with tags that collapse into "+N"). Rows that scroll sideways show arrows, a fade where cards are hidden and a visible scroll bar. Until projects arrive, it shows placeholder projects and invitations. The page widens with the browser window on large screens.
+- A "Source code" link to the source of the running version, as the AGPL requires: in the user menu and in the footer of every page. `FLOWE_SOURCE_URL` points it elsewhere for modified installations; the What's new and Documentation links follow it.
 - The audit log records setup and every sign-in, successful or not.
 - The REST API's first endpoints, used by the web app: system status, setup, sign-in, the current session and sign-out. Errors are Problem Details with stable codes, listed in the OpenAPI document.
 - The API guide, [docs/api.md](docs/api.md), with the versioning and deprecation policy.

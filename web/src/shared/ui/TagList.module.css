@@ -1,0 +1,49 @@
+/* SPDX-License-Identifier: AGPL-3.0-or-later */
+
+/* Clipped, so the measuring line never widens the page. */
+.tags {
+  position: relative;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.line {
+  display: flex;
+  gap: 0.375rem;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  list-style: none;
+}
+
+/* Only the first tag ever shrinks: the fitting shows it alone when it is too wide. */
+.item {
+  display: flex;
+  flex: none;
+  min-width: 0;
+}
+
+.item:first-child {
+  flex-shrink: 1;
+}
+
+.more {
+  display: flex;
+  flex: none;
+}
+
+.measure {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: flex;
+  gap: 0.375rem;
+  visibility: hidden;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.measure > * {
+  flex: none;
+}
