@@ -468,7 +468,10 @@
         "required": [
           "setupRequired",
           "sourceCodeUrl",
-          "passwordMinStrength"
+          "passwordMinStrength",
+          "version",
+          "changelogUrl",
+          "documentationUrl"
         ],
         "type": "object",
         "properties": {
@@ -485,6 +488,20 @@
             "type": "integer",
             "description": "The lowest zxcvbn score, from 2 to 4, that a new password needs (requirements §6.1), so the\nweb app's strength meter uses the server's threshold (ADR 0036).",
             "format": "int32"
+          },
+          "version": {
+            "type": "string",
+            "description": "The running version, shown in the footer of every page (requirements §13.2)."
+          },
+          "changelogUrl": {
+            "type": "string",
+            "description": "The footer's \"What's new\" link: the changelog in the linked source.",
+            "format": "uri"
+          },
+          "documentationUrl": {
+            "type": "string",
+            "description": "The footer's \"Documentation\" link: the documentation in the linked source.",
+            "format": "uri"
           }
         }
       }

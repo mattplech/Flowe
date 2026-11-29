@@ -500,7 +500,7 @@ Disabling 2FA, regenerating recovery codes, changing the password and deleting o
 | Aggregate | Contains | Invariants it protects |
 |---|---|---|
 | `User` | Username, display name, avatar, status, system role, per-user 2FA requirement, preferences (appearance, regional), device stamp, counters of wrong 2FA codes | Username format; status transitions; anonymization. "At least one active Super Admin" spans several users and is enforced by the use case under a lock (see [Authentication](#13-authentication)). |
-| `Project` | Name, description, key, members, pending invitations | Exactly one Owner; rank rules for invitations, removals and role changes (§7.3); one pending invitation per user; members can't be invited; the Owner can't leave |
+| `Project` | Name, description, key, color, icon, project tags, members, pending invitations | Project tag names unique (case-insensitive); colors from the tag palette; exactly one Owner; rank rules for invitations, removals and role changes (§7.3); one pending invitation per user; members can't be invited; the Owner can't leave |
 | `Column` | Project, name, ordering key, done flag, WIP limit, auto-archive days | Changing the done flag updates its tasks' "Completed at" (see Hot paths and bulk changes below) |
 | `TaskItem` | Project, number, column, ordering key, title, description and its preview, priority, due date, assignees, tags, checklist items (each with its own `version`), attachments; created, updated, completed and archived metadata | "Completed at" rules (§8.2); archived tasks can't be edited or moved; assignees must hold UpdateTask; checklist and attachment counters |
 | `Tag` | Project, name, color | Color from the palette |
@@ -509,6 +509,7 @@ Disabling 2FA, regenerating recovery codes, changing the password and deleting o
 | `SystemSettings` | Registration mode, global 2FA requirement, audit and activity log retention (copied from the configuration at startup), setup completion time | Setup completes only once; retention periods within their range |
 | Records | `ActivityLogEntry`, `AuditLogEntry`. They live in Application, next to the recorders that write them from the actor context, because their channel is the actor's. | Append-only |
 | `ColumnSortPreference` | User, column, sort mode | |
+| `ProjectUserState` | User, project, favorite flag, last opened at (§13.8) | Exists only for members; removed with the membership. Kept outside `Project`, so opening a board or starring a project never locks the project row. |
 
 The C# type for tasks is `TaskItem`, because `Task` would clash with `System.Threading.Tasks.Task` in nearly every async signature. Everywhere else — tables, API, events, UI — it is "task", as in the glossary.
 
@@ -1449,7 +1450,8 @@ web/src/
     auth/           sign-in, setup, registration, 2FA enrolment, password reset, OAuth consent
     board/          board, columns, cards, drag and drop, animations, sorting, filters, live updates
     task-detail/    dialog, Markdown editor, history
-    projects/       navigation menu, create-project dialog, project settings, members
+    projects/       home page, project cards, navigation menu, create-project dialog, project settings, members
+    shell/          app shell: header, command palette trigger, user menu
     trash/  archive/  activity/  my-tasks/
     settings/       profile, security, tokens, appearance, regional
     admin/          users, invites, projects, settings, audit log
@@ -1489,10 +1491,24 @@ web/src/
 
 ### Design tokens and themes
 
-- **Tokens** (colors, spacing, radii, typography, motion) are defined once in TypeScript (`shared/tokens/tokens.ts`) and turned into CSS variables for the light and dark theme. A small Vite plugin writes them to `tokens.gen.css` whenever Vite starts, like the router plugin writes its route tree; the file is committed and compared in CI. A static file works under the Content Security Policy, which allows no styles injected at runtime.
-- **The default theme** follows the system; the user can override it (§13.1).
-- **Tag and priority colors** are separate palettes. Tag chips use solid pre-blended tints per theme (§8.6).
-- **A contrast test** computes WCAG contrast for every palette color in both themes, including on the trash backgrounds, and fails below 4.5:1.
+The tokens follow the Figma design ([ADR 0037](adr/0037-design-tokens-follow-the-figma-design.md)).
+
+- **Tokens** (colors, spacing, radii, typography, layout, motion, shadows) are defined once in TypeScript (`shared/tokens/tokens.ts`) and turned into CSS variables for the light and dark theme. A small Vite plugin writes them to `tokens.gen.css` whenever Vite starts, like the router plugin writes its route tree; the file is committed and compared in CI. A static file works under the Content Security Policy, which allows no styles injected at runtime.
+- **Semantic names, taken from the design's variables:** `--color-text`, `--color-text-muted`, `--color-surface`, `--color-surface-raised`, `--color-line`, `--color-border`, `--color-primary` (with hover, pressed, soft and on-primary), `--color-favorite` and so on. Components use only these variables, never a color of their own, so a theme is nothing but a second set of values.
+- **Themes:** the light values are the design's; the dark values exist only in `tokens.ts`, with the same contrast relationships. The design file has one mode per variable, so it shows the light theme alone, and `tokens.ts` is the only record of the dark one. The dark theme applies when the system asks for it, unless the root element says `data-theme="light"`, and whenever it says `data-theme="dark"`; the Appearance setting (§13.3) overrides the system by setting that attribute.
+- **The accent palette** (blue, violet, teal, green, amber, rose, slate), each a soft fill and a strong text color of the same hue, solid per theme (§8.6). Project tags, task tags, project icons and initials avatars use it; a component picks an accent with one class (`shared/ui/accents.module.css`), which sets `--accent-soft` and `--accent-strong`. Priority colors will be a separate palette.
+- **A contrast test** computes WCAG contrast in both themes and fails below 4.5:1 for text (on every background it is used on, and each accent's strong color on its soft fill) and below 3:1 for control borders, the focus ring and meaningful icons.
+- **Icons** are Lucide's outline icons, as in the design, from `lucide-react`. `shared/ui/icons.ts` re-exports the ones the app uses under its own names (`MoreIcon`, `SortIcon`, `ProjectIcon`…), so swapping an icon is a one-line change. The logo, a white F on a tile shading from the primary blue to the violet accent, is an SVG file, `shared/ui/logo.svg`, shown as an image by `shared/ui/Logo.tsx`, so its gradient and filter IDs can't clash with other SVGs on the page.
+- **Page width:** the design's desktop frame is 1440 px wide, with 80 px margins around 1280 px of content. Real desktop windows are often wider, so the side margin grows with the window (`clamp(2rem, 5.5vw, 6rem)`, 80 px at 1440 px) and the content with it, up to 110 rem (1760 px); only wider windows center the page. Tablets and phones use fixed margins of 2 rem and 1 rem.
+
+### Home page and card layout
+
+- **The home page** (§13.8) is `features/projects/HomeView.tsx`, which gets all of its data as props, and `HomePage.tsx`, which supplies it. Until the endpoints exist, `HomePage` supplies placeholder projects and invitations (`features/projects/placeholders.ts`), kept in memory, so the page can be seen as designed; the first demo replaces them with real data.
+- **Card widths** come from container queries on the page's content: one column below two minimum card widths, then two, three and at most four, each card between 16.25 rem and 27.5 rem wide, so four cards fill the widest content. The rows that scroll sideways use the same width, so their cards line up with the grid; on phones, a row's card leaves room for the next one to peek in.
+- **Sideways rows** (`features/projects/CardRow.tsx`, the pattern for every row of cards that scrolls sideways, §13.1) reach into the page margin and pad themselves by the same amount, so their cards scroll to the window's edge while the first one lines up with the page. They snap cards to the start and contain their overscroll, so a sideways swipe never moves the page.
+  - **Showing that a row scrolls:** a scroll listener and a `ResizeObserver` track whether cards are hidden on either side. While they are, the row's heading shows back and forward arrows, each scrolling by one card (instantly with reduced motion) and disabled at its end, and a CSS mask fades the row over the page margin on that side. Devices without hover (`@media (hover: none)`) get no arrows: they swipe, and the next card peeks in.
+  - **The scroll bar** is styled as a control: a rounded thumb in the border color on a faint track, through the `::-webkit-scrollbar` pseudo-elements in Chromium and Safari and `scrollbar-color` in Firefox. Systems with overlay scroll bars still hide it until scrolling, which is why the arrows and the fade exist.
+- **Tags that don't fit** (`shared/ui/TagList.tsx`): every tag is also drawn once in an invisible line that never wraps. A `ResizeObserver` on the visible line and on the measuring line (whose width changes when the font loads) re-runs a pure fitting function, `visibleTagCount`, which keeps as many tags as fit beside a "+N" chip.
 
 ### Accessibility and phones
 
@@ -1715,7 +1731,8 @@ Environment variables, documented in `.env.example`:
 
 The AGPL license requires offering the source code to everyone who uses Flowe over the network.
 
-- **Where the link appears:** the user menu, and the footer of every page reachable without signing in (sign-in, registration, setup and password reset), show a **Source code** link (§13.2).
+- **Where the link appears:** the user menu, and the footer of every page, signed in or not, show a **Source code** link (§13.2).
+- **The footer's other links** point into the same source: "What's new" to `CHANGELOG.md` and "Documentation" to `docs`, appended to the source code URL. The footer also shows the running version, without the commit. `GET /api/v1/system/status`, which needs no sign-in, returns all four (`ISourceCodeLink`). The version is no secret: the Source code link already names the exact commit.
 - **Default target:** the public repository (`RepositoryUrl` in `Directory.Build.props`), at the exact commit the image was built from. The .NET SDK reads the commit from the repository's `.git` directory and records it in the app's version information, as it does for every build with Source Link. The `.git` directory is copied into the backend build stage only, never into the runtime image. Without it (for example, a build from a source archive), the link points to the repository's release tag for the app's version, and the app logs a warning.
 - **Modified installations** must point the link to their own source through `FLOWE_SOURCE_URL`.
 
@@ -1815,7 +1832,7 @@ The plan follows §16.3, with two additions marked ➕.
 |---|---|---|
 | 1 | Architecture | This document and the ADRs, reviewed and accepted |
 | 2 | Skeleton | See the list below |
-| 3 | First demo | §16.2. Columns and tasks with ordering keys, versions and revisions from the start. Deleting is physical (§8.11). |
+| 3 | First demo | §16.2, including the home page with all projects and the project color (§13.8). Columns and tasks with ordering keys, versions and revisions from the start. Deleting is physical (§8.11). |
 | 4 | Teams | As in §16.3, including the authorization pieces it needs: system roles with ManageInvites and ManageSettings, and re-authentication with the password (§6.4), which creating invite links, transferring ownership and deleting projects require. Step 8 adds 2FA codes as a way to re-authenticate and the remaining system permissions. File storage arrives with avatars in the profile settings, which member lists need. |
 | 5 | Full board | As in §16.3, including the trash (soft delete becomes visible) and the activity log viewer |
 | 6 | Live | Hub, messages, cache updates, glide animations, popups, presence |
@@ -1830,7 +1847,7 @@ The skeleton (increment 2) contains:
 - solution and projects, CI, Compose, database and migrations, with the owner and runtime database roles;
 - the unit of work with row locks and the lock-order check;
 - setup page and setup code; sign-in and sign-out with sessions, CSRF protection and per-IP rate limits. Sign-in gives generic errors, hashes a password for unknown usernames too, and caps concurrent password hashing; the rest of sign-in throttling comes with step 8;
-- the app shell with header and themes, the "Source code" link, `LICENSE`, `CONTRIBUTING.md`, `CHANGELOG.md` and `docs/api.md`;
+- the app shell with header, footer and themes, the "Source code" link, the home page's layout and components (§13.8), `LICENSE`, `CONTRIBUTING.md`, `CHANGELOG.md` and `docs/api.md`;
 - the OpenAPI → TypeScript pipeline;
 - test infrastructure: unit, integration with template databases, architecture, and a Playwright smoke test;
 - actor context, the pipeline, domain events, activity and audit recording;

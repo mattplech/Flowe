@@ -72,6 +72,8 @@ public sealed class ComposeSettingsTests(PostgresServer postgres)
         var status = await client.GetFromJsonAsync<JsonElement>("/api/v1/system/status", TestContext.Current.CancellationToken);
 
         status.GetProperty("sourceCodeUrl").GetString().ShouldBe("https://git.example.com/our-flowe");
+        status.GetProperty("changelogUrl").GetString().ShouldBe("https://git.example.com/our-flowe/CHANGELOG.md");
+        status.GetProperty("documentationUrl").GetString().ShouldBe("https://git.example.com/our-flowe/docs");
     }
 
     private static string Invariant(IFormattable value) => value.ToString(null, CultureInfo.InvariantCulture);

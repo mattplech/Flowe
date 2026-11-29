@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import AxeBuilder from '@axe-core/playwright';
-import { expect, test } from '@playwright/test';
-import { setupCodeFromLog, superAdmin } from './superAdmin';
+import { expect, test, type Page } from '@playwright/test';
+import { setupCodeFromLog, signIn, superAdmin } from './superAdmin';
 
 // Setup happens once per database, so this runs before every other test, in one browser
 // (playwright.config.ts). A stack that is already set up, from an earlier run, is left as it is.
@@ -13,6 +13,9 @@ test('first-run setup creates the Super Admin with the code from the log', async
   const status = (await (await request.get('/api/v1/system/status')).json()) as {
     setupRequired: boolean;
   };
+  if (!status.setupRequired) {
+    await expectTheAccountOfTheTestsToSignIn(page);
+  }
   test.skip(!status.setupRequired, 'The stack has been set up by an earlier run.');
 
   await page.goto('/');
@@ -29,3 +32,25 @@ test('first-run setup creates the Super Admin with the code from the log', async
   await expect(page.getByRole('heading', { name: 'Sign in' })).toBeVisible();
   await expect(page.getByLabel('Username')).toHaveValue(superAdmin.username);
 });
+
+/**
+ * A stack set up in any other way, such as by hand in a browser, has no account for the other
+ * tests to sign in with. Every one of them would then time out waiting for the home page, so the
+ * run stops here with the reason instead.
+ */
+async function expectTheAccountOfTheTestsToSignIn(page: Page) {
+  await page.goto('/sign-in');
+  await signIn(page);
+
+  const error = page.getByRole('alert');
+  const home = page.getByRole('heading', { name: `Welcome back, ${superAdmin.displayName}.` });
+  await expect(error.or(home)).toBeVisible();
+  if (await error.isVisible()) {
+    throw new Error(
+      `The stack is already set up, but signing in as ${superAdmin.username} fails: ` +
+        `"${(await error.textContent()) ?? ''}". A stack set up with another account, ` +
+        'for example by hand in a browser, has no such account; run the tests against a new ' +
+        'stack (CONTRIBUTING.md, End-to-end tests).',
+    );
+  }
+}

@@ -1,0 +1,60 @@
+/* SPDX-License-Identifier: AGPL-3.0-or-later */
+
+/* Sideways scrolling on narrow screens; the padding keeps focus rings inside the clipped area. */
+.scroller {
+  min-width: 0;
+  margin: -0.25rem;
+  padding: 0.25rem;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+}
+
+.scroller::-webkit-scrollbar {
+  display: none;
+}
+
+.tabs {
+  display: flex;
+  gap: 0.25rem;
+  width: max-content;
+}
+
+.tab {
+  min-height: 2rem;
+  padding: 0 var(--space-3);
+  border: none;
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--color-text-muted);
+  font: inherit;
+  font-size: var(--font-size-control);
+  font-weight: var(--font-weight-medium);
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background-color var(--motion-duration-short) var(--motion-easing),
+    color var(--motion-duration-short) var(--motion-easing);
+}
+
+.tab[data-hovered] {
+  background: var(--color-surface-raised);
+  color: var(--color-text);
+}
+
+.tab[data-selected] {
+  background: var(--color-primary-soft);
+  color: var(--color-link);
+  font-weight: var(--font-weight-semibold);
+}
+
+.tab[data-focus-visible] {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 1px;
+}
+
+@media (pointer: coarse) {
+  .tab {
+    min-height: 2.75rem;
+  }
+}

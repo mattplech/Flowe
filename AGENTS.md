@@ -4,16 +4,30 @@ Instructions for AI coding agents working on the Flowe repository. Human contrib
 
 ## Current state
 
-Delivery step 2, the skeleton ([Delivery plan](docs/architecture.md#31-delivery-plan)), is complete apart from the separate tasks below. Step 3, the first demo, comes next.
+Delivery step 2, the skeleton ([Delivery plan](docs/architecture.md#31-delivery-plan)), is complete apart from the tasks listed under "To complete step 2". Step 3, the first demo, comes next.
 
 - **Done: structure and startup.** Six projects with their references, analyzers and banned APIs; central package management; Docker, Compose, CI, CodeQL and Dependabot; database startup with the owner and runtime roles ([ADR 0032](docs/adr/0032-runtime-database-role-named-after-the-database.md)); the development-password check ([ADR 0033](docs/adr/0033-development-database-passwords-only-for-local-use.md)); `/health`.
 - **Done: the application core.** Requests and handlers with policies; the pipeline (logging → rate limiting → authorization → validation → transaction); the error catalog; actor and request context; the unit of work with domain events, row locks and the lock-order check; the audit and activity log recorders; the job scheduler with the credential cleanup job.
 - **Done: setup and sign-in.** The setup code in the log and the setup page; sign-in and sign-out with server-side sessions, CSRF protection, the per-IP limit, the per-user write limit and the cap on password hashing; the password strength estimate (zxcvbn), with a strength meter on the setup page.
-- **Done: the web app.** The app shell with the user menu and the "Source code" link; design tokens and themes; the typed API client; setup and sign-in pages; the Content Security Policy.
-- **Done: tests.** Domain, Application, architecture and integration tests; the authorization rule tables and the operation declaration table; Vitest; Playwright for setup, sign-in and accessibility on six browser, device and theme combinations, failing on any Content Security Policy violation.
-- **Separate task before step 3:** the drag-and-drop prototype that measures the virtualization threshold (ADR 0023).
-- **Separate task after the skeleton:** the transport protections — trusted-proxy forwarded headers, HTTPS redirect, HSTS and host filtering ([Delivery plan](docs/architecture.md#31-delivery-plan)).
-- `Flowe.Mcp` contains no code yet; the start page is a placeholder until projects exist.
+- **Done: the web app in the Figma design.** Design tokens named after the design's variables, with the design's light theme and a dark theme defined only in code ([ADR 0037](docs/adr/0037-design-tokens-follow-the-figma-design.md)); shared components in `web/src/shared/ui` (buttons, icon buttons, fields, select, filter tabs, tags with "+N" fitting, avatars, logo, icons); the app shell with header, user menu and footer (version, What's new, Documentation, Source code, served by the system status endpoint); setup and sign-in pages derived from the design's components; the typed API client; the Content Security Policy.
+- **Done: the home page's layout** (§13.8) in `web/src/features/projects`: greeting, invitation and recent rows (hidden while empty, scrolling sideways), and "All projects" with filter tabs, filter field, sort and the card grid (at most four columns, cards between a minimum and a maximum width). It gets its data as props. Until the endpoints exist, `HomePage` shows placeholder projects and invitations (`placeholders.ts`), changed in memory only. The page widens with the window up to 1760 px of content, beyond the design's 1440 px frame.
+- **Done: tests.** Domain, Application, architecture and integration tests; the authorization rule tables and the operation declaration table; Vitest, including the token contrast test, tag fitting, project filtering and the home page; Playwright for setup, sign-in and accessibility on six browser, device and theme combinations, failing on any Content Security Policy violation.
+- `Flowe.Mcp` contains no code yet.
+
+### To complete step 2
+
+1. **The drag-and-drop prototype** that measures the virtualization threshold (ADR 0023), a separate task before step 3.
+2. **The transport protections**, a separate task after the skeleton: trusted-proxy forwarded headers, HTTPS redirect, HSTS and host filtering ([Delivery plan](docs/architecture.md#31-delivery-plan)).
+
+### Waiting for later steps
+
+Controls of the design whose features come later are shown but disabled, or hidden, until then:
+
+- **Step 3:** the project endpoints replace the home page's placeholder data (`web/src/features/projects/placeholders.ts`, to be deleted then) and "New project" opens the create-project dialog (it does nothing now); project cards link to `/p/{key}` with a plain link until the board route exists.
+- **Step 4:** the navigation menu button (disabled now) and project invitations on the home page.
+- **Step 5:** project tags, favorites and recent projects; the card's options button (disabled now) with project settings.
+- **Step 6:** "N online" on project cards. **Step 10:** "tasks due this week" in the greeting, with My tasks.
+- **Nice-to-haves:** the command palette behind the header's search field (disabled now), project icons, and the list view of "All projects" once it is designed.
 
 ## Where things are
 

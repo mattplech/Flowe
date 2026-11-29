@@ -72,6 +72,7 @@ ADRs 0001–0031 were accepted together with the architecture document on 2026-1
 | [0034](0034-content-security-policy-allows-inline-styles.md) | The Content Security Policy allows inline styles | Accepted |
 | [0035](0035-readable-text-logs-as-an-option.md) | Readable text logs as an option | Accepted |
 | [0036](0036-password-strength-estimated-with-zxcvbn.md) | Password strength estimated with zxcvbn | Accepted |
+| [0037](0037-design-tokens-follow-the-figma-design.md) | Design tokens follow the Figma design | Accepted |
 
 ## Changing an accepted ADR
 

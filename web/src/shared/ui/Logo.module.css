@@ -1,0 +1,32 @@
+/* SPDX-License-Identifier: AGPL-3.0-or-later */
+
+.logo {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5625rem;
+}
+
+.mark {
+  display: block;
+  flex: none;
+  width: 2rem;
+  height: 2rem;
+}
+
+.name {
+  color: var(--color-text);
+  font-size: var(--font-size-brand);
+  font-weight: var(--font-weight-semibold);
+  line-height: 1;
+}
+
+@media (max-width: 48rem) {
+  .mark {
+    width: 1.75rem;
+    height: 1.75rem;
+  }
+
+  .name {
+    font-size: var(--font-size-heading);
+  }
+}

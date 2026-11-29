@@ -101,6 +101,9 @@ An increment is done when:
 | Presence | Who is currently viewing a project (§9.4). |
 | Invite link | A single-use link that lets one person register an account (§6.3). |
 | Project invitation | An offer to join a project, which the invited user accepts or declines (§7.4). |
+| Project tag | A label on a project itself, shown on its card on the home page; not to be confused with the tags of its tasks (§7.1). |
+| Favorite | A project a user has starred, for their own quick access (§13.8). |
+| Home page | The page at `/` after signing in: invitations, recent projects and all of the user's projects (§13.8). |
 
 ---
 
@@ -480,7 +483,9 @@ There are three access channels. The channel of a request is determined by the c
 - Any user can create projects. The creator becomes the Owner.
 - **Project limit:** a user can own at most a configured number of projects: 100 by default, set in the server configuration, where 0 means no limit. Creating a project, or receiving ownership through a transfer or reassignment, is refused beyond the limit with a clear error. The limit stops one account from filling the database.
 - Every project has an internal unique ID.
-- Fields: name (required), description (optional, Markdown), project key.
+- Fields: name (required), description (optional, Markdown), project key, color, icon, project tags **[Should]**.
+- **Color and icon:** chosen when creating the project and changeable in its settings. The color comes from the tag palette (§8.6) and tints the project's icon wherever the project is shown. Until project icons exist **[Nice]**, every project shows the same placeholder icon.
+- **Project tags [Should]:** labels that describe the project itself (e.g. "Design", "Q1"), shown on its card on the home page (§13.8). Each has a name and a color from the tag palette; names are unique within the project (case-insensitive). They are separate from the tags of the project's tasks (§8.6) and are managed in the project settings.
 - **Names are not unique.** Two projects may have the same name; a uniqueness check would also reveal projects the user can't see. Navigation and search show the project key next to the name to tell projects apart.
 - **Project key:**
   - 2–7 uppercase ASCII letters and digits, with at least one letter; it may start with a digit. Unique across the app. The limit keeps task keys within 12 characters up to task number 9999 (`WEBSITE-1234`). Task numbers have no upper limit; above 9999, a task key simply gets longer.
@@ -493,7 +498,7 @@ There are three access channels. The channel of a request is determined by the c
   - The error only says "This key isn't available", without revealing which project uses it.
   - This check deliberately reveals that *some* project uses or used a key. That's acceptable because it reveals nothing else, but the check is rate-limited per user so it can't be used to list all keys.
 - New projects start with three columns: "To Do", "In Progress" and "Done" (a done column).
-- **Project settings** (ManageProject): name and description.
+- **Project settings** (ManageProject): name, description, color, icon and project tags.
 - **Ownership transfer** (ManageProject): the Owner picks another member, who becomes Owner; the previous Owner becomes Admin. Requires confirmation.
 - **Deletion** (ManageProject or ManageAllProjects): permanent and immediate, without trash. The user confirms by typing the project name. Removes all content, including trash, files and the project's activity log. Browser only (§6.10). Recorded in the audit log.
 
@@ -847,18 +852,19 @@ Until the trash exists (§8.8), deleting a task, column or tag is permanent and 
 - Light and dark theme. The default follows the system setting; users can override it (§13.3).
 - Consistent design tokens. WCAG AA contrast in both themes. Color is never the only way information is shown (priorities, overdue dates, deleted items).
 - Loading states (skeletons), empty states that point to the next action, and helpful error messages.
+- **Rows that scroll sideways show that they do.** A row of cards or panels that scrolls sideways has back and forward arrow buttons beside its heading, each moving it by one item, disabled at its end and hidden while everything fits; it fades out on each side where items are hidden, and its scroll bar is visible. Touch screens have no arrows: the next item peeks in at the edge. Controls that scroll only on narrow screens, such as filter tabs, need neither. The board's columns follow the board's own design (§8.1, §13.5).
 
-### 13.2 Header and navigation
+### 13.2 Header, navigation and footer
 
-- **Left:** the navigation menu button. It opens a panel with:
+- **Left:** the navigation menu button and the Flowe logo, which leads to the home page (§13.8). The menu button opens a panel with:
   - project search (by name or key),
-  - the projects the user is a member of,
+  - the projects the user is a member of, their favorites **[Should]** first (§13.8),
   - pending project invitations, with Accept and Decline (§7.4); the menu button shows how many are pending,
   - "New project",
-  - "My tasks" **[Should]** (§13.4),
-  - pinned and recently opened projects **[Nice]**.
-- **Right:** the user's avatar. It opens a menu with the user's name, Settings, Admin area (only with a system permission), Source code and Sign out.
-- **Source code:** required by the AGPL license. A link to the source code of the running version, shown in the user menu and in the footer of every page reachable without signing in: sign-in, registration, setup and password reset (§4.3). Operators who modify Flowe can point it to their own source through configuration.
+  - "My tasks" **[Should]** (§13.4).
+- **Right:** a search field that opens the command palette **[Nice]** (§13.7), on phones a search button; then the user's avatar. Until the command palette exists, the search field is shown disabled. The avatar opens a menu with the user's name, Settings, Admin area (only with a system permission), Source code and Sign out.
+- **Footer:** every page, signed in or not, ends with a footer showing the running version and three links: "What's new" (the changelog), "Documentation" and "Source code". All three point into the source the Source code link points to, so an installation that links its own source also links its own changelog and documentation.
+- **Source code:** required by the AGPL license. A link to the source code of the running version, shown in the user menu and in the footer of every page, including those reachable without signing in: sign-in, registration, setup and password reset (§4.3). Operators who modify Flowe can point it to their own source through configuration.
 
 ### 13.3 Settings
 
@@ -891,11 +897,29 @@ Until the trash exists (§8.8), deleting a task, column or tag is permanent and 
 
 ### 13.7 Quality-of-life features [Nice]
 
-- Pinned and recently opened projects in the navigation menu.
-- Command palette (Ctrl/⌘+K): jump to projects and tasks by name or task key, run common actions.
+- Command palette, opened from the header's search field (§13.2) or with Ctrl/⌘+K: jump to projects, tasks and people by name or task key, run common actions.
+- Project icons: each project picks an icon instead of the placeholder (§7.1).
 - Keyboard shortcuts with an overview (press `?`).
 - Installable as a Progressive Web App.
 - Export of the user's account data (profile, memberships, tasks they created or are assigned to) as JSON.
+
+### 13.8 Home page
+
+The page at `/` after signing in. From top to bottom:
+
+- **Greeting:** "Welcome back," and the user's display name, with a line saying what is waiting: the number of pending project invitations and, with My tasks **[Should]** (§13.4), of tasks assigned to the user that are due this week. When nothing is waiting, the line shows the tagline "A little focus. A fresh idea. Let’s make something great." The "New project" button sits beside it (below it on phones).
+- **Project invitations:** the user's pending invitations (§7.4), each with the project's icon, name and project tags, who invited the user and with which role, and Decline and Accept. Hidden when there are none.
+- **Recent projects [Should]:** the four projects the user opened most recently, under "Pick up where you left off". Hidden when there are none. They replace the recently opened projects once planned for the navigation menu.
+- **All projects:** every project the user is a member of, with their count, as project cards:
+  - **Filter tabs:** All projects, Owned by me, Shared with me (projects owned by someone else) and Favorites **[Should]**.
+  - **Filter field:** narrows the cards to projects whose name or key contains the text, ignoring case and accents.
+  - **Sort:** Last edited (the default, most recent first) or Name.
+  - An empty list says why it is empty: no projects yet, no favorites, or nothing matching.
+  - A list view beside the grid is planned; it is added once it is designed.
+- **Project card:** the project's icon in its color, its name, its owner ("You" for the user's own) and number of tasks, its project tags **[Should]**, when anything in it last changed, and the members viewing it right now **[Should]** (avatars and "N online", §9.4). The card opens the board. Its star marks the project as a favorite **[Should]**; its options button opens the project's options menu.
+  - Tags that don't fit on one line collapse into a "+N" chip; screen readers and the chip's tooltip name the hidden tags. As the card narrows, fewer tags are shown; the first tag shortens with an ellipsis when even it doesn't fit.
+- **Favorites [Should]:** personal: each user stars their own. They make up the Favorites tab and come first in the navigation menu (§13.2). Leaving a project removes it from the user's favorites.
+- **Layout:** cards have a minimum and a maximum width, so a row never stretches them; at most four fit in a row. The invitation and recent rows stay one row and scroll sideways (touch, trackpad, Shift and the mouse wheel, or moving the keyboard focus). A row that scrolls shows it: back and forward arrows beside its heading on devices with a mouse, a fade on each side where cards are hidden, and a visible scroll bar; on phones the next card peeks in at the edge. The page itself never scrolls sideways.
 
 ---
 
@@ -999,24 +1023,25 @@ A project can hold at most 10,000 tasks that aren't archived, including those in
 - **Projects:** project roles and permissions, rank rules, membership, ownership transfer, project deletion, project activity log and task history (§10.1).
 - **REST API** with REST API tokens.
 - **MCP server** with MCP tokens.
-- **UI:** header and navigation with project search, light and dark theme, phone layout, accessibility.
+- **UI:** header and navigation with project search, footer, home page with all projects and project invitations (§13.8), project color, light and dark theme, phone layout, accessibility.
 - Everything listed in §5.4.
 
 ### 15.2 Should-have
 
-- Live updates, change popups and presence (§9.2–9.4)
+- Live updates, change popups and presence, including "N online" on project cards (§9.2–9.4, §13.8)
+- Favorites, recent projects and project tags (§13.8, §7.1)
 - OAuth 2.1 for MCP, with connected apps (§6.12)
 - Trash and undo (§8.8)
 - Archive (§8.9)
 - Board filters (§8.7)
-- My tasks (§13.4)
+- My tasks, with the tasks due this week on the home page (§13.4, §13.8)
 - WIP limits (§8.2)
 
 ### 15.3 Nice-to-have
 
 - Reset requests from the sign-in page, passkeys, OAuth for the REST API, service accounts (§6.13)
 - Custom project roles (§7.5)
-- Pinned and recent projects, command palette, keyboard shortcuts, PWA, data export (§13.7)
+- Command palette, project icons, keyboard shortcuts, PWA, data export (§13.7)
 - Task keys in Markdown rendered as links (§8.3)
 - Checklists and attachments (§8.10)
 
@@ -1047,7 +1072,8 @@ A project can hold at most 10,000 tasks that aren't archived, including those in
 The first demo must show, running with `docker compose up`:
 
 - first-run setup and sign-in,
-- creating a project,
+- the home page with all projects (§13.8),
+- creating a project, with its color,
 - creating, renaming, reordering and deleting columns,
 - creating and editing tasks with title, Markdown description, priority and due date, each task showing its task key,
 - moving tasks within and between columns by drag and drop, with the swing animation,
@@ -1061,7 +1087,7 @@ This order is a suggestion. §15 defines the scope; the architecture document ma
 2. **Skeleton:** solution structure, CI, Docker Compose, database and migrations, setup page with setup code, sign-in and sign-out, app shell with header and themes, OpenAPI client generation, test infrastructure, actor context, domain events, audit recording. (2FA arrives with step 8. Until then, setup has no 2FA enrolment, no 2FA requirement (§6.5) is enforced, and re-authentication (§6.4), from step 4 on, always asks for the password.)
 3. **First demo:** §16.2.
 4. **Teams:** invite links and registration modes (with a minimal admin area: only its Invites and Settings sections, and the system roles and the ManageInvites and ManageSettings permissions they need), re-authentication with the password (§6.4; invite links, ownership transfer and project deletion need it), project invitations and membership, project roles and rank rules, assignees, ownership transfer, project settings and deletion, navigation menu with search.
-5. **Full board:** tags, done columns, personal sorting, complete task detail dialog with task history, project activity log, conflict detection, confirmations, trash and undo.
+5. **Full board:** tags, project tags, favorites and recent projects, done columns, personal sorting, complete task detail dialog with task history, project activity log, conflict detection, confirmations, trash and undo.
 6. **Live:** live updates, glide animations, change popups, presence.
 7. **Tokens and MCP:** personal access tokens with scopes, REST token authentication, channel restrictions, MCP server and tools.
 8. **Security and administration:** 2FA, recovery codes, 2FA enforcement, re-authentication with a 2FA code, reset links, emergency command, sessions and login history, the rest of the admin area, the remaining system permissions, deactivation and deletion, audit log viewer, log retention and its cleanup, remaining settings.

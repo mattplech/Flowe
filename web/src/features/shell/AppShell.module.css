@@ -8,10 +8,11 @@
 
 .skipLink {
   position: absolute;
+  z-index: 1;
   top: var(--space-2);
   left: var(--space-2);
   padding: var(--space-2) var(--space-3);
-  border-radius: var(--radius-small);
+  border-radius: var(--radius-chip);
   background: var(--color-surface);
   transform: translateY(-200%);
 }
@@ -21,28 +22,87 @@
 }
 
 .header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-4);
-  min-height: 3.5rem;
-  padding: 0 var(--space-4);
-  border-bottom: 1px solid var(--color-border);
+  border-bottom: 1px solid var(--color-line);
   background: var(--color-surface);
 }
 
-.brand {
-  color: var(--color-accent);
-  font-size: var(--font-size-large);
-  font-weight: var(--font-weight-bold);
+.headerContent {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-6);
+  max-width: calc(var(--layout-content-width) + 2 * var(--layout-page-margin));
+  min-height: 4.5rem;
+  margin: 0 auto;
+  padding: var(--space-4) var(--layout-page-margin);
+}
+
+.start {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-4);
+}
+
+.menuButton {
+  width: 2.25rem;
+  height: 2.25rem;
+  color: var(--color-text-muted);
+}
+
+.divider {
+  width: 1px;
+  height: 1.625rem;
+  background: var(--color-line);
+}
+
+.home {
+  border-radius: var(--radius-chip);
   text-decoration: none;
+}
+
+.end {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-4);
+  min-width: 0;
 }
 
 .main {
   flex: 1;
-  padding: var(--space-6) var(--space-4);
+  width: 100%;
+  min-width: 0;
 }
 
 .main:focus {
   outline: none;
+}
+
+@media (max-width: 64rem) {
+  .headerContent {
+    padding-inline: var(--layout-page-margin-tablet);
+  }
+}
+
+/* Phones: a narrower header, without the divider. */
+@media (max-width: 48rem) {
+  .headerContent {
+    gap: var(--space-3);
+    min-height: 3.5rem;
+    padding: var(--space-2) var(--layout-page-margin-phone);
+  }
+
+  .start {
+    gap: var(--space-2);
+  }
+
+  .divider {
+    display: none;
+  }
+
+  .end {
+    gap: var(--space-3);
+  }
 }

@@ -1,0 +1,58 @@
+/* SPDX-License-Identifier: AGPL-3.0-or-later */
+
+.button {
+  position: relative;
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--color-text-muted);
+  cursor: pointer;
+  transition:
+    background-color var(--motion-duration-short) var(--motion-easing),
+    color var(--motion-duration-short) var(--motion-easing);
+}
+
+.button[data-hovered] {
+  background: var(--color-surface-raised);
+  color: var(--color-text);
+}
+
+.button[data-focus-visible] {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 1px;
+}
+
+.button[data-disabled] {
+  cursor: default;
+}
+
+.small {
+  width: 1.75rem;
+  height: 1.75rem;
+  border-radius: var(--radius-chip);
+}
+
+.medium {
+  width: 2.25rem;
+  height: 2.25rem;
+  border-color: var(--color-border);
+  border-radius: var(--radius-control);
+  background: var(--color-surface);
+  color: var(--color-text);
+}
+
+/* The target, not the button, grows to 44 px on touch screens. */
+@media (pointer: coarse) {
+  .button::after {
+    position: absolute;
+    inset: 50% auto auto 50%;
+    width: 2.75rem;
+    height: 2.75rem;
+    content: '';
+    transform: translate(-50%, -50%);
+  }
+}

@@ -13,7 +13,7 @@ import {
   Popover,
 } from 'react-aria-components';
 import { sessionQuery, useSignOut, useSourceCodeUrl } from '../auth';
-import { initialsOf } from './initials';
+import { Avatar } from '../../shared/ui';
 import styles from './UserMenu.module.css';
 
 /**
@@ -34,9 +34,9 @@ export function UserMenu() {
 
   return (
     <MenuTrigger>
-      {/* The hidden text names the button, so the initials need no accessible name of their own. */}
-      <Button className={clsx(styles.avatar)}>
-        <span aria-hidden="true">{initialsOf(user.displayName)}</span>
+      {/* The hidden text names the button; the avatar is decoration. */}
+      <Button className={clsx(styles.trigger)}>
+        <Avatar user={user} size="large" />
         <span className={styles.visuallyHidden}>Account of {user.displayName}</span>
       </Button>
       <Popover placement="bottom end" className={clsx(styles.popover)}>

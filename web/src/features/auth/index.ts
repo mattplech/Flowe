@@ -5,4 +5,4 @@ export { requireSetupRequired, requireSignedIn, requireSignedOut } from './guard
 export { safeReturnUrl } from './returnUrl';
 export { SetupPage } from './SetupPage';
 export { SignInPage, type SignInPageProps } from './SignInPage';
-export { SourceCodeLink, useSourceCodeUrl } from './SourceCodeLink';
+export { SiteFooter, useSourceCodeUrl } from './SiteFooter';

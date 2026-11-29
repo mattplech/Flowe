@@ -16,10 +16,20 @@ internal sealed partial class SourceCodeLink : ISourceCodeLink
 {
     public SourceCodeLink(IOptions<SourceCodeOptions> options, ILogger<SourceCodeLink> logger)
     {
+        Version = BuildVersion().Release;
         Url = string.IsNullOrWhiteSpace(options.Value.Url) ? FromBuild(logger) : new Uri(options.Value.Url);
     }
 
     public Uri Url { get; }
+
+    public string Version { get; }
+
+    /// <summary>"0.1.0+&lt;commit&gt;" when built from a Git checkout, else just "0.1.0".</summary>
+    private static (string Release, string? Commit) BuildVersion()
+    {
+        var version = typeof(SourceCodeLink).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion ?? "";
+        return version.Split('+', 2) is [var number, var revision] ? (number, revision) : (version, null);
+    }
 
     private static Uri FromBuild(ILogger logger)
     {
@@ -32,9 +42,7 @@ internal sealed partial class SourceCodeLink : ISourceCodeLink
             repository = repository[..^4];
         }
 
-        // "0.1.0+<commit>" when built from a Git checkout.
-        var version = assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion ?? "";
-        var (release, commit) = version.Split('+', 2) is [var number, var revision] ? (number, revision) : (version, null);
+        var (release, commit) = BuildVersion();
         if (commit is not null)
         {
             return new Uri($"{repository}/tree/{commit}");

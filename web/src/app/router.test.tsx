@@ -49,7 +49,9 @@ describe('the app', () => {
 
     renderApp('/');
 
-    expect(await screen.findByRole('heading', { name: 'Welcome, Jana Nováková' })).toBeDefined();
+    expect(
+      await screen.findByRole('heading', { name: 'Welcome back, Jana Nováková.' }),
+    ).toBeDefined();
     expect(screen.getByRole('button', { name: 'Account of Jana Nováková' }).textContent).toContain(
       'JN',
     );
@@ -99,7 +101,9 @@ describe('the app', () => {
     );
     await user.click(screen.getByRole('button', { name: 'Sign in' }));
 
-    expect(await screen.findByRole('heading', { name: 'Welcome, Jana Nováková' })).toBeDefined();
+    expect(
+      await screen.findByRole('heading', { name: 'Welcome back, Jana Nováková.' }),
+    ).toBeDefined();
     expect(router.state.location.pathname).toBe('/');
   });
 

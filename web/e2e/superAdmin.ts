@@ -2,6 +2,7 @@
 
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import type { Page } from '@playwright/test';
 
 /** The account the setup test creates and the other tests sign in with. */
 export const superAdmin = {
@@ -9,6 +10,13 @@ export const superAdmin = {
   displayName: 'Ada Lovelace',
   password: 'analytical engine notes',
 };
+
+/** Signs in with that account, on the sign-in page the browser shows. */
+export async function signIn(page: Page) {
+  await page.getByLabel('Username').fill(superAdmin.username);
+  await page.getByLabel('Password').fill(superAdmin.password);
+  await page.getByRole('button', { name: 'Sign in' }).click();
+}
 
 const repositoryRoot = fileURLToPath(new URL('../..', import.meta.url));
 

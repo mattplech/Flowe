@@ -17,3 +17,17 @@ afterEach(() => {
 afterAll(() => {
   server.close();
 });
+
+// jsdom lays nothing out and has no ResizeObserver; components that measure themselves get one
+// that never reports a change.
+globalThis.ResizeObserver = class implements ResizeObserver {
+  observe() {
+    // Nothing is ever resized in jsdom.
+  }
+  unobserve() {
+    // As above.
+  }
+  disconnect() {
+    // As above.
+  }
+};
