@@ -33,6 +33,13 @@
   flex: none;
 }
 
+/* The "+N" chip's wrapper (hidden from screen readers, which read the sentence instead) is a flex
+   box too: as an inline box it would take the inherited line height and sit the chip on its
+   baseline, making the item taller, and the line would stretch every other tag to match. */
+.more > [aria-hidden] {
+  display: flex;
+}
+
 .measure {
   position: absolute;
   top: 0;

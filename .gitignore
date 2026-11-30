@@ -23,6 +23,10 @@ web/playwright-report/
 web/blob-report/
 web/playwright/.cache/
 
+# The drag-and-drop prototype's build and raw measurements (the results are recorded in an ADR)
+prototypes/dnd/dist/
+prototypes/dnd/measure/results.json
+
 # Editors and operating systems
 .vs/
 .idea/

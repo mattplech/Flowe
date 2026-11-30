@@ -2,6 +2,7 @@
 
 - **Status:** Accepted (2026-11-22). The virtualization threshold is **provisional** until the prototype's measurements are recorded in their own ADR (see Threshold below).
 - **Date:** 2026-11-20
+- **Revised:** 2026-11-30 (the provisional threshold is set at 50 cards, completing this ADR; replaced: Motion layout animations for cards making room, now CSS transitions on positions computed from data in every column; the swing around the card's top centre, now around the point where it was grabbed; and the frame target's scope, now the frames while the card moves, not the one in which it is picked up. The prototype also chose `@dnd-kit/core` over `@dnd-kit/react`. ADR 0039 records these decisions)
 - **Related:** requirements §4.5, §8.3, §8.4, §8.5, §8.7, §9.2, §13.5, §13.6, §14.5 · architecture: [Frontend](../architecture.md#23-frontend)
 
 ## Context

@@ -1,0 +1,677 @@
+/* SPDX-License-Identifier: AGPL-3.0-or-later */
+
+/* The board on the web app's design tokens. Column and card measurements are provisional: the
+   Figma design has no board yet. */
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+}
+
+body {
+  font-family: var(--font-family);
+  font-size: var(--font-size-control);
+  line-height: var(--font-line-height);
+  color: var(--color-text);
+  background: var(--color-background);
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.app {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+
+/* ---- Toolbar ---------------------------------------------------------------------------------- */
+
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-5);
+  align-items: center;
+  padding: var(--space-3) var(--space-5);
+  border-bottom: 1px solid var(--color-line);
+  background: var(--color-surface);
+}
+
+.toolbar h1 {
+  margin: 0;
+  font-size: var(--font-size-body);
+  font-weight: var(--font-weight-semibold);
+}
+
+.controls {
+  display: contents;
+}
+
+.controls > summary {
+  display: none;
+}
+
+.settings,
+.moves {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-4);
+  align-items: center;
+}
+
+.settings label {
+  display: flex;
+  gap: var(--space-2);
+  align-items: center;
+  color: var(--color-text-muted);
+}
+
+select,
+button {
+  min-height: 2.25rem;
+  padding: 0 var(--space-3);
+  font: inherit;
+  color: var(--color-text);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-control);
+}
+
+button:disabled {
+  opacity: 0.5;
+}
+
+.meter {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-4);
+  font-variant-numeric: tabular-nums;
+  color: var(--color-text-muted);
+}
+
+.meter-pass {
+  color: var(--color-success);
+}
+
+.meter-fail {
+  color: var(--color-danger);
+}
+
+.opened {
+  color: var(--color-primary);
+}
+
+/* ---- Board and columns (Figma "Flowe · Project · Desktop") ------------------------------------ */
+
+/* The priority palette of the design (its Light and Dark modes, ADR 0038). It isn't in the web
+   app's tokens yet: it goes into tokens.ts, with its contrast test, with the board. */
+:root {
+  --priority-low: #64748b;
+  --priority-normal: #2563eb;
+  --priority-high: #c2410c;
+  --priority-critical: #dc2626;
+  --priority-empty: #a8b1cc;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) {
+    --priority-low: #94a3b8;
+    --priority-normal: #6b9bff;
+    --priority-high: #fb923c;
+    --priority-critical: #f87171;
+    --priority-empty: #3d4566;
+  }
+}
+
+:root[data-theme='dark'] {
+  --priority-low: #94a3b8;
+  --priority-normal: #6b9bff;
+  --priority-high: #fb923c;
+  --priority-critical: #f87171;
+  --priority-empty: #3d4566;
+}
+
+.board {
+  display: flex;
+  flex: 1;
+  gap: var(--space-3);
+  min-height: 0;
+  padding: var(--space-5) var(--space-5) var(--space-4);
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+}
+
+.column {
+  display: flex;
+  flex: 0 0 17.5rem;
+  flex-direction: column;
+  min-width: 0;
+  gap: var(--space-2);
+  min-height: 0;
+  padding: var(--space-1) var(--space-2) var(--space-2);
+  background: var(--color-surface-raised);
+  border-radius: var(--radius-card);
+}
+
+.column-header {
+  display: flex;
+  gap: var(--space-2);
+  align-items: center;
+  padding: var(--space-2) var(--space-1) 0;
+}
+
+.column-color {
+  flex: none;
+  width: 0.5rem;
+  height: 0.5rem;
+  background: var(--accent-strong);
+  border-radius: var(--radius-round);
+}
+
+.column-header h2 {
+  min-width: 0;
+  margin: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: var(--font-size-control);
+  font-weight: var(--font-weight-semibold);
+  line-height: 1.25rem;
+  white-space: nowrap;
+}
+
+.column-count {
+  padding: 0.125rem 0.375rem;
+  font-size: var(--font-size-caption);
+  font-weight: var(--font-weight-semibold);
+  line-height: 1rem;
+  color: var(--color-text-muted);
+  background: var(--color-surface);
+  border-radius: var(--radius-chip);
+}
+
+.column-badge {
+  display: inline-flex;
+  flex: none;
+  color: var(--color-text-muted);
+}
+
+.column-actions {
+  display: flex;
+  flex: none;
+  margin-left: auto;
+}
+
+.column-action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.75rem;
+  min-height: 0;
+  height: 1.75rem;
+  padding: 0;
+  color: var(--color-text-muted);
+  background: none;
+  border: none;
+  border-radius: var(--radius-chip);
+}
+
+.new-task {
+  display: flex;
+  flex: none;
+  gap: 0.375rem;
+  align-items: center;
+  justify-content: center;
+  height: 2.25rem;
+  font-weight: var(--font-weight-medium);
+  color: var(--color-text-muted);
+  background: none;
+  border: 1px dashed var(--color-border);
+  border-radius: var(--radius-control);
+}
+
+/* Shown as designed, though they do nothing in the prototype. */
+.column-action:disabled,
+.new-task:disabled {
+  opacity: 1;
+}
+
+.column-scroller {
+  flex: 1;
+  min-height: 0;
+  /* Room at the sides for the highlighted card's ring, which the scroll container would clip. */
+  margin: 0 -0.25rem;
+  padding: 0 0.25rem;
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+}
+
+.list {
+  position: relative;
+}
+
+/* A slot is a card plus the gap below it, so slot heights add up to card offsets exactly. */
+.slot {
+  padding-bottom: 8px;
+}
+
+.slot-virtual {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+}
+
+/* With grab=card the whole card starts a drag, so none of it may select text or open the context
+   menu on a long press. */
+.card[data-grab='card'] {
+  cursor: grab;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+
+/* While a card is dragged, nothing on the board can be selected and no context menu opens: the
+   finger is then over the placeholder or another card, and on Chrome for Android a long press
+   there would start a text selection, which takes the touch over and ends the drag. */
+.board[data-dragging] {
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+
+/* Cards make room only during a drag. Otherwise the jump from estimated to measured positions,
+   as cards scroll into view, would animate too. */
+.board[data-dragging] .slot-virtual {
+  transition: transform var(--motion-duration-medium) var(--motion-easing);
+}
+
+/* The dragged card's own slot: collapsed but still mounted and focusable. */
+.slot-collapsed {
+  height: 0;
+  padding: 0;
+  overflow: hidden;
+  opacity: 0;
+}
+
+/* The design's drop placeholder, as tall as the dragged card so nothing jumps on drop. */
+.placeholder {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 100%;
+  font-size: var(--font-size-small);
+  font-weight: var(--font-weight-medium);
+  color: var(--color-link);
+  background: var(--color-primary-soft);
+  border: 2px dashed var(--color-primary);
+  border-radius: var(--radius-control);
+}
+
+/* ---- Cards (Figma "Task card") ---------------------------------------------------------------- */
+
+.card {
+  overflow: hidden;
+  background: var(--color-surface);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-control);
+  cursor: pointer;
+}
+
+/* The states of the design's Task card. Its 2 px borders are drawn as an outline over the 1 px
+   border, so a state never changes the card's size, and with it the column's measured layout. */
+
+/* Hover: devices with a pointer only, and not while a card is being dragged over the column. */
+@media (hover: hover) {
+  .board:not([data-dragging]) .card:hover {
+    border-color: var(--color-primary);
+    box-shadow: 0 8px 24px var(--color-shadow-strong);
+  }
+}
+
+.card:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: -1px;
+}
+
+.card-dragging {
+  outline: 2px solid var(--color-primary);
+  outline-offset: -1px;
+  box-shadow: 0 8px 24px var(--color-shadow-strong);
+}
+
+/* A card moved to an off-screen position, highlighted for a few seconds (§8.5, §9.2). */
+.card-highlighted {
+  outline: 2px solid var(--color-primary);
+  outline-offset: -1px;
+  box-shadow: 0 0 0 4px var(--color-primary-soft);
+  animation: fade-highlight 0.6s var(--motion-easing) 2s forwards;
+}
+
+@keyframes fade-highlight {
+  to {
+    outline-color: transparent;
+    box-shadow: none;
+  }
+}
+
+.card-highlighted .card-handle,
+.card-dragging .card-handle {
+  background: var(--color-primary-soft);
+  border-bottom-color: var(--color-primary-soft);
+}
+
+@media (hover: hover) {
+  .board:not([data-dragging]) .card:hover .card-handle {
+    background: var(--color-primary-soft);
+    border-bottom-color: var(--color-primary-soft);
+  }
+
+  .board:not([data-dragging]) .card:hover .card-grip {
+    color: var(--color-primary);
+  }
+}
+
+.card-dragging .card-grip {
+  color: var(--color-primary);
+}
+
+/* The drag handle: a long press here starts a touch drag, so it must not select text or open the
+   context menu, but it still lets a swipe scroll the column. */
+.card-handle {
+  display: flex;
+  flex-wrap: wrap;
+  row-gap: 2px;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.375rem var(--space-2) 0.375rem 0.375rem;
+  font-size: var(--font-size-caption);
+  line-height: 1rem;
+  color: var(--color-text-muted);
+  background: var(--color-background);
+  border-bottom: 1px solid var(--color-line);
+  cursor: grab;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+
+.card-key {
+  display: inline-flex;
+  gap: 0.375rem;
+  align-items: center;
+  font-weight: var(--font-weight-semibold);
+}
+
+.card-grip {
+  color: var(--color-border);
+}
+
+.card-stamp {
+  white-space: nowrap;
+}
+
+.card-stamp-done {
+  display: inline-flex;
+  gap: var(--space-1);
+  align-items: center;
+  font-weight: var(--font-weight-medium);
+  color: var(--color-success);
+}
+
+.priority {
+  position: relative;
+  flex: none;
+  width: 14px;
+  height: 14px;
+}
+
+.priority-low {
+  --priority-color: var(--priority-low);
+}
+
+.priority-normal {
+  --priority-color: var(--priority-normal);
+}
+
+.priority-high {
+  --priority-color: var(--priority-high);
+}
+
+.priority-bar {
+  position: absolute;
+  bottom: 1.5px;
+  width: 3px;
+  background: var(--priority-empty);
+  border-radius: 1px;
+}
+
+.priority-bar:nth-child(1) {
+  left: 1.5px;
+  height: 4px;
+}
+
+.priority-bar:nth-child(2) {
+  left: 5.5px;
+  height: 7.5px;
+}
+
+.priority-bar:nth-child(3) {
+  left: 9.5px;
+  height: 11px;
+}
+
+.priority-bar-filled {
+  background: var(--priority-color);
+}
+
+.priority-badge {
+  position: absolute;
+  inset: 0;
+  background: var(--priority-critical);
+  border-radius: 3px;
+}
+
+.priority-badge::before,
+.priority-badge::after {
+  position: absolute;
+  left: 6px;
+  width: 2px;
+  content: '';
+  background: var(--color-surface);
+  border-radius: 1px;
+}
+
+.priority-badge::before {
+  top: 2.75px;
+  height: 5.5px;
+}
+
+.priority-badge::after {
+  top: 9.5px;
+  height: 2px;
+}
+
+.card-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: 0.625rem var(--space-3) var(--space-3);
+}
+
+.card-title {
+  margin: 0;
+  font-size: var(--font-size-control);
+  font-weight: var(--font-weight-semibold);
+  line-height: 1.25rem;
+  overflow-wrap: anywhere;
+}
+
+/* A short preview: at most two lines in the design (§8.3: "at most a few lines"). */
+.card-preview {
+  display: -webkit-box;
+  margin: 0;
+  overflow: hidden;
+  font-size: var(--font-size-small);
+  line-height: 1.125rem;
+  color: var(--color-text-muted);
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+}
+
+.card-footer {
+  display: flex;
+  gap: var(--space-2);
+  align-items: flex-end;
+}
+
+/* Done cards: the title muted, then tags, counts and assignees in one row. */
+.card-title-done {
+  color: var(--color-text-muted);
+}
+
+.card-footer-done {
+  align-items: center;
+}
+
+.card-done-tags {
+  flex: 1;
+  min-width: 0;
+}
+
+.card-meta {
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  gap: 0.375rem var(--space-2);
+  align-items: center;
+  min-width: 0;
+}
+
+.due {
+  display: inline-flex;
+  gap: var(--space-1);
+  align-items: center;
+  height: 1.5rem;
+  padding: 0 var(--space-2) 0 0.375rem;
+  font-size: var(--font-size-caption);
+  font-weight: var(--font-weight-medium);
+  line-height: 1rem;
+  white-space: nowrap;
+  border-radius: var(--radius-chip);
+}
+
+.due-later {
+  color: var(--color-text-muted);
+  background: var(--color-surface-raised);
+}
+
+.due-soon {
+  color: var(--color-warning);
+  background: var(--accent-amber-soft);
+}
+
+.due-overdue {
+  color: var(--color-danger);
+  background: var(--accent-rose-soft);
+}
+
+.card-counts {
+  display: inline-flex;
+  gap: var(--space-2);
+}
+
+.card-count {
+  display: inline-flex;
+  gap: var(--space-1);
+  align-items: center;
+  font-size: var(--font-size-caption);
+  font-weight: var(--font-weight-medium);
+  line-height: 1rem;
+  color: var(--color-text-muted);
+}
+
+/* ---- Overlay ---------------------------------------------------------------------------------- */
+
+.overlay {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 10;
+  pointer-events: none;
+}
+
+.card-dragging {
+  cursor: grabbing;
+}
+
+.card-dragging .card-handle {
+  cursor: grabbing;
+}
+
+/* ---- Phones (§13.5): one column per screen, swiped with scroll snapping ------------------------ */
+
+@media (width < 40rem) {
+  .toolbar {
+    gap: var(--space-1) var(--space-3);
+    padding: var(--space-2) var(--space-4);
+    font-size: var(--font-size-small);
+  }
+
+  .controls {
+    display: block;
+    width: 100%;
+  }
+
+  .controls > summary {
+    display: list-item;
+    min-height: 2.75rem;
+    padding-block: var(--space-2);
+    cursor: pointer;
+  }
+
+  .controls[open] {
+    display: grid;
+    gap: var(--space-2);
+  }
+
+  .board {
+    gap: var(--space-3);
+    padding: var(--space-3) var(--space-4);
+    scroll-snap-type: x mandatory;
+  }
+
+  /* Snapping would fight auto-scrolling while a card is dragged sideways. */
+  .board[data-dragging] {
+    scroll-snap-type: none;
+  }
+
+  .column {
+    /* The next column always peeks in, by about a sixth of the screen. The width is taken from the
+       viewport, not from rem: Firefox for Android scales rem with the system font size, and a
+       rem-based width there filled the screen and hid the next column. */
+    flex-basis: 78vw;
+    max-width: 20rem;
+    scroll-snap-align: center;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .board[data-dragging] .slot-virtual {
+    transition: none;
+  }
+}
+
+:root[data-reduced-motion] .board[data-dragging] .slot-virtual {
+  transition: none;
+}
