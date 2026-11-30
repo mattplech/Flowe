@@ -1,0 +1,44 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+#
+# HTTPS in front of Flowe: Caddy obtains a certificate for FLOWE_DOMAIN and reaches the app over
+# the Compose network (ADR 0026, ADR 0040). Used together with docker-compose.yml, most simply by
+# setting COMPOSE_FILE=docker-compose.yml:docker-compose.https.yml in .env, so that every
+# `docker compose` command, upgrades included, uses both. .env.example lists what else to set:
+# FLOWE_DOMAIN, FLOWE_PUBLIC_BASE_URL and FLOWE_TRUSTED_PROXIES.
+#
+# Caddy has a fixed address so that Flowe can trust its X-Forwarded-For and X-Forwarded-Proto and
+# nobody else's. Docker gives fixed addresses only on a network with a fixed subnet; the other
+# containers get theirs from the upper half, so 172.31.250.2 always stays Caddy's. The subnet is
+# fixed only here, so that plain `docker compose up`, and several such stacks on one machine,
+# never collide with other networks.
+
+services:
+  caddy:
+    image: caddy:2.11.9@sha256:4851e54a46b206517c574821bb5cc67f170d2156041e9fbc4c9193b45e84a75b
+    restart: unless-stopped
+    depends_on:
+      - flowe
+    environment:
+      FLOWE_DOMAIN: ${FLOWE_DOMAIN:-localhost}
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    networks:
+      default:
+        ipv4_address: 172.31.250.2
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+
+networks:
+  default:
+    ipam:
+      config:
+        - subnet: 172.31.250.0/24
+          ip_range: 172.31.250.128/25
+
+volumes:
+  caddy-data:
+  caddy-config:

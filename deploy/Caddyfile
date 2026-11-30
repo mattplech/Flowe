@@ -1,7 +1,9 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 #
-# The optional HTTPS front end: `docker compose --profile https up -d`. Caddy obtains a
-# certificate for FLOWE_DOMAIN and reaches the app over the Compose network (ADR 0026).
+# The optional HTTPS front end of docker-compose.https.yml. Caddy obtains a certificate for
+# FLOWE_DOMAIN, redirects HTTP to HTTPS and reaches the app over the Compose network (ADR 0026).
+# It sends the client's address and scheme in X-Forwarded-For and X-Forwarded-Proto, which Flowe
+# believes once FLOWE_TRUSTED_PROXIES lists Caddy's address (ADR 0040).
 
 {$FLOWE_DOMAIN} {
 	reverse_proxy flowe:8080

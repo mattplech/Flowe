@@ -5,6 +5,7 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
 using Flowe.Api.Http;
+using Flowe.Api.Transport;
 using Flowe.Infrastructure.Accounts;
 using Flowe.Infrastructure.RateLimiting;
 using Flowe.Infrastructure.Work;
@@ -29,6 +30,7 @@ public sealed class ComposeSettingsTests(PostgresServer postgres)
         { "FLOWE_WORK_LIMIT_PASSWORD_HASHING", "" },
         { "FLOWE_PASSWORD_MIN_STRENGTH", Invariant(new PasswordStrengthOptions().MinScore) },
         { "FLOWE_SOURCE_URL", "" },
+        { TrustedProxiesOptions.Setting, "" },
         { LogFormat.Setting, LogFormat.Default },
     };
 
@@ -75,6 +77,24 @@ public sealed class ComposeSettingsTests(PostgresServer postgres)
         status.GetProperty("changelogUrl").GetString().ShouldBe("https://git.example.com/our-flowe/CHANGELOG.md");
         status.GetProperty("documentationUrl").GetString().ShouldBe("https://git.example.com/our-flowe/docs");
     }
+
+    [Fact]
+    public void Caddy_s_fixed_address_stays_out_of_the_range_other_containers_get_and_is_the_one_the_docs_name()
+    {
+        var https = File.ReadAllText(Repository.PathOf("docker-compose.https.yml"));
+        var caddy = IPAddress.Parse(ValueOf(https, "ipv4_address:"));
+        var subnet = IPNetwork.Parse(ValueOf(https, "- subnet:"));
+        var dynamicRange = IPNetwork.Parse(ValueOf(https, "ip_range:"));
+
+        subnet.Contains(caddy).ShouldBeTrue();
+        dynamicRange.Contains(caddy).ShouldBeFalse();
+        File.ReadAllText(Repository.PathOf(".env.example")).ShouldContain($"{TrustedProxiesOptions.Setting}={caddy}");
+        File.ReadAllText(Repository.PathOf("README.md")).ShouldContain($"{TrustedProxiesOptions.Setting}={caddy}");
+    }
+
+    /// <summary>The value after the first line's key, such as the address in <c>ipv4_address: 172.31.250.2</c>.</summary>
+    private static string ValueOf(string yaml, string key) =>
+        yaml.Split('\n').Select(line => line.Trim()).First(line => line.StartsWith(key, StringComparison.Ordinal))[key.Length..].Trim();
 
     private static string Invariant(IFormattable value) => value.ToString(null, CultureInfo.InvariantCulture);
 }

@@ -11,13 +11,29 @@ namespace Flowe.Integration.Tests.TestHost;
 /// <summary>
 /// The real app in process, configured only through its settings, so it starts exactly like
 /// production: migrations, runtime role and connection pool included. The given settings come last,
-/// so they override the defaults set here. The one replaced service is the clock, for tests that
-/// fast-forward time (ADR 0024).
+/// so they override the defaults set here. The replaced services are the clock, for tests that
+/// fast-forward time (ADR 0024), and loggers whose entries a test reads. Every request comes from
+/// an address, as it does under Kestrel (see <see cref="SenderAddress"/>), and clients talk to the
+/// public URL unless a test chooses another address.
 /// </summary>
-internal sealed class FloweAppFactory(IReadOnlyDictionary<string, string> settings, TimeProvider? clock = null)
-    : WebApplicationFactory<Program>
+internal sealed class FloweAppFactory : WebApplicationFactory<Program>
 {
     public static readonly Uri PublicUrl = new("https://flowe.test");
+
+    private readonly IReadOnlyDictionary<string, string> _settings;
+    private readonly TimeProvider? _clock;
+    private readonly Action<IServiceCollection>? _configureServices;
+
+    public FloweAppFactory(
+        IReadOnlyDictionary<string, string> settings,
+        TimeProvider? clock = null,
+        Action<IServiceCollection>? configureServices = null)
+    {
+        _settings = settings;
+        _clock = clock;
+        _configureServices = configureServices;
+        ClientOptions.BaseAddress = PublicUrl;
+    }
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
@@ -27,14 +43,20 @@ internal sealed class FloweAppFactory(IReadOnlyDictionary<string, string> settin
 
         // Tests sign in far more often than people do; RateLimitTests checks the real limit.
         builder.UseSetting("FLOWE_RATE_LIMIT_ANONYMOUS_PER_MINUTE", "100000");
-        foreach (var (key, value) in settings)
+        foreach (var (key, value) in _settings)
         {
             builder.UseSetting(key, value);
         }
 
-        if (clock is not null)
+        builder.ConfigureTestServices(services =>
         {
-            builder.ConfigureTestServices(services => services.AddSingleton(clock));
-        }
+            services.AddTransient<IStartupFilter, SenderAddress>();
+            if (_clock is not null)
+            {
+                services.AddSingleton(_clock);
+            }
+
+            _configureServices?.Invoke(services);
+        });
     }
 }

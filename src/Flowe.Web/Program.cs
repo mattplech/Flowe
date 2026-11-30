@@ -38,14 +38,21 @@ var app = builder.Build();
 if (!OpenApiDocumentGenerator.IsRunning)
 {
     DefaultPasswordCheck.Run(app.Services);
+    PlainHttpWarning.Run(app.Services);
     await app.Services.InitializeDatabaseAsync(CancellationToken.None);
     await using var scope = app.Services.CreateAsyncScope();
     await scope.ServiceProvider.GetRequiredService<SetupStartup>().RunAsync(CancellationToken.None);
 }
 
+// The transport protections (ADR 0040): the real client first, so that everything after it,
+// the request log included, sees it; then the refusals and redirects, which carry the security
+// headers like every other response.
+app.UseTrustedProxies();
 app.UseFloweRequestLogging();
 app.UseExceptionHandler();
 app.UseFloweSecurityHeaders();
+app.UseHostFilter();
+app.UseHttpsRedirect();
 app.UseStaticFiles();
 app.UseRouting();
 app.UseApiCacheControl();
@@ -56,7 +63,8 @@ app.UseAuthorization();
 
 app.MapHealthChecks("/health", new HealthCheckOptions
 {
-    // The status code is the whole answer, under any host name (architecture: Deployment and operations).
+    // The status code is the whole answer, under any host name and over plain HTTP, because
+    // Compose's health check asks at http://localhost:8080 (architecture: Deployment and operations).
     ResponseWriter = static (_, _) => Task.CompletedTask,
 });
 app.MapFloweApi();

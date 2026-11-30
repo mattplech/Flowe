@@ -32,6 +32,11 @@ public class FloweApp(PostgresServer postgres) : IAsyncLifetime
     /// <summary>A clock to replace the system clock with, for fixtures that fast-forward time.</summary>
     protected virtual TimeProvider? Clock => null;
 
+    /// <summary>Services to replace, for fixtures that read what the app logs.</summary>
+    protected virtual void ConfigureServices(IServiceCollection services)
+    {
+    }
+
     private FloweAppFactory Factory =>
         _factory ?? throw new InvalidOperationException("The app hasn't been started.");
 
@@ -44,7 +49,7 @@ public class FloweApp(PostgresServer postgres) : IAsyncLifetime
             settings[key] = value;
         }
 
-        _factory = new FloweAppFactory(settings, Clock);
+        _factory = new FloweAppFactory(settings, Clock, ConfigureServices);
         _factory.StartServer();
     }
 
@@ -55,12 +60,23 @@ public class FloweApp(PostgresServer postgres) : IAsyncLifetime
     public Browser CreateBrowser() => new(CreateClient());
 
     /// <param name="handleCookies">False for a client whose cookies the test sets itself, such as a replayed one.</param>
-    public HttpClient CreateClient(bool handleCookies = true) => Factory.CreateClient(new WebApplicationFactoryClientOptions
+    /// <param name="address">Where the client thinks Flowe is; the public URL unless a test asks for another host or scheme.</param>
+    /// <param name="sender">The address its requests come from, such as a proxy's; <see cref="SenderAddress.Default"/> otherwise.</param>
+    public HttpClient CreateClient(bool handleCookies = true, Uri? address = null, IPAddress? sender = null)
     {
-        BaseAddress = FloweAppFactory.PublicUrl,
-        AllowAutoRedirect = false,
-        HandleCookies = handleCookies,
-    });
+        var client = Factory.CreateClient(new WebApplicationFactoryClientOptions
+        {
+            BaseAddress = address ?? FloweAppFactory.PublicUrl,
+            AllowAutoRedirect = false,
+            HandleCookies = handleCookies,
+        });
+        if (sender is not null)
+        {
+            client.DefaultRequestHeaders.Add(SenderAddress.Header, sender.ToString());
+        }
+
+        return client;
+    }
 
     /// <summary>A fresh setup code, as the operator would read it from the log.</summary>
     public string EnterSetupMode() => Services.GetRequiredService<SetupMode>().Enter();

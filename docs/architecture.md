@@ -144,10 +144,11 @@ tests/
   Flowe.Architecture.Tests/
   shared/                       test vectors used by both .NET and TypeScript tests
 deploy/
-  Caddyfile
+  Caddyfile                     Caddy's configuration for docker-compose.https.yml
   postgres-init/                creates the database owner role on first start of the database
 docs/                           see Documentation
 Dockerfile  docker-compose.yml  .env.example
+docker-compose.https.yml        optional: Caddy in front, for HTTPS
 docker-compose.dev.yml          development only: publishes the database on 127.0.0.1
 .github/workflows/  .github/dependabot.yml
 README.md  CONTRIBUTING.md  AGENTS.md  CHANGELOG.md  LICENSE
@@ -1381,8 +1382,8 @@ This section summarises how Flowe protects itself, organised by threat. Details 
 | Redirecting users to malicious sites | `returnUrl` must be a local path; OAuth redirect addresses must match exactly |
 | Server-side request forgery (making Flowe fetch internal addresses) | The only outgoing fetch (OAuth client metadata) refuses private networks, checked on the address actually connected to and on redirects, with time and size limits |
 | Malicious uploads | Type detected from content; images re-encoded; pixel and size limits; first frame only; one image processed at a time; downloads sandboxed and forced to download |
-| Forged `Host` header, poisoned links | Links are always built from the configured public URL, never from the request; only the configured host name is accepted, except at `/health` |
-| Spoofed client IP | `X-Forwarded-For` is trusted only from configured proxy networks |
+| Forged `Host` header, poisoned links | Links are always built from the configured public URL, never from the request; only the configured host name is accepted, on any port, and other names get a bare 400, except at `/health` |
+| Spoofed client IP | `X-Forwarded-For` and `X-Forwarded-Proto` are believed only from the proxies listed in `FLOWE_TRUSTED_PROXIES`; Compose's Caddy has a fixed address for this ([ADR 0040](adr/0040-transport-protections-behind-a-trusted-proxy.md)) |
 | Published default passwords left in place | The app refuses to start with the development owner password unless its public URL is a loopback address; the superuser can't sign in over the network ([ADR 0033](adr/0033-development-database-passwords-only-for-local-use.md)) |
 | Overload (denial of service) | Rate limits; caps on concurrent expensive work; request size limits; count limits; pagination; memory-bounded counters and registries; reconnects spread out with random delays |
 | Filling the disk | Throttled sign-in attempts aren't audited one by one; log retention bounds both logs; descriptions aren't copied into the activity log; project limit and storage quota per user |
@@ -1399,7 +1400,7 @@ Set by NetEscapades.AspNetCore.SecurityHeaders:
 
 - `Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; font-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'`. Inline styles are allowed, so libraries such as React Aria can inject their own; scripts are not, and nothing is loaded from other origins ([ADR 0034](adr/0034-content-security-policy-allows-inline-styles.md)).
 - `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer`, a restrictive `Permissions-Policy`, `Cross-Origin-Opener-Policy: same-origin`
-- `Strict-Transport-Security` (HSTS) when the site is served over HTTPS
+- `Strict-Transport-Security: max-age=31536000` (HSTS, one year) on HTTPS responses, without `includeSubDomains`, because Flowe may run on a subdomain of a domain whose other sites still use HTTP, and without `preload`; never for `localhost`, `127.0.0.1` or `[::1]`, so that the browser doesn't insist on HTTPS for other local apps ([ADR 0040](adr/0040-transport-protections-behind-a-trusted-proxy.md))
 
 Supporting rules:
 
@@ -1412,7 +1413,7 @@ Supporting rules:
 - **The app refuses to start** when the database owner password is the development default from `docker-compose.yml` and the public URL isn't a loopback address. The default is published, so it is good only for trying Flowe on one's own machine ([ADR 0033](adr/0033-development-database-passwords-only-for-local-use.md)). The app doesn't know the superuser password; the superuser can't sign in over the network at all (see [Database roles](#database-roles)).
 - **The app logs a prominent warning** when the public URL is plain HTTP on anything other than `localhost` — cookies and passwords would travel unencrypted.
 
-While running, it logs a warning, at most once an hour, when a request carries `X-Forwarded-For` but comes from an address outside the trusted proxy networks. That almost always means a reverse proxy that isn't configured as trusted, so every user appears to come from the proxy's address and shares its rate limits.
+While running, it logs a warning, at most once an hour, when a request carries `X-Forwarded-For` but comes from an address outside `FLOWE_TRUSTED_PROXIES`. That almost always means a reverse proxy that isn't configured as trusted, so every user appears to come from the proxy's address and shares its rate limits.
 
 ### Known limitations
 
@@ -1704,11 +1705,14 @@ The image is built by a multi-stage `Dockerfile` (§4.2):
 |---|---|---|
 | `flowe` | built from the repository | Port `${FLOWE_HTTP_BIND:-127.0.0.1}:${FLOWE_HTTP_PORT:-8080}`; volumes for files (`/data/files`) and keys (`/data/keys`); starts once the database is healthy |
 | `db` | `postgres:18` | Volume mounted at `/var/lib/postgresql` (the location changed in PostgreSQL 18); port not published. `POSTGRES_USER` is the superuser `postgres`, whose password only this container receives. On first initialization, a script from `deploy/postgres-init/` creates the owner role (not a superuser) and the database it owns, named by `FLOWE_DB_USER` and `FLOWE_DB_NAME`, both `flowe` by default. A second script restricts the superuser to the container's Unix socket, so it can't sign in over the network; the health check therefore signs in as the owner. The app creates the runtime role itself (see [Persistence](#8-persistence)). |
-| `caddy` | `caddy:2`, profile `https` | `docker compose --profile https up -d` obtains certificates automatically for `FLOWE_DOMAIN`. Reaches the app over the Compose network, not through the published port. |
+| `caddy` | `caddy:2`, in `docker-compose.https.yml` | Obtains certificates automatically for `FLOWE_DOMAIN`. Reaches the app over the Compose network, not through the published port, from the fixed address `172.31.250.2`. The file gives the network the fixed subnet `172.31.250.0/24` and hands other containers addresses from its upper half only. Operators enable it with `COMPOSE_FILE=docker-compose.yml:docker-compose.https.yml` in `.env`, and set `FLOWE_TRUSTED_PROXIES=172.31.250.2`. A plain `docker compose up` gets no fixed subnet, so several stacks can run on one machine ([ADR 0040](adr/0040-transport-protections-behind-a-trusted-proxy.md)). |
 
 - **No configuration needed for a first run:** `docker compose up` works without a `.env` file (§2.3). Every variable has a default that suits `http://localhost:8080`, including a development database password. The database isn't reachable from outside the Compose network, the superuser can't sign in over the network at all, and the app refuses to start with the development owner password unless its public URL is a loopback address (see [Startup checks](#startup-checks)).
 - **The app's port is published on `127.0.0.1` only,** by default. `http://localhost:8080` works on the machine itself, and nothing else can reach the app unencrypted. Docker's port publishing bypasses host firewalls such as `ufw`, so binding to the loopback address is the only reliable way to keep the port private. Setups without the Caddy profile that need access from other machines set `FLOWE_HTTP_BIND=0.0.0.0`; the README explains the risk.
-- **HTTPS redirect:** when the public URL is HTTPS, a request that arrived over plain HTTP, directly or through a trusted proxy, is redirected to the public URL with status 308. HSTS then keeps browsers on HTTPS. A password is therefore never typed into a page loaded over HTTP. The one exception is `/health` (see Running below).
+- **Reverse proxy:** `X-Forwarded-For` and `X-Forwarded-Proto` are believed only from the addresses and networks in `FLOWE_TRUSTED_PROXIES`, empty by default; a chain of listed proxies is followed up to the first sender that isn't listed. `X-Forwarded-Host` is never believed: the public URL decides the host. A proxy that isn't listed is reported in the log (see [Startup checks](#startup-checks)).
+- **HTTPS redirect:** when the public URL is HTTPS, a request that arrived over plain HTTP, directly or through a trusted proxy, is redirected to the same path and query at the public URL with status 308. HSTS then keeps browsers on HTTPS. A password is therefore never typed into a page loaded over HTTP. The one exception is `/health` (see Running below).
+- **Host names:** a request for any host name but the public URL's gets a bare 400, which stops DNS rebinding. The port isn't compared, and `/health` is exempt.
+- **Middleware order:** the forwarded headers come first, so that the request log, the rate limits and the redirect see the real client; the host filter and the HTTPS redirect follow the security headers, so that their answers carry them too ([ADR 0040](adr/0040-transport-protections-behind-a-trusted-proxy.md)).
 - **Passwords are set on first initialization only.** The database container applies `FLOWE_DB_SUPERUSER_PASSWORD` and the owner password when its volume is empty. Changing them later means changing them in PostgreSQL too; the README explains how.
 - **Data Protection keys** are written to the keys volume, `/data/keys`, under the fixed application name `Flowe`. The app does this when Microsoft's .NET image reports that it runs in a container (`DOTNET_RUNNING_IN_CONTAINER`); outside a container, as with `dotnet run` and the integration tests, it uses ASP.NET Core's default location in the user profile. The keys are stored unencrypted (see [Known limitations](#known-limitations)), so ASP.NET Core warns "No XML encryptor configured" whenever it creates one: on first start and when a key is rotated, every 90 days.
 - **Three volumes to back up:** database, files and keys. Losing the keys volume makes authenticator secrets and OAuth keys unreadable and forgets every known device. It signs nobody out: sessions are stored in the database, not in cookies protected with Data Protection (see [Authentication](#13-authentication)).
@@ -1720,7 +1724,7 @@ Environment variables, documented in `.env.example`:
 | Group | Variables |
 |---|---|
 | Required for links and OAuth | the public URL (`FLOWE_PUBLIC_BASE_URL`); Compose derives its default from the published port, `http://localhost:${FLOWE_HTTP_PORT}` |
-| Compose and network | HTTP bind address (`FLOWE_HTTP_BIND`) and port (`FLOWE_HTTP_PORT`); domain for Caddy (`FLOWE_DOMAIN`); trusted proxy networks |
+| Compose and network | HTTP bind address (`FLOWE_HTTP_BIND`) and port (`FLOWE_HTTP_PORT`); the Compose files (`COMPOSE_FILE`, which adds `docker-compose.https.yml` for HTTPS); domain for Caddy (`FLOWE_DOMAIN`); trusted proxies (`FLOWE_TRUSTED_PROXIES`: addresses or networks, separated by commas, empty by default) |
 | Database | host (`FLOWE_DB_HOST`, default `db`), port (`FLOWE_DB_PORT`, default 5432), database name (`FLOWE_DB_NAME`, default `flowe`), owner role and its password (`FLOWE_DB_USER`, default `flowe`, and `FLOWE_DB_PASSWORD`, given to the app and to the database container's first initialization); superuser password (`FLOWE_DB_SUPERUSER_PASSWORD`, given only to the database container). The defaults point at Compose's `db` service; the others let Flowe use a PostgreSQL server of its operator's. |
 | OAuth | allowed redirect hosts (`FLOWE_OAUTH_ALLOWED_REDIRECT_HOSTS`, empty by default) |
 | Limits and logging | upload size limits; storage quota per user (`FLOWE_STORAGE_QUOTA_PER_USER_MB`, default 2048); projects owned per user (`FLOWE_MAX_OWNED_PROJECTS_PER_USER`, default 100); tasks per project (`FLOWE_MAX_TASKS_PER_PROJECT`, default 10,000); rate-limit overrides (`FLOWE_RATE_LIMIT_ANONYMOUS_PER_MINUTE`, default 10; `FLOWE_RATE_LIMIT_WRITES_BURST`, default 120; `FLOWE_RATE_LIMIT_WRITES_PER_SECOND`, default 3; the others join with their operations); work-limiter overrides (`FLOWE_WORK_LIMIT_PASSWORD_HASHING`, default the number of CPU cores; `FLOWE_WORK_QUEUE_PASSWORD_HASHING`, default 50); audit and activity log retention; log level (`FLOWE_LOG_LEVEL`, default `Information`); log format (`FLOWE_LOG_FORMAT`, `json` or `text`, default `json`) |
@@ -1854,7 +1858,7 @@ The skeleton (increment 2) contains:
 - the job scheduler, with expired-session cleanup as its first job;
 - ➕ **a drag-and-drop prototype**, kept out of production code in `prototypes/dnd/`. It tries dnd-kit, Motion and virtualization with 500 generated tasks, confirms the approach, and measures the virtualization threshold.
 
-The transport protections of [Security](#22-security) and [Deployment and operations](#28-deployment-and-operations) — trusted-proxy forwarded headers with a setting for the proxy networks, the HTTPS redirect, HSTS and host-name filtering — are a separate task after the skeleton. They depend on each other: behind the Compose Caddy profile, an HTTPS redirect without trusted forwarded headers would loop, and Compose has to give the proxy an address the app can trust. Until then, every user behind a reverse proxy shares the proxy's IP address for the per-IP limits. The security headers and the Content Security Policy arrive with the skeleton.
+The transport protections of [Security](#22-security) and [Deployment and operations](#28-deployment-and-operations) — forwarded headers believed only from the proxies in `FLOWE_TRUSTED_PROXIES`, the HTTPS redirect, HSTS and host-name filtering — complete the skeleton as a task of their own, together with Caddy's move into `docker-compose.https.yml` ([ADR 0040](adr/0040-transport-protections-behind-a-trusted-proxy.md)). They depend on each other: behind Caddy, an HTTPS redirect without trusted forwarded headers would loop, and Compose has to give the proxy an address the app can trust.
 
 The generated wiring tests of the authorization (layer 3 in [Testing strategy](#25-testing-strategy)) need more than one channel and system role to vary; they arrive with the second system role in step 4. The skeleton has the rule tables (layer 1) and the declaration table (layer 2).
 

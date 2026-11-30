@@ -3,6 +3,7 @@
 - **Status:** Accepted (2026-11-22)
 - **Date:** 2026-11-20
 - **Revised:** 2026-11-24 (the Compose service that runs Flowe is named `flowe`; losing the keys volume signs nobody out, because sessions are stored in the database, ADR 0010)
+- **Revised:** 2026-11-30 (HTTPS and the reverse proxy: Caddy moved from the `https` profile into a second Compose file, `docker-compose.https.yml`, and forwarded headers are believed only from the addresses in `FLOWE_TRUSTED_PROXIES`, with Caddy at a fixed address, rather than from the whole Compose network; ADR 0040 records that decision)
 - **Related:** requirements §2.3, §4.2, §6.2, §6.6, §13.2, §14.3, §14.6 · architecture: [Deployment and operations](../architecture.md#28-deployment-and-operations), [Resource estimates](../architecture.md#29-resource-estimates) · ADR 0005, ADR 0028
 
 ## Context
