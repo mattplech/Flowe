@@ -51,7 +51,7 @@ services:
       start_period: 60s
 
   db:
-    image: postgres:18.7@sha256:eb63372c1e05c755f55fa30cbd07aecc443676fc6c0fa90b9002d01537841e1a
+    image: postgres:19.0@sha256:4ea94de574c17f0372722806c949757050fbb1cd7648410fe45d6bba275cc00e
     restart: unless-stopped
     environment:
       # The superuser's password reaches only this container, never the app, and the superuser
