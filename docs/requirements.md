@@ -596,11 +596,13 @@ Rank: Owner > Admin > Member > Viewer.
 
 **Task card**
 
-- The top part (task key, title, priority indicator) is the drag handle and the only part that starts a drag. With a mouse, a drag starts once the pointer has moved a small distance while the button is held on the handle; on touch, after a long press on the handle (§13.5).
+- The whole card starts a drag. With a mouse, a drag starts once the pointer has moved a small distance while the button is held anywhere on the card; on touch, after a long press anywhere on the card, so a swipe still scrolls (§13.5).
+- The top part holds information only, no controls: the priority indicator, the task key, and when the task last changed: "Edited …" from "Updated at", or "Completed …" from "Completed at" for a task in a done column. The title is in the body.
 - **Priority indicator:** an icon whose shape and color differ per level (e.g. signal bars), with colors from a dedicated priority palette, separate from the tag palette. The level name appears in its tooltip and in the detail dialog, so color is never the only signal. Priorities are told apart from tags by form: a solid icon in the card's top part, while tags are tinted chips in the body (§8.6).
-- The body shows a short plain-text preview of the description, plus tags, assignee avatars and the due date. The server removes the Markdown formatting and cuts the text at a word boundary; the card shows at most a few lines of it. The formatted description is shown in the task detail dialog.
+- The body shows the title, a short plain-text preview of the description, tags, assignee avatars and the due date. The server removes the Markdown formatting and cuts the text at a word boundary; the card shows at most a few lines of it. The formatted description is shown in the task detail dialog.
 - Overdue dates and dates due within 24 hours are highlighted (never for tasks in done columns).
 - Checklist progress and attachment count are shown when present **[Nice]**.
+- Cards of tasks in done columns are compact: they show the title, tags, assignees, checklist progress and attachment count, but no description preview and no due date.
 - Activating the card opens the task detail dialog: clicking or tapping anywhere on it, including the top part, when released without starting a drag, or pressing Enter when it's focused. This works the same on every device.
 
 **Task detail dialog**
@@ -627,13 +629,13 @@ Rank: Owner > Admin > Member > Viewer.
 
 ### 8.5 Drag and drop
 
-- **Swing animation:** while a card is dragged, it swings like a card held by its top edge. It tilts according to the direction and speed of the pointer's horizontal movement, with the bottom trailing behind, up to a capped angle. When the pointer slows down or stops, it settles back upright with a spring motion.
+- **Swing animation:** while a card is dragged, it swings like a card held at the point where it was grabbed. It tilts according to the direction and speed of its horizontal movement across the board, auto-scrolling included, up to a capped angle. Held in its top half, it hangs from that point and the bottom trails behind; held in its bottom half, the top trails behind, so it tilts the other way. A card picked up with the keyboard is held at the centre of its top edge. When the movement slows down or stops, it settles back upright with a spring motion.
 - On drop, the card settles smoothly into place, and the other cards make room smoothly.
 - **Off-screen target:** when a card's new position is off-screen (e.g. automatic sorting places it at position 480), the animation stays short: the card glides out towards the edge, the column jumps to the target area, and the card glides into its spot. Keyboard focus follows the card. No data is loaded for this (§14.5).
 - Dragging to off-screen positions, auto-scrolling while dragging, and keyboard moves work the same in virtualized columns (§14.5).
 - Moves appear immediately (optimistic UI) and are rolled back with a message if the server rejects them, e.g. because the target column was deleted meanwhile.
 - Drag positions are not sent to other users. They only see the final move (§9.2).
-- Works with mouse, touch (through the handle) and keyboard.
+- Works with mouse, touch (a long press anywhere on the card) and keyboard.
 - With reduced motion (system setting or user setting), the swing and glide animations are replaced by minimal transitions. A card moved off-screen jumps straight to its new position and is highlighted there.
 
 ### 8.6 Tags
@@ -885,7 +887,7 @@ Until the trash exists (§8.8), deleting a task, column or tag is permanent and 
 ### 13.5 Phones and touch
 
 - One column per screen width, with swiping between columns.
-- Cards are dragged by their handle, starting with a long press, so dragging doesn't conflict with scrolling.
+- Cards are dragged with a long press anywhere on them, so dragging doesn't conflict with scrolling.
 - No controls that only appear on hover; touch targets are large enough.
 - Dialogs become full-screen sheets.
 
@@ -985,7 +987,7 @@ A project can hold at most 10,000 tasks that aren't archived, including those in
 
 **Board data**
 
-- Opening a board loads a lightweight summary of every task on the board (archived tasks are excluded, §8.9): ID, task key, column, position, title, priority, due date, created at, updated at, tag and assignee IDs, a short plain-text description preview (§8.3), completed state, and counts (checklist progress, attachments).
+- Opening a board loads a lightweight summary of every task on the board (archived tasks are excluded, §8.9): ID, task key, column, position, title, priority, due date, created at, updated at, tag and assignee IDs, a short plain-text description preview (§8.3), completed state and completed at, and counts (checklist progress, attachments).
 - Full task details (complete description, checklist items, attachments, history) load only when a task is opened.
 - Because the browser has every task's summary, sorting (§8.4) and filtering (§8.7) work without server requests (the only exception: matching the text filter against descriptions), and drags, auto-scrolling, keyboard moves and animations never need to load data.
 - Live updates (§9.2) keep the summaries current. A task never appears in the wrong position and never goes missing.

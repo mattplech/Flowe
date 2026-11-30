@@ -7,8 +7,8 @@
  * default theme follows the system.
  *
  * The names follow the variables of the Figma design (Text/Ink → `text`, Surface/Surface Raised →
- * `surfaceRaised`, Accent/Blue/Soft → `accent-blue-soft`). The light values are the design's. The
- * dark values exist only here, with the same contrast relationships: the design has the light theme alone.
+ * `surfaceRaised`, Accent/Blue/Soft → `accent-blue-soft`). The values are the design's: its Light
+ * and Dark modes, with the same contrast relationships in both (ADR 0038).
  */
 
 export interface Palette {
@@ -96,7 +96,7 @@ export const palettes: Record<Theme, Palette> = {
     primarySoft: '#1f2a55',
     onPrimary: '#0a0f2b',
     link: '#9fb3ff',
-    focus: '#8aa1ff',
+    focus: '#6f8cff',
     success: '#4fcf98',
     warning: '#f0b45c',
     danger: '#ff7f9c',
@@ -118,13 +118,13 @@ export const accents: Record<Theme, Record<AccentName, Accent>> = {
     slate: { soft: '#eef1fb', strong: '#4c5578' },
   },
   dark: {
-    blue: { soft: '#1e2a56', strong: '#a9bcff' },
+    blue: { soft: '#1f2a55', strong: '#9fb3ff' },
     violet: { soft: '#2b2257', strong: '#c6b6ff' },
     teal: { soft: '#0f3a3a', strong: '#7dd8ce' },
     green: { soft: '#133a26', strong: '#88d8a6' },
     amber: { soft: '#3d2b0e', strong: '#f2c27a' },
     rose: { soft: '#46172a', strong: '#ffa3ba' },
-    slate: { soft: '#242a42', strong: '#b8c0de' },
+    slate: { soft: '#1f2439', strong: '#b8c0de' },
   },
 };
 

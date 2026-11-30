@@ -1434,7 +1434,7 @@ These follow from the requirements and are accepted, not overlooked:
 
 ## 23. Frontend
 
-The design is described in [ADR 0022](adr/0022-frontend-stack.md) and [ADR 0023](adr/0023-drag-and-drop-animation-and-virtualization.md).
+The design is described in [ADR 0022](adr/0022-frontend-stack.md), [ADR 0023](adr/0023-drag-and-drop-animation-and-virtualization.md) and [ADR 0039](adr/0039-drag-and-drop-settled-by-the-prototype.md), which records what the drag-and-drop prototype settled.
 
 ### Stack
 
@@ -1480,12 +1480,12 @@ web/src/
 
 ### Board, dragging and animation
 
-- **Starting a drag:** dnd-kit handles mouse, touch and keyboard and announces moves to screen readers. Only the top of a card starts a drag. With a mouse, the pointer must move a little first; on touch, the user long-presses (§8.3, §13.5).
-- **The swing:** the dragged card is a separate overlay animated with Motion. The pointer's horizontal speed turns into a springy tilt around the card's top edge, capped at about ±10°. When the pointer slows or stops, the card settles upright with a spring (§8.5).
+- **Starting a drag:** `@dnd-kit/core` handles mouse, touch and keyboard, and auto-scrolls the column under the card and the board. The whole card starts a drag: with a mouse, the pointer must move 5 px first; on touch, the user long-presses for 250 ms, so a swipe still scrolls (§8.3, §13.5). The board announces each position to screen readers itself, from data.
+- **The swing:** the dragged card is a separate overlay animated with Motion. Its horizontal speed over the board, auto-scrolling included, turns into a springy tilt around the point where it was grabbed, capped at ±10°; held in its bottom half, the card tilts the other way, and a card picked up with the keyboard swings from the centre of its top edge. The speed comes from the pointer's own events, smoothed, and touch reaches the full tilt at half a mouse's speed. When the movement slows or stops, the card settles upright with a spring (§8.5).
 - **Drop positions are computed from data:** from the task summaries and the measured card heights, not from the cards currently on screen. That is what makes long, virtualized columns behave exactly like short ones (§14.5).
-- **Virtualization:** columns with more cards than a threshold render only the visible ones (TanStack Virtual). Screen readers still get each card's position and the total.
-- **The threshold** is **provisionally 50 cards**. The drag-and-drop prototype in the skeleton step measures it (method in ADR 0023), and the value is recorded in a new ADR before the first demo, which completes ADR 0023.
-- **Animations:** Motion animates cards making room, settling on drop and gliding to new positions. Animations follow the board's content, so scrolling during an animation doesn't break it (§9.2).
+- **Columns position their cards absolutely**, at offsets computed from the measured heights, and cards make room with a CSS transition on their offset while a card is dragged. **Virtualization:** columns with more cards than a threshold mount only the visible ones (TanStack Virtual); otherwise they work the same. Screen readers still get each card's position and the total.
+- **The threshold** is **50 cards**, measured with the drag-and-drop prototype ([ADR 0039](adr/0039-drag-and-drop-settled-by-the-prototype.md)): while a card moves, no frame takes over 50 ms and 95% of them keep the frame rate. Picking a card up costs one longer frame, which is measured but not held to that limit.
+- **Animations:** Motion animates the dragged card: its swing, settling on drop, and the glides of off-screen moves. Animations follow the board's content, so scrolling during an animation doesn't break it (§9.2).
 - **Off-screen targets** (§8.5): the card glides to the edge of the column, the column jumps to the target area, the card glides in, and keyboard focus follows. For other users' moves, the card glides towards its destination until it leaves the screen, and is then highlighted at its new place (§9.2).
 - **Reduced motion:** the system setting or the user's setting replaces all of this with instant moves plus a highlight (§8.5).
 
@@ -1495,7 +1495,7 @@ The tokens follow the Figma design ([ADR 0037](adr/0037-design-tokens-follow-the
 
 - **Tokens** (colors, spacing, radii, typography, layout, motion, shadows) are defined once in TypeScript (`shared/tokens/tokens.ts`) and turned into CSS variables for the light and dark theme. A small Vite plugin writes them to `tokens.gen.css` whenever Vite starts, like the router plugin writes its route tree; the file is committed and compared in CI. A static file works under the Content Security Policy, which allows no styles injected at runtime.
 - **Semantic names, taken from the design's variables:** `--color-text`, `--color-text-muted`, `--color-surface`, `--color-surface-raised`, `--color-line`, `--color-border`, `--color-primary` (with hover, pressed, soft and on-primary), `--color-favorite` and so on. Components use only these variables, never a color of their own, so a theme is nothing but a second set of values.
-- **Themes:** the light values are the design's; the dark values exist only in `tokens.ts`, with the same contrast relationships. The design file has one mode per variable, so it shows the light theme alone, and `tokens.ts` is the only record of the dark one. The dark theme applies when the system asks for it, unless the root element says `data-theme="light"`, and whenever it says `data-theme="dark"`; the Appearance setting (§13.3) overrides the system by setting that attribute.
+- **Themes:** the design's color variables have a Light and a Dark mode, and `tokens.ts` copies both ([ADR 0038](adr/0038-dark-theme-in-the-figma-design.md)); the dark values keep the light theme's contrast relationships. The dark theme applies when the system asks for it, unless the root element says `data-theme="light"`, and whenever it says `data-theme="dark"`; the Appearance setting (§13.3) overrides the system by setting that attribute.
 - **The accent palette** (blue, violet, teal, green, amber, rose, slate), each a soft fill and a strong text color of the same hue, solid per theme (§8.6). Project tags, task tags, project icons and initials avatars use it; a component picks an accent with one class (`shared/ui/accents.module.css`), which sets `--accent-soft` and `--accent-strong`. Priority colors will be a separate palette.
 - **A contrast test** computes WCAG contrast in both themes and fails below 4.5:1 for text (on every background it is used on, and each accent's strong color on its soft fill) and below 3:1 for control borders, the focus ring and meaningful icons.
 - **Icons** are Lucide's outline icons, as in the design, from `lucide-react`. `shared/ui/icons.ts` re-exports the ones the app uses under its own names (`MoreIcon`, `SortIcon`, `ProjectIcon`…), so swapping an icon is a one-line change. The logo, a white F on a tile shading from the primary blue to the violet accent, is an SVG file, `shared/ui/logo.svg`, shown as an image by `shared/ui/Logo.tsx`, so its gradient and filter IDs can't clash with other SVGs on the page.
@@ -1556,8 +1556,8 @@ All versions are pinned exactly, with lock files for NuGet and npm. Dependabot p
 | Routing | @tanstack/react-router, @tanstack/router-plugin | Type-safe routes and URL parameters; the plugin generates the route tree from `src/routes/` |
 | Server data | @tanstack/react-query | A cache that live updates can patch (§4.5) |
 | Long lists | @tanstack/react-virtual | Measures card heights; works with data-based drop positions |
-| Drag and drop | @dnd-kit/core, @dnd-kit/sortable | Custom drag overlay, touch and keyboard support, announcements (§4.5) |
-| Animation | motion | Springs and pointer velocity for the swing; layout animations |
+| Drag and drop | @dnd-kit/core | Mouse, touch and keyboard sensors and auto-scrolling under the board's own drag overlay (§4.5, [ADR 0039](adr/0039-drag-and-drop-settled-by-the-prototype.md)) |
+| Animation | motion | Springs for the swing, settling on drop and off-screen glides |
 | Accessible components | react-aria-components, @internationalized/date | Accessibility, keyboard and touch done right; time-zone-aware dates |
 | Styling | CSS Modules, generated CSS variables, clsx | No runtime cost; works with the strict CSP |
 | API client | openapi-typescript, openapi-fetch | Types generated from OpenAPI; a small typed client |
@@ -1852,7 +1852,7 @@ The skeleton (increment 2) contains:
 - test infrastructure: unit, integration with template databases, architecture, and a Playwright smoke test;
 - actor context, the pipeline, domain events, activity and audit recording;
 - the job scheduler, with expired-session cleanup as its first job;
-- ➕ **a drag-and-drop prototype**, kept out of production code. It tries dnd-kit, Motion and virtualization with 500 generated tasks, confirms the approach, and measures the virtualization threshold.
+- ➕ **a drag-and-drop prototype**, kept out of production code in `prototypes/dnd/`. It tries dnd-kit, Motion and virtualization with 500 generated tasks, confirms the approach, and measures the virtualization threshold.
 
 The transport protections of [Security](#22-security) and [Deployment and operations](#28-deployment-and-operations) — trusted-proxy forwarded headers with a setting for the proxy networks, the HTTPS redirect, HSTS and host-name filtering — are a separate task after the skeleton. They depend on each other: behind the Compose Caddy profile, an HTTPS redirect without trusted forwarded headers would loop, and Compose has to give the proxy an address the app can trust. Until then, every user behind a reverse proxy shares the proxy's IP address for the per-IP limits. The security headers and the Content Security Policy arrive with the skeleton.
 
@@ -1864,7 +1864,7 @@ The generated wiring tests of the authorization (layer 3 in [Testing strategy](#
 
 | Risk | How it's handled |
 |---|---|
-| Dragging in virtualized columns with the swing animation is the hardest technical problem (§8.5, §14.5) | A prototype before any board code; drop positions computed from data. The newer `@dnd-kit/react` is evaluated in the prototype too. The fallback is a higher virtualization threshold. |
+| Dragging in virtualized columns with the swing animation is the hardest technical problem (§8.5, §14.5) | Confirmed by a prototype before any board code ([ADR 0039](adr/0039-drag-and-drop-settled-by-the-prototype.md)); drop positions computed from data. Picking a card up still costs one long frame, measured again with the board in step 3. |
 | OpenIddict may not support Client ID Metadata Documents, Dynamic Client Registration, resource indicators or loopback redirects with any port out of the box | Build them on OpenIddict's extension points; check the then-current release before step 9 |
 | The MCP specification and its C# SDK change quickly | Implement against the current specification at steps 7 and 9; pin the SDK version; integration tests cover the behaviour |
 | The Content Security Policy may break a library that needs more than it allows | Checked in the skeleton: the end-to-end tests fail on any policy violation. Styles that libraries inject, such as React Aria's, are allowed as inline styles ([ADR 0034](adr/0034-content-security-policy-allows-inline-styles.md)); any further relaxation is recorded in an ADR too. |

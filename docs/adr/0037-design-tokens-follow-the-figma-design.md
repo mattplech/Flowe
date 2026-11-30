@@ -2,6 +2,7 @@
 
 - **Status:** Accepted (2026-11-29)
 - **Date:** 2026-11-28
+- **Revised:** 2026-11-30 (decision 3, the dark theme kept only in the code: the design file now has a Dark mode and records both themes; ADR 0038 records that decision)
 - **Related:** requirements §8.6, §13.1, §13.3, §13.5, §13.8 · architecture: [Frontend](../architecture.md#23-frontend), [Libraries](../architecture.md#24-libraries) · ADR 0022, ADR 0028, ADR 0034
 
 ## Context

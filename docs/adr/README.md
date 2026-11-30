@@ -73,6 +73,8 @@ ADRs 0001–0031 were accepted together with the architecture document on 2026-1
 | [0035](0035-readable-text-logs-as-an-option.md) | Readable text logs as an option | Accepted |
 | [0036](0036-password-strength-estimated-with-zxcvbn.md) | Password strength estimated with zxcvbn | Accepted |
 | [0037](0037-design-tokens-follow-the-figma-design.md) | Design tokens follow the Figma design | Accepted |
+| [0038](0038-dark-theme-in-the-figma-design.md) | Dark theme in the Figma design | Accepted |
+| [0039](0039-drag-and-drop-settled-by-the-prototype.md) | Drag and drop settled by the prototype | Accepted |
 
 ## Changing an accepted ADR
 
