@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 using System.ComponentModel.DataAnnotations;
+using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Configuration;
 
 namespace Flowe.Api;
@@ -19,6 +20,12 @@ public sealed class PublicUrlOptions : IValidatableObject
     public string Origin => Required.GetLeftPart(UriPartial.Authority);
 
     public bool IsHttps => Required.Scheme == Uri.UriSchemeHttps;
+
+    /// <summary>The host name and, unless it is the scheme's default, the port, as a <c>Host</c> header carries them.</summary>
+    public HostString Authority => Required.IsDefaultPort ? new HostString(Required.IdnHost) : new HostString(Required.IdnHost, Required.Port);
+
+    /// <summary>The host name alone, which the host filter compares requests with.</summary>
+    public string HostName => Authority.Host;
 
     private Uri Required => BaseUrl ?? throw new InvalidOperationException("FLOWE_PUBLIC_BASE_URL isn't set.");
 

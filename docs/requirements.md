@@ -133,7 +133,7 @@ An increment is done when:
 - `docker compose up` builds the image from the checked-out source. No prebuilt image or registry is required.
 - Configuration through environment variables, documented in `.env.example`, including the public base URL of the installation.
 - Exactly one app instance. Scaling out is out of scope.
-- HTTPS: the app works behind a reverse proxy (forwarded headers). The compose file includes an optional Caddy service (as a Compose profile) that obtains certificates automatically. Plain HTTP on `localhost` works for development.
+- HTTPS: the app works behind a reverse proxy (forwarded headers, believed only from the proxies the operator lists). An optional Caddy service in a second Compose file obtains certificates automatically. Plain HTTP on `localhost` works for development.
 - Database migrations are applied without manual steps, both on first start and on upgrade.
 
 ### 4.3 URL layout

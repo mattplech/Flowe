@@ -4,13 +4,16 @@ using System.Text.Json.Serialization;
 using Flowe.Api.Authentication;
 using Flowe.Api.Http;
 using Flowe.Api.OpenApi;
+using Flowe.Api.Transport;
 using Flowe.Api.V1.Setup;
 using Flowe.Application.Common.Actors;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Options;
 
 namespace Flowe.Api;
 
@@ -24,6 +27,21 @@ public static class ApiServiceCollectionExtensions
     {
         services.AddOptions<PublicUrlOptions>().Bind(configuration).ValidateDataAnnotations();
         services.AddOptions<AnonymousRateLimitOptions>().Bind(configuration).ValidateDataAnnotations().ValidateOnStart();
+        services.AddOptions<TrustedProxiesOptions>().Bind(configuration).ValidateDataAnnotations().ValidateOnStart();
+        services.AddOptions<ForwardedHeadersOptions>().Configure<IOptions<TrustedProxiesOptions>>(static (forwarded, proxies) =>
+        {
+            // The client's address and scheme; never the host, which the public URL decides.
+            forwarded.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
+
+            // Walks a chain of trusted proxies and stops at the first sender that isn't one.
+            forwarded.ForwardLimit = null;
+            forwarded.KnownProxies.Clear();
+            forwarded.KnownIPNetworks.Clear();
+            foreach (var network in proxies.Value.Networks)
+            {
+                forwarded.KnownIPNetworks.Add(network);
+            }
+        });
 
         // Numbers are numbers: no strings that happen to contain digits, in requests or in the contract.
         services.ConfigureHttpJsonOptions(options => options.SerializerOptions.NumberHandling = JsonNumberHandling.Strict);
@@ -40,6 +58,33 @@ public static class ApiServiceCollectionExtensions
 
         return services;
     }
+
+    /// <summary>
+    /// First in the pipeline: the client's address and scheme from <c>X-Forwarded-For</c> and
+    /// <c>X-Forwarded-Proto</c>, believed only from <see cref="TrustedProxiesOptions"/>, so that the
+    /// per-IP limits, the logs and the HTTPS redirect see the real client (ADR 0040).
+    /// </summary>
+    public static IApplicationBuilder UseTrustedProxies(this IApplicationBuilder app)
+    {
+        app.UseMiddleware<UntrustedProxyWarning>();
+
+        // With no known proxies, ASP.NET Core's middleware believes every sender, so it runs only
+        // when some are configured.
+        if (app.ApplicationServices.GetRequiredService<IOptions<TrustedProxiesOptions>>().Value.Networks.Count > 0)
+        {
+            app.UseForwardedHeaders();
+        }
+
+        return app;
+    }
+
+    /// <summary>Requests for any host name but the public URL's are refused (ADR 0040).</summary>
+    public static IApplicationBuilder UseHostFilter(this IApplicationBuilder app) =>
+        app.UseMiddleware<HostFilter>();
+
+    /// <summary>Plain HTTP is redirected to the public URL when it is HTTPS.</summary>
+    public static IApplicationBuilder UseHttpsRedirect(this IApplicationBuilder app) =>
+        app.UseMiddleware<HttpsRedirect>();
 
     /// <summary>API responses carry <c>Cache-Control: no-store</c>.</summary>
     public static IApplicationBuilder UseApiCacheControl(this IApplicationBuilder app) =>

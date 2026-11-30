@@ -17,4 +17,9 @@
   <ItemGroup>
     <ProjectReference Include="..\Flowe.Application\Flowe.Application.csproj" />
   </ItemGroup>
+
+  <ItemGroup>
+    <!-- For tests of transport details that no endpoint exposes, such as the untrusted-proxy warning. -->
+    <InternalsVisibleTo Include="Flowe.Integration.Tests" />
+  </ItemGroup>
 </Project>

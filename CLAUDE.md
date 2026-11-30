@@ -53,4 +53,5 @@ The full picture is in [docs/architecture.md](docs/architecture.md); these are t
 - The system clock is a banned API ([BannedSymbols.txt](BannedSymbols.txt)); inject `TimeProvider`. `FromSqlRaw`/`ExecuteSqlRaw` are banned too.
 - Warnings are errors and code style is enforced in the build, so a style issue fails `dotnet build`, not just `dotnet format`.
 - The app refuses the development database password unless `FLOWE_PUBLIC_BASE_URL` is a loopback address (ADR 0033).
+- Requests for any host name but the public URL's get a bare 400, and plain HTTP is redirected while the public URL is HTTPS (ADR 0040). Integration-test clients therefore talk to `https://flowe.test`, the tests' public URL, unless a test passes another `address`.
 - `.gitattributes` forces LF line endings, including on Windows.

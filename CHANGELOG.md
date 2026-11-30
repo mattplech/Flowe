@@ -20,6 +20,8 @@ Every release of Flowe is listed here. The format follows [Keep a Changelog](htt
 - Settings for the new limits: `FLOWE_RATE_LIMIT_ANONYMOUS_PER_MINUTE`, `FLOWE_RATE_LIMIT_WRITES_BURST`, `FLOWE_RATE_LIMIT_WRITES_PER_SECOND`, `FLOWE_WORK_LIMIT_PASSWORD_HASHING` and `FLOWE_WORK_QUEUE_PASSWORD_HASHING`.
 - ASP.NET Core Data Protection keeps its keys in the keys volume (`flowe-keys`), so they survive a new container.
 - `FLOWE_LOG_FORMAT=text` writes the logs as readable lines instead of JSON, for reading `docker compose logs` directly.
+- HTTPS with the included Caddy service, which obtains a certificate automatically: `docker-compose.https.yml`, enabled with `COMPOSE_FILE` in `.env` (see the README).
+- `FLOWE_TRUSTED_PROXIES` lists the reverse proxies whose `X-Forwarded-For` and `X-Forwarded-Proto` headers Flowe believes.
 
 ### Security
 
@@ -31,3 +33,7 @@ Every release of Flowe is listed here. The format follows [Keep a Changelog](htt
 - Signing in and setup are limited per IP address; changes are limited per user; password checks running at once are capped.
 - Security headers on every response, including a Content Security Policy that allows no inline scripts and nothing from other sites.
 - The audit log can't be changed or emptied, not even by the database role that serves requests.
+- Forwarded client addresses and HTTPS are believed only from the proxies in `FLOWE_TRUSTED_PROXIES`, so nobody can pose as another address to get around the per-IP limits. A forwarded header from anyone else is ignored, and the log warns about it at most once an hour.
+- When the public URL is HTTPS, plain-HTTP requests are redirected to it with 308 before any page loads, and HTTPS responses tell browsers to use only HTTPS for a year (HSTS).
+- Requests for any host name but the public URL's are refused, which stops DNS rebinding; `/health` answers under any name.
+- The app warns at startup when its public URL is plain HTTP on an address other machines use.
