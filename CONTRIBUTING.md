@@ -123,6 +123,8 @@ Settings can also go in the `.env` file in the repository root, which Compose re
    npm run dev
    ```
 
+**Open the app at `localhost`, not `127.0.0.1`.** The app accepts requests only for the host name in `FLOWE_PUBLIC_BASE_URL` and answers any other with a bare 400 (ADR 0040). The port isn't compared. That host name is `localhost` for both ways of running it: `http://localhost:8080` for the stack (with `FLOWE_HTTP_PORT` in place of 8080 if it is set) and `http://localhost:5173` in [appsettings.Development.json](src/Flowe.Web/appsettings.Development.json). Vite keeps the browser's `Host` header when it forwards requests, so the backend sees the name typed in the browser. To work at another address, set `FLOWE_PUBLIC_BASE_URL` to it; `localhost` then gets the 400 instead, because only one host name is accepted. `FLOWE_HTTP_BIND=127.0.0.1` in `.env.example` is the address Docker publishes the port on, not the address to open.
+
 **Migrations** are generated with the repository's own `dotnet-ef` and applied by the app at startup:
 
 ```sh

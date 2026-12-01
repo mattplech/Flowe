@@ -16,6 +16,8 @@ docker compose up --build
 
 Then open <http://localhost:8080>. No configuration is needed to try Flowe on your own machine.
 
+Use the host name `localhost`, not `127.0.0.1`. Flowe accepts requests only for the host name in its address, `FLOWE_PUBLIC_BASE_URL` (by default `http://localhost:8080`), and answers any other with an empty 400 page. To use another address, set `FLOWE_PUBLIC_BASE_URL` to it; Flowe then answers only at that address.
+
 The first visit opens the setup page, which creates the first account, the Super Admin. It asks for a setup code that only whoever runs the server can read, in the app's log:
 
 ```sh
@@ -28,7 +30,7 @@ Each start of the app writes a new code until setup is complete.
 
 Every setting is an environment variable, listed with its default in [.env.example](.env.example). Copy it to `.env` and change what you need.
 
-- **Set the address users open Flowe at**, `FLOWE_PUBLIC_BASE_URL`, e.g. `https://flowe.example.com`.
+- **Set the address users open Flowe at**, `FLOWE_PUBLIC_BASE_URL`, e.g. `https://flowe.example.com`. Flowe answers requests for any other host name, such as the server's IP address, with an empty 400 page; only `/health` answers under any name.
 - **Set your own database passwords** (`FLOWE_DB_PASSWORD` and `FLOWE_DB_SUPERUSER_PASSWORD`) before the first start. The default owner password is public, so Flowe refuses to start with it unless its address is local. The database applies the passwords only when its volume is created. To change the owner's password later, change it in PostgreSQL too: `docker compose exec db psql --username postgres --command "ALTER ROLE flowe PASSWORD 'new password'"`, then set `FLOWE_DB_PASSWORD` and restart. The superuser can sign in only from inside the database container, as in this command, never over the network.
 - **The app's port is published on `127.0.0.1` only.** Docker's port publishing bypasses host firewalls such as `ufw`, so this keeps the unencrypted port private.
 - **Serve Flowe over HTTPS.** The included Caddy service obtains a certificate automatically. Point your domain's DNS at the server, then set these four in `.env` and run `docker compose up -d`:
