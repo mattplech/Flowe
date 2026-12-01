@@ -16,9 +16,11 @@ namespace Flowe.Integration.Tests.TestHost;
 /// </summary>
 public sealed class PostgresServer : IAsyncLifetime
 {
-    /// <summary>The image of the Compose file's <c>db</c> service; a test checks that the two agree.</summary>
-    public const string Image =
-        "postgres:18.7@sha256:eb63372c1e05c755f55fa30cbd07aecc443676fc6c0fa90b9002d01537841e1a";
+    /// <summary>
+    /// The image of the Compose file's <c>db</c> service, read from the file so that the tests run on
+    /// what Compose runs and a Dependabot update of the file updates the tests too.
+    /// </summary>
+    public static string Image { get; } = ComposeFile.ImageOf("db");
 
     public const string Superuser = "postgres";
     public const string SuperuserPassword = "integration-tests-superuser";
