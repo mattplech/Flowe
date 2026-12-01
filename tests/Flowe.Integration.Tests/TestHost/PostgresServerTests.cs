@@ -5,10 +5,10 @@ namespace Flowe.Integration.Tests.TestHost;
 public sealed class PostgresServerTests
 {
     [Fact]
-    public void Tests_run_on_the_database_image_that_Compose_runs()
+    public void The_database_image_is_pinned_to_a_digest()
     {
-        var compose = File.ReadAllText(Repository.PathOf("docker-compose.yml"));
-
-        compose.ShouldContain($"image: {PostgresServer.Image}");
+        // The tests read the image from the Compose file, so a floating tag there would let them run
+        // on whatever the tag points to that day.
+        PostgresServer.Image.ShouldMatch(@"^postgres:\d+\.\d+@sha256:[0-9a-f]{64}$");
     }
 }

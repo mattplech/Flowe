@@ -1576,6 +1576,8 @@ All versions are pinned exactly, with lock files for NuGet and npm. Dependabot p
 - **TypeScript 5.x:** typescript-eslint supports TypeScript below 6.1, and openapi-typescript requires 5.x.
 - **ESLint 9:** eslint-plugin-jsx-a11y supports ESLint up to 9.
 
+**PostgreSQL major versions** aren't proposed by Dependabot either. A new major version can't open the previous one's data directory, so existing installations need `pg_upgrade` or a dump and restore; the upgrade is made deliberately, with its procedure in the changelog. Minor versions are proposed as usual. The integration tests read the database image from `docker-compose.yml`, so an update of the Compose file updates the tests too.
+
 ### Tests
 
 | Purpose | Package |
