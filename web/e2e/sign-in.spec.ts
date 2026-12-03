@@ -52,7 +52,7 @@ test('a wrong password shows the generic error', async ({ page }) => {
   await page.goto('/sign-in');
 
   await page.getByLabel('Username').fill(superAdmin.username);
-  await page.getByLabel('Password').fill('not the password at all');
+  await page.getByLabel('Password', { exact: true }).fill('not the password at all');
   await page.getByRole('button', { name: 'Sign in' }).click();
 
   await expect(page.getByRole('alert')).toHaveText('The username or password is wrong.');

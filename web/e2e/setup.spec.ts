@@ -26,7 +26,7 @@ test('first-run setup creates the Super Admin with the code from the log', async
   await page.getByLabel('Setup code').fill(setupCodeFromLog());
   await page.getByLabel('Username').fill(superAdmin.username);
   await page.getByLabel('Display name').fill(superAdmin.displayName);
-  await page.getByLabel('Password').fill(superAdmin.password);
+  await page.getByLabel('Password', { exact: true }).fill(superAdmin.password);
   await page.getByRole('button', { name: 'Complete setup' }).click();
 
   await expect(page.getByRole('heading', { name: 'Sign in' })).toBeVisible();

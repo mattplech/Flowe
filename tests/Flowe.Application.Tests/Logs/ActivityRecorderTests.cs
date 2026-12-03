@@ -27,12 +27,14 @@ public sealed class ActivityRecorderTests
     {
         var actor = TestData.BrowserActor(TestData.SuperAdmin()) with { Channel = AccessChannel.Mcp, ClientName = "Claude" };
         _actorContext.Set(actor);
+        var projectId = Guid.NewGuid();
         var taskId = Guid.NewGuid();
 
-        _recorder.Record("task.moved", new ActivityTarget("task", taskId, "WEB-42"), taskId);
+        _recorder.Record(projectId, "task.moved", new ActivityTarget("task", taskId, "WEB-42"), taskId);
 
         _entry.ShouldNotBeNull();
         _entry.OccurredAt.ShouldBe(TestData.Now);
+        _entry.ProjectId.ShouldBe(projectId);
         _entry.ActorUserId.ShouldBe(actor.UserId);
         _entry.ActorChannel.ShouldBe(AccessChannel.Mcp);
         _entry.ActorClientName.ShouldBe("Claude");
@@ -47,6 +49,7 @@ public sealed class ActivityRecorderTests
         _actorContext.Set(TestData.BrowserActor(TestData.SuperAdmin()));
 
         _recorder.Record(
+            Guid.NewGuid(),
             "task.updated",
             new ActivityTarget("task", Guid.NewGuid(), "WEB-42"),
             changes: [new FieldChange("title", "Old", "New"), FieldChange.WithoutValues("description")]);
@@ -58,5 +61,5 @@ public sealed class ActivityRecorderTests
     [Fact]
     public void Project_changes_always_have_an_actor() =>
         Should.Throw<InvalidOperationException>(() =>
-            _recorder.Record("task.moved", new ActivityTarget("task", Guid.NewGuid(), "WEB-42")));
+            _recorder.Record(Guid.NewGuid(), "task.moved", new ActivityTarget("task", Guid.NewGuid(), "WEB-42")));
 }

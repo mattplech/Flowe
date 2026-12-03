@@ -38,11 +38,13 @@ export interface HomeViewProps {
   invitations: readonly ProjectInvitationSummary[];
   recentProjects: readonly ProjectSummary[];
   projects: readonly ProjectSummary[];
-  tasksDueThisWeek: number;
+  /** Without it, the greeting doesn't count tasks: My tasks arrives with a later step. */
+  tasksDueThisWeek?: number | undefined;
   now: Date;
   /** Without it, "New project" isn't offered. */
   onNewProject?: (() => void) | undefined;
-  onFavoriteChange: (projectId: string, favorite: boolean) => void;
+  /** Without it, stars are disabled and there is no Favorites tab: favorites arrive with a later step. */
+  onFavoriteChange?: ((projectId: string, favorite: boolean) => void) | undefined;
   onAcceptInvitation: (invitationId: string) => void;
   onDeclineInvitation: (invitationId: string) => void;
 }
@@ -110,9 +112,7 @@ export function HomeView(props: HomeViewProps) {
                     project={project}
                     userId={user.id}
                     now={now}
-                    onFavoriteChange={(favorite) => {
-                      props.onFavoriteChange(project.id, favorite);
-                    }}
+                    onFavoriteChange={favoriteHandler(props.onFavoriteChange, project.id)}
                   />
                 </CardRowItem>
               ))}
@@ -132,6 +132,10 @@ function AllProjects({ user, projects, now, onFavoriteChange }: HomeViewProps) {
   const [text, setText] = useState('');
   const [sort, setSort] = useState<ProjectSort>('lastEdited');
   const shown = listProjects(projects, { filter, text, sort, userId: user.id });
+  const tabs =
+    onFavoriteChange === undefined
+      ? filterTabs.filter((tab) => tab.id !== 'favorites')
+      : filterTabs;
 
   return (
     <section className={styles.section} aria-labelledby={headingId}>
@@ -146,12 +150,7 @@ function AllProjects({ user, projects, now, onFavoriteChange }: HomeViewProps) {
       </div>
       {projects.length > 0 && (
         <div className={styles.toolbar}>
-          <FilterTabs
-            aria-label="Show projects"
-            tabs={filterTabs}
-            value={filter}
-            onChange={setFilter}
-          />
+          <FilterTabs aria-label="Show projects" tabs={tabs} value={filter} onChange={setFilter} />
           <div className={styles.toolbarActions}>
             <SearchField
               aria-label="Filter projects by name or key"
@@ -179,9 +178,7 @@ function AllProjects({ user, projects, now, onFavoriteChange }: HomeViewProps) {
                 project={project}
                 userId={user.id}
                 now={now}
-                onFavoriteChange={(favorite) => {
-                  onFavoriteChange(project.id, favorite);
-                }}
+                onFavoriteChange={favoriteHandler(onFavoriteChange, project.id)}
               />
             </li>
           ))}
@@ -191,6 +188,17 @@ function AllProjects({ user, projects, now, onFavoriteChange }: HomeViewProps) {
       )}
     </section>
   );
+}
+
+function favoriteHandler(
+  onFavoriteChange: HomeViewProps['onFavoriteChange'],
+  projectId: string,
+): ((favorite: boolean) => void) | undefined {
+  return onFavoriteChange === undefined
+    ? undefined
+    : (favorite) => {
+        onFavoriteChange(projectId, favorite);
+      };
 }
 
 /** An empty list says why it is empty and what to do (requirements §13.1). */

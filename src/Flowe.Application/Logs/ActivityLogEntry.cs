@@ -5,8 +5,7 @@ using Flowe.Application.Common.Actors;
 namespace Flowe.Application.Logs;
 
 /// <summary>
-/// One entry of a project's activity log (requirements §10.1). Entries get their project reference
-/// with the first project data (architecture: Activity log, Delivery).
+/// One entry of a project's activity log (requirements §10.1), deleted together with its project.
 /// </summary>
 public sealed class ActivityLogEntry
 {
@@ -17,6 +16,9 @@ public sealed class ActivityLogEntry
     public required Guid Id { get; init; }
 
     public required DateTimeOffset OccurredAt { get; init; }
+
+    /// <summary>The project the change was made in.</summary>
+    public required Guid ProjectId { get; init; }
 
     public Guid? ActorUserId { get; init; }
 

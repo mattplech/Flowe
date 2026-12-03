@@ -17,8 +17,8 @@ import { count, editedAgo } from './text';
 /**
  * A project on the home page (requirements §13.8): its identity, owner and number of tasks, its
  * tags, when it was last edited and who is viewing it. The card opens the project's board; the
- * star marks it as a favorite. The project options menu arrives with project settings, so its
- * button is disabled until then.
+ * star marks it as a favorite. Favorites and the project options menu arrive with later steps, so
+ * their buttons are disabled until then.
  */
 export function ProjectCard({
   project,
@@ -29,7 +29,8 @@ export function ProjectCard({
   project: ProjectSummary;
   userId: string;
   now: Date;
-  onFavoriteChange: (favorite: boolean) => void;
+  /** Without it, the star is disabled. */
+  onFavoriteChange?: ((favorite: boolean) => void) | undefined;
 }) {
   const owner = project.owner.id === userId ? 'You' : project.owner.displayName;
   const viewers = project.viewers;
@@ -50,7 +51,8 @@ export function ProjectCard({
             <IconToggleButton
               aria-label={`Favorite ${project.name}`}
               isSelected={project.favorite}
-              onChange={onFavoriteChange}
+              isDisabled={onFavoriteChange === undefined}
+              {...(onFavoriteChange === undefined ? {} : { onChange: onFavoriteChange })}
               className={styles.favorite}
             >
               <StarIcon size={18} fill={project.favorite ? 'currentColor' : 'none'} />

@@ -4,14 +4,14 @@ import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { HomeView, type HomeViewProps } from './HomeView';
-import { placeholderInvitations, placeholderProjects } from './placeholders';
+import { sampleInvitations, sampleProjects } from './fixtures';
 
 const alex = { id: 'user-alex', displayName: 'Alex Morgan' };
 
 const now = new Date('2026-11-28T12:00:00Z');
 
 function renderHome(props: Partial<HomeViewProps> = {}) {
-  const projects = placeholderProjects(now, alex);
+  const projects = sampleProjects(now, alex);
   const handlers = {
     onFavoriteChange: vi.fn(),
     onAcceptInvitation: vi.fn(),
@@ -20,7 +20,7 @@ function renderHome(props: Partial<HomeViewProps> = {}) {
   render(
     <HomeView
       user={alex}
-      invitations={placeholderInvitations()}
+      invitations={sampleInvitations()}
       recentProjects={projects.slice(0, 4)}
       projects={projects}
       tasksDueThisWeek={7}
@@ -121,6 +121,21 @@ describe('the home page', () => {
     );
 
     expect(handlers.onFavoriteChange).toHaveBeenCalledWith('project-API', true);
+  });
+
+  it('disables stars and leaves out the Favorites tab until favorites exist', () => {
+    renderHome({ onFavoriteChange: undefined, tasksDueThisWeek: undefined, invitations: [] });
+
+    const section = screen.getByRole('region', { name: 'All projects' });
+    expect(within(section).queryByRole('radio', { name: 'Favorites' })).toBeNull();
+    expect(
+      within(section)
+        .getByRole('button', { name: 'Favorite Website Redesign' })
+        .hasAttribute('disabled'),
+    ).toBe(true);
+    expect(
+      screen.getByText('A little focus. A fresh idea. Let’s make something great.'),
+    ).toBeDefined();
   });
 
   it('accepts and declines invitations', async () => {

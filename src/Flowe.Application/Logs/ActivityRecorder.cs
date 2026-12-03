@@ -7,13 +7,19 @@ namespace Flowe.Application.Logs;
 
 /// <summary>
 /// The one writer of activity entries, used by the event handlers of project changes. The actor
-/// comes from the actor context, so every entry says who acted and through which channel.
+/// comes from the actor context, so every entry says who acted and through which channel. Writing
+/// an entry also moves its project's last change time (ADR 0042).
 /// </summary>
 public sealed class ActivityRecorder(IActorContext actorContext, IActivityLog activityLog, TimeProvider timeProvider)
 {
     private static readonly JsonSerializerOptions ChangeFormat = new(JsonSerializerDefaults.Web);
 
-    public void Record(string action, ActivityTarget target, Guid? taskId = null, IReadOnlyList<FieldChange>? changes = null)
+    public void Record(
+        Guid projectId,
+        string action,
+        ActivityTarget target,
+        Guid? taskId = null,
+        IReadOnlyList<FieldChange>? changes = null)
     {
         var actor = actorContext.Actor
             ?? throw new InvalidOperationException("Project changes are made by an actor; anonymous requests change no project.");
@@ -23,6 +29,7 @@ public sealed class ActivityRecorder(IActorContext actorContext, IActivityLog ac
         {
             Id = Guid.CreateVersion7(now),
             OccurredAt = now,
+            ProjectId = projectId,
             ActorUserId = actor.UserId,
             ActorChannel = actor.Channel,
             ActorClientName = actor.ClientName,

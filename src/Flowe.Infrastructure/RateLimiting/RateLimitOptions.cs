@@ -16,4 +16,14 @@ public sealed class RateLimitOptions
     [ConfigurationKeyName("FLOWE_RATE_LIMIT_WRITES_PER_SECOND")]
     [Range(0.01, 10_000)]
     public double WritesPerSecond { get; init; } = 3;
+
+    /// <summary>Project key checks per user and minute (requirements §7.1).</summary>
+    [ConfigurationKeyName("FLOWE_RATE_LIMIT_PROJECT_KEY_CHECKS_PER_MINUTE")]
+    [Range(1, 100_000)]
+    public int ProjectKeyChecksPerMinute { get; init; } = 30;
+
+    /// <summary>Project key checks per user and day, which keep anyone from listing every key in use.</summary>
+    [ConfigurationKeyName("FLOWE_RATE_LIMIT_PROJECT_KEY_CHECKS_PER_DAY")]
+    [Range(1, 10_000_000)]
+    public int ProjectKeyChecksPerDay { get; init; } = 300;
 }

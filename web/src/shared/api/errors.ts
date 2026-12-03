@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import { ApiError } from '../../shared/api';
+import { ApiError } from './client';
 
 /** The server's errors for each field, for the form to show next to them. */
 export function fieldErrorsOf(error: unknown): Record<string, string[]> {

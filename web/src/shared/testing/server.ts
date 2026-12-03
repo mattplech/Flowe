@@ -48,6 +48,9 @@ export const handlers = {
         csrfToken: 'csrf-token',
       }),
     ),
+  /** The signed-in user's projects; none by default. */
+  projects: (projects: JsonBodyType[] = []) =>
+    http.get('*/api/v1/projects', () => HttpResponse.json(projects)),
   signedOut: () =>
     http.get('*/api/v1/session', () =>
       problem(401, 'auth.unauthenticated', 'Sign in to continue.'),

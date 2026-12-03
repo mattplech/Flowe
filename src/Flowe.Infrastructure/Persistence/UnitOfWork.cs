@@ -5,19 +5,25 @@ using System.Runtime.ExceptionServices;
 using Flowe.Application.Common.Events;
 using Flowe.Application.Common.Persistence;
 using Flowe.Domain.Common;
+using Flowe.Infrastructure.Persistence.Repositories;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using Npgsql;
 
 namespace Flowe.Infrastructure.Persistence;
 
 /// <summary>
 /// One command's transaction (ADR 0006, ADR 0007). The transaction begins when a repository first
 /// uses the database, with a lock timeout, so a stuck lock becomes <c>server.busy</c> instead of a
-/// hanging request. Committing writes the log entries of the domain events in the same transaction.
+/// hanging request. Committing writes the log entries of the domain events in the same transaction,
+/// and last of all the projects' last change times (ADR 0042).
 /// </summary>
-internal sealed partial class UnitOfWork(FloweDbContext db, IServiceProvider services, ILogger<UnitOfWork> logger)
-    : IUnitOfWork
+internal sealed partial class UnitOfWork(
+    FloweDbContext db,
+    ActivityLog activityLog,
+    IServiceProvider services,
+    ILogger<UnitOfWork> logger) : IUnitOfWork
 {
     private static readonly MethodInfo DispatchMethod =
         typeof(UnitOfWork).GetMethod(nameof(DispatchAsync), BindingFlags.NonPublic | BindingFlags.Static)!;
@@ -75,7 +81,16 @@ internal sealed partial class UnitOfWork(FloweDbContext db, IServiceProvider ser
         {
             ExceptionDispatchInfo.Throw(busy);
         }
+        catch (DbUpdateException exception) when (exception.InnerException is PostgresException
+        {
+            SqlState: PostgresErrorCodes.UniqueViolation,
+            ConstraintName: { } constraint,
+        } && UniqueConstraints.ErrorCodeOf(constraint) is { } errorCode)
+        {
+            throw new UniqueConstraintViolationException($"The unique constraint {constraint} refused the change.", errorCode, exception);
+        }
 
+        await activityLog.WriteLastChangesAsync(cancellationToken);
         await db.Database.CommitTransactionAsync(cancellationToken);
         db.LockOrder.Reset();
         _committed = true;

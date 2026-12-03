@@ -38,6 +38,47 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/projects": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Every project the signed-in user is a member of, most recently changed first. */
+        get: operations["ListProjects"];
+        put?: never;
+        /**
+         * Creates a project owned by the signed-in user, with the columns To Do, In Progress and Done.
+         * @description Without a key, the first free key the name yields is used.
+         */
+        post: operations["CreateProject"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/project-keys/availability": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Whether a project key is free; or, given a project name instead, the first free key it yields.
+         * @description Rate-limited per user: 30 checks a minute and 300 a day by default.
+         */
+        get: operations["CheckProjectKey"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/auth/sign-in": {
         parameters: {
             query?: never;
@@ -95,7 +136,7 @@ export interface components {
              * @description The stable error code, from the catalog listed in this document.
              * @enum {string}
              */
-            code: "validation.failed" | "request.malformed" | "auth.unauthenticated" | "auth.sign_in_failed" | "access.channel_not_allowed" | "csrf.token_invalid" | "csrf.cross_origin" | "setup.required" | "setup.already_completed" | "rate_limit.exceeded" | "server.busy" | "server.error";
+            code: "validation.failed" | "request.malformed" | "auth.unauthenticated" | "auth.sign_in_failed" | "access.channel_not_allowed" | "csrf.token_invalid" | "csrf.cross_origin" | "setup.required" | "setup.already_completed" | "project.key_unavailable" | "project.limit_reached" | "rate_limit.exceeded" | "server.busy" | "server.error";
             /** @description Every invalid field, by its name in the request. */
             errors?: null | {
                 [key: string]: components["schemas"]["FieldError"][];
@@ -103,6 +144,12 @@ export interface components {
             /** @description Quoted in error reports; the application log has the same ID. */
             traceId: string;
         };
+        /**
+         * @description A color of the tag palette (requirements §8.6), as requests and results name it. It mirrors
+         *     Domain's palette, which presentation code can't see (ADR 0001).
+         * @enum {unknown}
+         */
+        Color: "blue" | "violet" | "teal" | "green" | "amber" | "rose" | "slate";
         /**
          * @description Creates the first user as Super Admin, with the setup code from the log (requirements §6.2).
          *     The time zone is the IANA zone the browser reports, the user's zone from then on (requirements
@@ -115,6 +162,18 @@ export interface components {
             displayName: string;
             password: string;
             timeZone: string;
+        };
+        /**
+         * @description Creates a project, owned by the user, with the columns "To Do", "In Progress" and "Done"
+         *     (requirements §7.1). Without a key, the first free key the name yields is used, even if another
+         *     project took the one shown in the meantime; a key the user typed that is no longer free is
+         *     refused with `project.key_unavailable`.
+         */
+        CreateProject: {
+            name: string;
+            key?: null | string;
+            description?: null | string;
+            color: components["schemas"]["Color"];
         };
         /**
          * @description The signed-in user, and the CSRF token that every request that changes something sends back in
@@ -134,6 +193,41 @@ export interface components {
         FieldError: {
             code: string;
             message: string;
+        };
+        ProjectKeyCheck: {
+            /** @description The key that was checked, in uppercase, or the key generated from the name. */
+            key: string;
+            /** @description Whether a new project can have the key; a generated key always can. */
+            available: boolean;
+        };
+        /**
+         * @description A project as the home page shows it (requirements §13.8). Project tags, favorites and presence
+         *     join it with the steps that bring them (architecture: Delivery plan).
+         */
+        ProjectSummary: {
+            /**
+             * Format: uuid
+             * @description The project's internal ID.
+             */
+            id: string;
+            /** @description The project key, such as `WEB`. */
+            key: string;
+            /** @description The project's name. */
+            name: string;
+            /** @description The color its icon is drawn in. */
+            color: components["schemas"]["Color"];
+            /** @description The project's one Owner. */
+            owner: components["schemas"]["UserSummary"];
+            /**
+             * Format: int32
+             * @description The tasks on the board: not archived, not in the trash.
+             */
+            taskCount: number;
+            /**
+             * Format: date-time
+             * @description When anything in the project last changed (ADR 0042).
+             */
+            lastChangedAt: string;
         };
         /** @description Signs in with a username and password (requirements §6.4). Any failure gives the same generic error. */
         SignIn: {
@@ -166,6 +260,16 @@ export interface components {
              * @description The footer's "Documentation" link: the documentation in the linked source.
              */
             documentationUrl: string;
+        };
+        /**
+         * @description A user as other users see them: the display name, and the username that tells two people with
+         *     the same display name apart (requirements §6.1).
+         */
+        UserSummary: {
+            /** Format: uuid */
+            id: string;
+            username: string;
+            displayName: string;
         };
     };
     responses: never;
@@ -254,6 +358,208 @@ export interface operations {
             };
             /** @description Service Unavailable */
             503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+        };
+    };
+    ListProjects: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProjectSummary"][];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+        };
+    };
+    CreateProject: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateProject"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProjectSummary"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+        };
+    };
+    CheckProjectKey: {
+        parameters: {
+            query?: {
+                key?: string;
+                name?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProjectKeyCheck"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
                 headers: {
                     [name: string]: unknown;
                 };

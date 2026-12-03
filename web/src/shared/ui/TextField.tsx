@@ -14,16 +14,18 @@ import styles from './TextField.module.css';
 export interface TextFieldProps extends Omit<AriaTextFieldProps, 'className'> {
   label: string;
   description?: string;
+  /** The small, muted label of the design's dialogs, instead of the pages' larger one. */
+  compact?: boolean;
 }
 
 /**
  * A labelled text field. Inside a {@link Form}, the server's errors for its `name` appear under
  * it, tied to the input so screen readers announce them, and clear once the value changes.
  */
-export function TextField({ label, description, ...props }: TextFieldProps) {
+export function TextField({ label, description, compact = false, ...props }: TextFieldProps) {
   return (
     <AriaTextField {...props} className={clsx(styles.field)}>
-      <Label className={styles.label}>{label}</Label>
+      <Label className={clsx(styles.label, compact && styles.compact)}>{label}</Label>
       <Input className={clsx(styles.input)} />
       {description !== undefined && (
         <Text slot="description" className={styles.description}>

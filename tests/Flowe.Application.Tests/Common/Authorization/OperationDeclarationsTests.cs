@@ -6,6 +6,9 @@ using Flowe.Application.Accounts.SignIn;
 using Flowe.Application.Accounts.SignOut;
 using Flowe.Application.Common.Authorization;
 using Flowe.Application.Common.Requests;
+using Flowe.Application.Projects.CheckProjectKey;
+using Flowe.Application.Projects.CreateProject;
+using Flowe.Application.Projects.ListOwnProjects;
 using Flowe.Application.Setup.CompleteSetup;
 using Flowe.Application.Setup.GetSystemStatus;
 using PipelineDefinition = Flowe.Application.Common.Pipeline.Pipeline;
@@ -26,6 +29,9 @@ public sealed class OperationDeclarationsTests
         new(typeof(SignIn), AuthorizationKind.Anonymous, OperationCategory.Anonymous, IsCommand: true, DuringSetup: false),
         new(typeof(GetCurrentSession), AuthorizationKind.User, OperationCategory.SignInAndCredentials, IsCommand: false, DuringSetup: false),
         new(typeof(SignOut), AuthorizationKind.User, OperationCategory.SignInAndCredentials, IsCommand: true, DuringSetup: false),
+        new(typeof(ListOwnProjects), AuthorizationKind.User, OperationCategory.ProjectWork, IsCommand: false, DuringSetup: false),
+        new(typeof(CreateProject), AuthorizationKind.User, OperationCategory.ProjectWork, IsCommand: true, DuringSetup: false),
+        new(typeof(CheckProjectKey), AuthorizationKind.User, OperationCategory.ProjectWork, IsCommand: false, DuringSetup: false),
         new(typeof(CleanUpExpiredCredentials), AuthorizationKind.Internal, OperationCategory.Internal, IsCommand: true, DuringSetup: false),
     ];
 

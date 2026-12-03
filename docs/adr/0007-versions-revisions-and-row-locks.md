@@ -2,6 +2,7 @@
 
 - **Status:** Accepted (2026-11-22)
 - **Date:** 2026-11-20
+- **Revised:** 2026-12-03 (examples: a column's done flag no longer exists, since every project has exactly one done column, §8.2; the decision is unchanged) · 2026-12-03 (lock order: a project's last change row becomes the last level, after the task; [ADR 0042](0042-project-last-change-time-in-its-own-row.md) records that decision)
 - **Related:** requirements §5.4, §7.2, §8.2, §8.3, §9.1, §9.2, §11, §12, §14.5 · architecture: [Concurrency](../architecture.md#9-concurrency), [Ordering algorithm](../architecture.md#10-ordering-algorithm), [Real-time design](../architecture.md#14-real-time-design) · ADR 0008
 
 ## Context
@@ -22,7 +23,6 @@ Editing takes minutes, between a stateless load and a save, so this check has to
 - two ownership transfers at once leave a project with two Owners;
 - an assignment and a role change to Viewer at once leave a Viewer assigned, which §8.3 forbids;
 - a move into a column and the deletion of that column at once put a task on the board inside a deleted column;
-- a column's done flag changing while a task moves into it leaves the task with the wrong "Completed at" (§8.2);
 - two updates of one task, each incrementing `revision` from the value it loaded, produce the same `revision`, and a client drops the second one as "not newer" (§14.5);
 - two moves into the same gap compute the same ordering key.
 
@@ -51,7 +51,7 @@ PostgreSQL's `xmin` system column is the usual EF concurrency token, but it chan
   - assignments lock the project for share, then the task;
   - creating and unarchiving a task lock the project's task counter row (task numbers and the task limit), then the column and the task;
   - moves, archiving, deleting and restoring lock the affected columns, then the task;
-  - column-wide changes (done flag, deletion, restore, archive all) lock the column;
+  - column-wide changes (deletion, restore, archive all) lock the column;
   - adding a tag locks the tag for share, then the task;
   - field and list edits lock the task;
   - the project limit and the storage quota lock the user whose limit is checked.

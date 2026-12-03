@@ -15,10 +15,10 @@ public sealed record OperationPolicy
     public OperationCategory Category { get; }
 
     /// <summary>
-    /// The per-user limit a query counts against, such as board loads. Every command of a user
-    /// counts against the write limit anyway (architecture: Rate limiting).
+    /// The per-user limits a request counts against, such as board loads, in the order they are
+    /// checked. Every command of a user counts against the write limit anyway (architecture: Rate limiting).
     /// </summary>
-    public RateLimitClass? RateLimit { get; private init; }
+    public IReadOnlyList<RateLimitClass> RateLimits { get; private init; } = [];
 
     /// <summary>While setup is required, every other operation answers <c>setup.required</c> (requirements §6.2).</summary>
     public bool AvailableDuringSetup { get; private init; }
@@ -37,5 +37,5 @@ public sealed record OperationPolicy
 
     public OperationPolicy DuringSetup() => this with { AvailableDuringSetup = true };
 
-    public OperationPolicy WithRateLimit(RateLimitClass rateLimit) => this with { RateLimit = rateLimit };
+    public OperationPolicy WithRateLimits(params RateLimitClass[] rateLimits) => this with { RateLimits = rateLimits };
 }

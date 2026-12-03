@@ -2,6 +2,7 @@
 
 - **Status:** Accepted (2026-11-22)
 - **Date:** 2026-11-20
+- **Revised:** 2026-12-03 (examples: a column's done flag no longer exists, since every project has exactly one done column, §8.2; the decision is unchanged)
 - **Related:** requirements §4.1, §4.2, §5.2, §6.5, §7.4, §8.8, §9.2–§9.4, §14.5 · architecture: [Real-time design](../architecture.md#14-real-time-design) · ADR 0007
 
 ## Context
@@ -23,7 +24,7 @@ Not every member may see everything: tasks inside a deleted column are visible o
 Three situations need particular care:
 
 - **Joining while being removed.** If the membership check for a join runs just before a removal commits, and the connection is added to the group just after the removal's cleanup, the removed user keeps receiving updates indefinitely.
-- **Bulk changes** such as a column's done flag can change thousands of tasks at once.
+- **Bulk changes** such as "Archive all" can change thousands of tasks at once.
 - **Restarts.** After an upgrade every open tab reconnects and reloads its board at the same moment.
 
 ## Decision

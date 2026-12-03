@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import { describe, expect, it } from 'vitest';
-import { placeholderProjects } from './placeholders';
+import { sampleProjects } from './fixtures';
 
 const alex = { id: 'user-alex', displayName: 'Alex Morgan' };
 import { listProjects, type ProjectListOptions } from './projectList';
 
 const now = new Date('2026-11-28T12:00:00Z');
-const projects = placeholderProjects(now, alex);
+const projects = sampleProjects(now, alex);
 const defaults: ProjectListOptions = {
   filter: 'all',
   text: '',

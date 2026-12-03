@@ -19,7 +19,7 @@ internal sealed class RateLimitingQueryDecorator<TQuery, TResult>(
     public async Task<Result<TResult>> HandleAsync(TQuery query, CancellationToken cancellationToken)
     {
         var policy = policies.For(typeof(TQuery));
-        return RequestRateLimits.Check(rateLimiter, actorContext.Actor, policy.RateLimit) is { } error
+        return RequestRateLimits.Check(rateLimiter, actorContext.Actor, policy.RateLimits) is { } error
             ? error
             : await inner.HandleAsync(query, cancellationToken);
     }

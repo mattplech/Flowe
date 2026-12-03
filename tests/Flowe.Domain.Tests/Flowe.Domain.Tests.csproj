@@ -4,4 +4,9 @@
   <ItemGroup>
     <ProjectReference Include="..\..\src\Flowe.Domain\Flowe.Domain.csproj" />
   </ItemGroup>
+
+  <ItemGroup>
+    <!-- The order-key vectors both test suites share (architecture: Ordering algorithm). -->
+    <None Include="..\shared\order-keys.json" Link="order-keys.json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
 </Project>

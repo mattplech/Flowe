@@ -502,7 +502,7 @@ Disabling 2FA, regenerating recovery codes, changing the password and deleting o
 |---|---|---|
 | `User` | Username, display name, avatar, status, system role, per-user 2FA requirement, preferences (appearance, regional), device stamp, counters of wrong 2FA codes | Username format; status transitions; anonymization. "At least one active Super Admin" spans several users and is enforced by the use case under a lock (see [Authentication](#13-authentication)). |
 | `Project` | Name, description, key, color, icon, project tags, members, pending invitations | Project tag names unique (case-insensitive); colors from the tag palette; exactly one Owner; rank rules for invitations, removals and role changes (§7.3); one pending invitation per user; members can't be invited; the Owner can't leave |
-| `Column` | Project, name, ordering key, done flag, WIP limit, auto-archive days | Changing the done flag updates its tasks' "Completed at" (see Hot paths and bulk changes below) |
+| `Column` | Project, name, ordering key, done marker, WIP limit, auto-archive days | Exactly one done column per project, created with the project and marked for good: it can't be deleted and stays the last column (§8.2). The marker never changes, so no change of it can alter the tasks' "Completed at". Placing columns is checked under the project lock (see [Concurrency](#9-concurrency)); a partial unique index allows one done column per project. |
 | `TaskItem` | Project, number, column, ordering key, title, description and its preview, priority, due date, assignees, tags, checklist items (each with its own `version`), attachments; created, updated, completed and archived metadata | "Completed at" rules (§8.2); archived tasks can't be edited or moved; assignees must hold UpdateTask; checklist and attachment counters |
 | `Tag` | Project, name, color | Color from the palette |
 | `ProjectRole` | Name, rank, permissions | Built-in roles can't change |
@@ -510,6 +510,7 @@ Disabling 2FA, regenerating recovery codes, changing the password and deleting o
 | `SystemSettings` | Registration mode, global 2FA requirement, audit and activity log retention (copied from the configuration at startup), setup completion time | Setup completes only once; retention periods within their range |
 | Records | `ActivityLogEntry`, `AuditLogEntry`. They live in Application, next to the recorders that write them from the actor context, because their channel is the actor's. | Append-only |
 | `ColumnSortPreference` | User, column, sort mode | |
+| `ProjectLastChange` | Project, time of the last change (§13.8) | Moves only forwards. Set by the activity log writer, not by use cases ([ADR 0042](adr/0042-project-last-change-time-in-its-own-row.md)). |
 | `ProjectUserState` | User, project, favorite flag, last opened at (§13.8) | Exists only for members; removed with the membership. Kept outside `Project`, so opening a board or starring a project never locks the project row. |
 
 The C# type for tasks is `TaskItem`, because `Task` would clash with `System.Threading.Tasks.Task` in nearly every async signature. Everywhere else — tables, API, events, UI — it is "task", as in the glossary.
@@ -520,12 +521,11 @@ Aggregates are the unit of consistency, but loading a whole aggregate isn't alwa
 
 - **A task's lists are loaded only when the use case needs them.** A move or a field edit loads the task row alone. Adding a tag loads the tags, adding a checklist item the checklist, and so on. The repository offers one load method per need (`GetForMoveAsync`, `GetWithTagsAsync`, …), and the aggregate refuses to change a list that wasn't loaded. That is a programming error, and unit tests catch it.
 - **Changes that affect many tasks are set-based.** These are:
-  - changing a column's done flag;
   - "Archive all" and the auto-archive job;
   - changing a member's role to one that can't be assigned, and removing a member, which both remove the member's assignments.
 
   Each runs as one SQL statement per table inside the use case's transaction, under the column or project lock (see [Concurrency](#9-concurrency)). Loading up to 5,000 aggregates would take seconds and send 5,000 live messages. The use case raises **one bulk domain event** listing the affected task IDs. From it, the activity log writer inserts one entry per task with a single `INSERT … SELECT`, and the live-update dispatcher sends one message (see [Real-time design](#14-real-time-design)).
-- **The rules stay in Domain.** A domain service computes what the set-based change must do, for example the new "Completed at" for a done-flag change (§8.2). Infrastructure only executes it. Unit tests compare the result with the per-task rules.
+- **The rules stay in Domain.** A domain service computes what the set-based change must do, for example which tasks the auto-archive job takes (§8.9). Infrastructure only executes it. Unit tests compare the result with the per-task rules.
 
 ### Task numbers and project keys
 
@@ -643,6 +643,7 @@ The app uses two PostgreSQL roles (§14.3):
 - **Main indexes:**
   - tasks: `(column_id, order_key)` unique; `(project_id, number)` unique; `(project_id)` for the board;
   - activity log: `(project_id, occurred_at, id)` and `(task_id, occurred_at, id)`;
+  - project last changes: `(changed_at)` for the home page's "Last edited" sort;
   - audit log: `(occurred_at, id)`, plus indexes on actor and target user.
 
 ---
@@ -660,7 +661,7 @@ Tasks, columns, tags and projects carry two counters; checklist items carry a `v
 
 | Counter | Increases on | Used for |
 |---|---|---|
-| `version` | Field edits only: task title, description, priority, due date; column name, done flag, WIP limit; tag name, color; project name, description; a checklist item's text | Conflict detection (§9.1). Sent to clients and back. |
+| `version` | Field edits only: task title, description, priority, due date; column name, WIP limit; tag name, color; project name, description; a checklist item's text | Conflict detection (§9.1). Sent to clients and back. |
 | `revision` | Every change, including moves, list edits, archive, delete and restore | Ordering live updates: clients ignore anything older than what they already have (see [Real-time design](#14-real-time-design)). |
 
 - **Field edits:** a request may carry `version`. The web app always sends it; REST and MCP clients may (§11). The domain compares it with the current value of the locked row. On a mismatch the server returns 409 `concurrency.conflict` with the current state, so the UI can show the other change and offer **Reload** or **Overwrite** (§9.1). Without `version`, the last write wins.
@@ -671,7 +672,7 @@ Tasks, columns, tags and projects carry two counters; checklist items carry a `v
 ### Row locks
 
 - **Only the selected rows are locked.** `SELECT … FOR NO KEY UPDATE` locks exactly the rows it returns; the rest of the table stays free. Plain reads are never blocked, not even on a locked row: PostgreSQL shows them the last committed version. Only another request that wants to lock or change the *same* row waits, for the few milliseconds the first transaction takes. `FOR NO KEY UPDATE` rather than `FOR UPDATE` lets other transactions keep inserting rows that refer to the locked row, such as new tasks in a locked column.
-- **A fixed lock order** prevents deadlocks: user → project → task counter → column → tag → task. A request may skip levels, but never goes back up. Several rows of one level are locked in ID order.
+- **A fixed lock order** prevents deadlocks: user → project → task counter → column → tag → task → last change. A request may skip levels, but never goes back up. Several rows of one level are locked in ID order. The last change row is locked implicitly, by the activity log writer's `UPDATE` just before the commit ([ADR 0042](adr/0042-project-last-change-time-in-its-own-row.md)).
 - **What each kind of command locks:**
 
   | Command | Locks |
@@ -681,7 +682,7 @@ Tasks, columns, tags and projects carry two counters; checklist items carry a `v
   | Assigning a user to a task | The project row with `FOR SHARE`, so membership can't change meanwhile but other assignments can run in parallel; then the task |
   | Creating and unarchiving a task | The project's task counter row (for task numbers and the task limit), then the column, then the task |
   | Moving tasks into or out of a column, archiving, deleting and restoring tasks | The affected columns, then the task |
-  | Changing a column's done flag, deleting or restoring a column, archive all | The column |
+  | Deleting or restoring a column, archive all | The column |
   | Adding a tag to a task | The tag with `FOR SHARE`, so it can't be deleted meanwhile; then the task |
   | Field edits and other list edits on a task | The task |
   | Demoting, deactivating or deleting a Super Admin | The active Super Admin user rows (see [Authentication](#13-authentication)) |
@@ -771,6 +772,7 @@ The design is described in [ADR 0006](adr/0006-domain-events-and-transactional-l
   - target, with a label snapshot such as `WEB-42` or a column name;
   - changed fields with their old and new values, except task and project descriptions, which are recorded as "changed" without their text (§10.1). The domain event still carries the values; the activity log writer leaves them out.
 - **Bulk changes** (see [Domain model](#7-domain-model)) write one entry per affected task with a single `INSERT … SELECT`, so each task's history stays complete.
+- **The project's last change time** (§13.8) is set by the same writer, as its last statement before the commit: `project_last_changes.changed_at` moves to the time of the change, never backwards. Whatever the activity log records counts as a change in the project, and nothing else does ([ADR 0042](adr/0042-project-last-change-time-in-its-own-row.md)).
 - **Reading:** with `ViewActivityLog`, per project (filtered by user, action type and date range) or per task as its history. Paginated.
 - **Lifetime:** until the activity log retention period ends (default 365 days; see Retention below), or until its project is deleted.
 - **Delivery:** the table and its writer arrive with the skeleton, together with the audit log. Entries get their project reference with the first demo, when projects exist, and the viewer arrives with the full board (see [Delivery plan](#31-delivery-plan)).
@@ -1027,7 +1029,7 @@ A removed member must never stay in the project group. A check before joining is
   - `tasksChanged` — the summaries of many tasks changed by one bulk change; `boardChanged` — a bare notice instead, when a bulk change affected more than 200 tasks;
   - `trashChanged`, `invitationsChanged` — bare notices.
 - **Messages carry the current state, not instructions.** After the commit, the dispatcher reads the current summary of what changed. Clients put it straight into their cache without asking the server, so animations and bursts of changes need no extra loading (§14.5).
-- **Bulk changes** (a column's done flag, archive all, removing a member's assignments) send one message, not one per task. Above 200 tasks the summaries would make the message large, so a `boardChanged` notice tells clients to reload the board instead, after a random delay of up to 2 seconds.
+- **Bulk changes** (archive all, the auto-archive job, removing a member's assignments) send one message, not one per task. Above 200 tasks the summaries would make the message large, so a `boardChanged` notice tells clients to reload the board instead, after a random delay of up to 2 seconds.
 - **Each update carries the entity's `revision`.** Clients drop anything not newer than what they have, so messages arriving out of order are harmless.
 - **Messages only contain what everyone in the group may see.** Changes that only some members may see are sent as bare notices, and a client that shows the affected data reloads it through the normal, authorized API:
   - trash contents depend on permissions (§8.8) → `trashChanged`;
@@ -1506,7 +1508,8 @@ The tokens follow the Figma design ([ADR 0037](adr/0037-design-tokens-follow-the
 
 ### Home page and card layout
 
-- **The home page** (§13.8) is `features/projects/HomeView.tsx`, which gets all of its data as props, and `HomePage.tsx`, which supplies it. Until the endpoints exist, `HomePage` supplies placeholder projects and invitations (`features/projects/placeholders.ts`), kept in memory, so the page can be seen as designed; the first demo replaces them with real data.
+- **The home page** (§13.8) is `features/projects/HomeView.tsx`, which gets all of its data as props, and `HomePage.tsx`, which supplies it from the API: the user's projects, loaded before the page opens, and "New project", which opens the creation dialog (`CreateProjectDialog.tsx`). Parts whose features come later get no data and stay hidden or disabled: invitations, recent projects, favorites and the tasks due this week. The view's tests use the made-up projects and invitations of `fixtures.ts`.
+- **The creation dialog** generates the project key from the name while the user types, checking it after a pause of 400 ms so the checks stay within their limit, and sends no key unless the user typed one, so the server takes the next free key if the one shown was taken meanwhile (§7.1).
 - **Card widths** come from container queries on the page's content: one column below two minimum card widths, then two, three and at most four, each card between 16.25 rem and 27.5 rem wide, so four cards fill the widest content. The rows that scroll sideways use the same width, so their cards line up with the grid; on phones, a row's card leaves room for the next one to peek in.
 - **Sideways rows** (`features/projects/CardRow.tsx`, the pattern for every row of cards that scrolls sideways, §13.1) reach into the page margin and pad themselves by the same amount, so their cards scroll to the window's edge while the first one lines up with the page. They snap cards to the start and contain their overscroll, so a sideways swipe never moves the page.
   - **Showing that a row scrolls:** a scroll listener and a `ResizeObserver` track whether cards are hidden on either side. While they are, the row's heading shows back and forward arrows, each scrolling by one card (instantly with reduced motion) and disabled at its end, and a CSS mask fades the row over the page margin on that side. Devices without hover (`@media (hover: none)`) get no arrows: they swipe, and the next card peeks in.
@@ -1731,7 +1734,7 @@ Environment variables, documented in `.env.example`:
 | Compose and network | HTTP bind address (`FLOWE_HTTP_BIND`) and port (`FLOWE_HTTP_PORT`); the Compose files (`COMPOSE_FILE`, which adds `docker-compose.https.yml` for HTTPS); domain for Caddy (`FLOWE_DOMAIN`); trusted proxies (`FLOWE_TRUSTED_PROXIES`: addresses or networks, separated by commas, empty by default) |
 | Database | host (`FLOWE_DB_HOST`, default `db`), port (`FLOWE_DB_PORT`, default 5432), database name (`FLOWE_DB_NAME`, default `flowe`), owner role and its password (`FLOWE_DB_USER`, default `flowe`, and `FLOWE_DB_PASSWORD`, given to the app and to the database container's first initialization); superuser password (`FLOWE_DB_SUPERUSER_PASSWORD`, given only to the database container). The defaults point at Compose's `db` service; the others let Flowe use a PostgreSQL server of its operator's. |
 | OAuth | allowed redirect hosts (`FLOWE_OAUTH_ALLOWED_REDIRECT_HOSTS`, empty by default) |
-| Limits and logging | upload size limits; storage quota per user (`FLOWE_STORAGE_QUOTA_PER_USER_MB`, default 2048); projects owned per user (`FLOWE_MAX_OWNED_PROJECTS_PER_USER`, default 100); tasks per project (`FLOWE_MAX_TASKS_PER_PROJECT`, default 10,000); rate-limit overrides (`FLOWE_RATE_LIMIT_ANONYMOUS_PER_MINUTE`, default 10; `FLOWE_RATE_LIMIT_WRITES_BURST`, default 120; `FLOWE_RATE_LIMIT_WRITES_PER_SECOND`, default 3; the others join with their operations); work-limiter overrides (`FLOWE_WORK_LIMIT_PASSWORD_HASHING`, default the number of CPU cores; `FLOWE_WORK_QUEUE_PASSWORD_HASHING`, default 50); audit and activity log retention; log level (`FLOWE_LOG_LEVEL`, default `Information`); log format (`FLOWE_LOG_FORMAT`, `json` or `text`, default `json`) |
+| Limits and logging | upload size limits; storage quota per user (`FLOWE_STORAGE_QUOTA_PER_USER_MB`, default 2048); projects owned per user (`FLOWE_MAX_OWNED_PROJECTS_PER_USER`, default 100); tasks per project (`FLOWE_MAX_TASKS_PER_PROJECT`, default 10,000); rate-limit overrides (`FLOWE_RATE_LIMIT_ANONYMOUS_PER_MINUTE`, default 10; `FLOWE_RATE_LIMIT_WRITES_BURST`, default 120; `FLOWE_RATE_LIMIT_WRITES_PER_SECOND`, default 3; `FLOWE_RATE_LIMIT_PROJECT_KEY_CHECKS_PER_MINUTE`, default 30; `FLOWE_RATE_LIMIT_PROJECT_KEY_CHECKS_PER_DAY`, default 300; the others join with their operations); work-limiter overrides (`FLOWE_WORK_LIMIT_PASSWORD_HASHING`, default the number of CPU cores; `FLOWE_WORK_QUEUE_PASSWORD_HASHING`, default 50); audit and activity log retention; log level (`FLOWE_LOG_LEVEL`, default `Information`); log format (`FLOWE_LOG_FORMAT`, `json` or `text`, default `json`) |
 | Passwords | the zxcvbn score a new password needs (`FLOWE_PASSWORD_MIN_STRENGTH`: 2, 3 or 4, default 3; [ADR 0036](adr/0036-password-strength-estimated-with-zxcvbn.md)) |
 | AGPL | the source code URL (`FLOWE_SOURCE_URL`, see below) |
 
@@ -1840,7 +1843,7 @@ The plan follows §16.3, with two additions marked ➕.
 |---|---|---|
 | 1 | Architecture | This document and the ADRs, reviewed and accepted |
 | 2 | Skeleton | See the list below |
-| 3 | First demo | §16.2, including the home page with all projects and the project color (§13.8). Columns and tasks with ordering keys, versions and revisions from the start. Deleting is physical (§8.11). |
+| 3 | First demo | §16.2, including the home page with all projects and the project color (§13.8). Columns and tasks with ordering keys, versions and revisions from the start. The server checks `version` and answers a stale edit with `concurrency.conflict`; until step 5 adds the choice between Reload and Overwrite (§9.1), the web app says the item was changed by someone else and offers Reload. Deleting is physical (§8.11). |
 | 4 | Teams | As in §16.3, including the authorization pieces it needs: system roles with ManageInvites and ManageSettings, and re-authentication with the password (§6.4), which creating invite links, transferring ownership and deleting projects require. Step 8 adds 2FA codes as a way to re-authenticate and the remaining system permissions. File storage arrives with avatars in the profile settings, which member lists need. |
 | 5 | Full board | As in §16.3, including the trash (soft delete becomes visible) and the activity log viewer |
 | 6 | Live | Hub, messages, cache updates, glide animations, popups, presence |

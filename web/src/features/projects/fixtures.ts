@@ -4,9 +4,8 @@ import type { AccentName, AvatarUser, TagData } from '../../shared/ui';
 import type { ProjectInvitationSummary, ProjectSummary } from './model';
 
 /**
- * Placeholder projects and invitations, so the home page can be seen as designed until the API
- * serves real ones. The first demo replaces them with its project endpoints. The people and
- * projects are made up; the signed-in user owns three of the projects.
+ * Made-up projects and invitations for the home page's tests, as the design shows them. The
+ * signed-in user owns three of the projects. The app gets its data from the API.
  */
 
 const maya: AvatarUser = { id: 'placeholder-maya', displayName: 'Maya Chen' };
@@ -27,7 +26,7 @@ function minutesAgo(now: Date, minutes: number): string {
 const hour = 60;
 const day = 24 * hour;
 
-export function placeholderProjects(now: Date, user: AvatarUser): ProjectSummary[] {
+export function sampleProjects(now: Date, user: AvatarUser): ProjectSummary[] {
   const project = (
     key: string,
     name: string,
@@ -178,7 +177,7 @@ export function placeholderProjects(now: Date, user: AvatarUser): ProjectSummary
   ];
 }
 
-export function placeholderInvitations(): ProjectInvitationSummary[] {
+export function sampleInvitations(): ProjectInvitationSummary[] {
   const invitation = (
     key: string,
     name: string,

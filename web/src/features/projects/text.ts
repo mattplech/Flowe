@@ -30,7 +30,7 @@ export function count(amount: number, singular: string, plural = `${singular}s`)
  * The line under the greeting: what is waiting for the user, or, when nothing is, the design's
  * tagline.
  */
-export function homeSummary(pendingInvitations: number, tasksDueThisWeek: number): string {
+export function homeSummary(pendingInvitations: number, tasksDueThisWeek = 0): string {
   const waiting = [
     pendingInvitations > 0 ? count(pendingInvitations, 'pending invitation') : undefined,
     tasksDueThisWeek > 0 ? `${count(tasksDueThisWeek, 'task')} due this week` : undefined,

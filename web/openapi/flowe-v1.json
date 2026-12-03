@@ -106,6 +106,248 @@
         "security": [ ]
       }
     },
+    "/api/v1/projects": {
+      "get": {
+        "tags": [
+          "Projects"
+        ],
+        "summary": "Every project the signed-in user is a member of, most recently changed first.",
+        "operationId": "ListProjects",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ProjectSummary"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Projects"
+        ],
+        "summary": "Creates a project owned by the signed-in user, with the columns To Do, In Progress and Done.",
+        "description": "Without a key, the first free key the name yields is used.",
+        "operationId": "CreateProject",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateProject"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectSummary"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/project-keys/availability": {
+      "get": {
+        "tags": [
+          "Projects"
+        ],
+        "summary": "Whether a project key is free; or, given a project name instead, the first free key it yields.",
+        "description": "Rate-limited per user: 30 checks a minute and 300 a day by default.",
+        "operationId": "CheckProjectKey",
+        "parameters": [
+          {
+            "name": "key",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "name",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectKeyCheck"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/auth/sign-in": {
       "post": {
         "tags": [
@@ -331,6 +573,8 @@
               "csrf.cross_origin",
               "setup.required",
               "setup.already_completed",
+              "project.key_unavailable",
+              "project.limit_reached",
               "rate_limit.exceeded",
               "server.busy",
               "server.error"
@@ -357,6 +601,18 @@
           }
         },
         "description": "Every error response: Problem Details (RFC 9457) with Flowe's stable error code, every invalid\nfield, and the trace ID that links an error report to the log (architecture: REST API, Errors)."
+      },
+      "Color": {
+        "enum": [
+          "blue",
+          "violet",
+          "teal",
+          "green",
+          "amber",
+          "rose",
+          "slate"
+        ],
+        "description": "A color of the tag palette (requirements §8.6), as requests and results name it. It mirrors\nDomain's palette, which presentation code can't see (ADR 0001)."
       },
       "CompleteSetup": {
         "required": [
@@ -393,6 +649,39 @@
           }
         },
         "description": "Creates the first user as Super Admin, with the setup code from the log (requirements §6.2).\nThe time zone is the IANA zone the browser reports, the user's zone from then on (requirements\n§13.3). The new Super Admin then signs in. 2FA enrolment joins setup with step 8 of the\ndelivery plan."
+      },
+      "CreateProject": {
+        "required": [
+          "name",
+          "color"
+        ],
+        "type": "object",
+        "properties": {
+          "name": {
+            "maxLength": 100,
+            "minLength": 1,
+            "type": "string"
+          },
+          "key": {
+            "maxLength": 7,
+            "minLength": 2,
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "description": {
+            "maxLength": 20000,
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "color": {
+            "$ref": "#/components/schemas/Color"
+          }
+        },
+        "description": "Creates a project, owned by the user, with the columns \"To Do\", \"In Progress\" and \"Done\"\n(requirements §7.1). Without a key, the first free key the name yields is used, even if another\nproject took the one shown in the meantime; a key the user typed that is no longer free is\nrefused with `project.key_unavailable`."
       },
       "CurrentSession": {
         "required": [
@@ -445,6 +734,69 @@
           }
         },
         "description": "One rule a field broke, e.g. `too_long` with \"At most 32 characters.\"."
+      },
+      "ProjectKeyCheck": {
+        "required": [
+          "key",
+          "available"
+        ],
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string",
+            "description": "The key that was checked, in uppercase, or the key generated from the name."
+          },
+          "available": {
+            "type": "boolean",
+            "description": "Whether a new project can have the key; a generated key always can."
+          }
+        }
+      },
+      "ProjectSummary": {
+        "required": [
+          "id",
+          "key",
+          "name",
+          "color",
+          "owner",
+          "taskCount",
+          "lastChangedAt"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The project's internal ID.",
+            "format": "uuid"
+          },
+          "key": {
+            "type": "string",
+            "description": "The project key, such as `WEB`."
+          },
+          "name": {
+            "type": "string",
+            "description": "The project's name."
+          },
+          "color": {
+            "description": "The color its icon is drawn in.",
+            "$ref": "#/components/schemas/Color"
+          },
+          "owner": {
+            "description": "The project's one Owner.",
+            "$ref": "#/components/schemas/UserSummary"
+          },
+          "taskCount": {
+            "type": "integer",
+            "description": "The tasks on the board: not archived, not in the trash.",
+            "format": "int32"
+          },
+          "lastChangedAt": {
+            "type": "string",
+            "description": "When anything in the project last changed (ADR 0042).",
+            "format": "date-time"
+          }
+        },
+        "description": "A project as the home page shows it (requirements §13.8). Project tags, favorites and presence\njoin it with the steps that bring them (architecture: Delivery plan)."
       },
       "SignIn": {
         "required": [
@@ -504,6 +856,27 @@
             "format": "uri"
           }
         }
+      },
+      "UserSummary": {
+        "required": [
+          "id",
+          "username",
+          "displayName"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "username": {
+            "type": "string"
+          },
+          "displayName": {
+            "type": "string"
+          }
+        },
+        "description": "A user as other users see them: the display name, and the username that tells two people with\nthe same display name apart (requirements §6.1)."
       }
     },
     "securitySchemes": {
@@ -523,6 +896,9 @@
   "tags": [
     {
       "name": "Setup"
+    },
+    {
+      "name": "Projects"
     },
     {
       "name": "Session"

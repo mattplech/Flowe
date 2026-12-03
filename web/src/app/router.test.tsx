@@ -45,7 +45,7 @@ describe('the app', () => {
   });
 
   it('shows the signed-in user in the app shell', async () => {
-    server.use(handlers.status(false), handlers.signedIn());
+    server.use(handlers.status(false), handlers.signedIn(), handlers.projects());
 
     renderApp('/');
 
@@ -69,7 +69,10 @@ describe('the app', () => {
     const user = userEvent.setup();
 
     await user.type(await screen.findByLabelText('Username', { exact: false }), 'jana');
-    await user.type(screen.getByLabelText('Password', { exact: false }), 'not the password');
+    await user.type(
+      screen.getByLabelText('Password', { exact: false, selector: 'input' }),
+      'not the password',
+    );
     await user.click(screen.getByRole('button', { name: 'Sign in' }));
 
     expect((await screen.findByRole('alert')).textContent).toBe(
@@ -81,6 +84,7 @@ describe('the app', () => {
     let signedIn = false;
     server.use(
       handlers.status(false),
+      handlers.projects(),
       http.get('*/api/v1/session', () =>
         signedIn
           ? HttpResponse.json(signedInSession)
@@ -96,7 +100,7 @@ describe('the app', () => {
 
     await user.type(await screen.findByLabelText('Username', { exact: false }), 'jana');
     await user.type(
-      screen.getByLabelText('Password', { exact: false }),
+      screen.getByLabelText('Password', { exact: false, selector: 'input' }),
       'correct horse battery staple',
     );
     await user.click(screen.getByRole('button', { name: 'Sign in' }));
@@ -124,7 +128,7 @@ describe('the app', () => {
 
     await user.click(await screen.findByRole('button', { name: 'Complete setup' }));
 
-    const password = screen.getByLabelText('Password', { exact: false });
+    const password = screen.getByLabelText('Password', { exact: false, selector: 'input' });
     expect(
       await screen.findByText('This password is too easy to guess. Choose another.'),
     ).toBeDefined();
@@ -137,7 +141,7 @@ describe('the app', () => {
     server.use(handlers.status(true));
     renderApp('/setup');
     const user = userEvent.setup();
-    const password = await screen.findByLabelText('Password', { exact: false });
+    const password = await screen.findByLabelText('Password', { exact: false, selector: 'input' });
 
     await user.type(password, 'testpassword123');
 
@@ -162,7 +166,10 @@ describe('the app', () => {
     const user = userEvent.setup();
 
     // zxcvbn scores it 3: good, but this server needs strong.
-    await user.type(await screen.findByLabelText('Password', { exact: false }), 'floweboard12');
+    await user.type(
+      await screen.findByLabelText('Password', { exact: false, selector: 'input' }),
+      'floweboard12',
+    );
 
     const meter = await screen.findByRole('meter', { name: 'Password strength' });
     expect(meter.getAttribute('aria-valuetext')).toBe('Good');

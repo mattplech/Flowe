@@ -1,0 +1,52 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+using Flowe.Domain.Common;
+using Flowe.Domain.Projects;
+using Flowe.Domain.Users;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Metadata.Builders;
+
+namespace Flowe.Infrastructure.Persistence.Configurations;
+
+internal sealed class ProjectConfiguration : IEntityTypeConfiguration<Project>
+{
+    public void Configure(EntityTypeBuilder<Project> builder)
+    {
+        builder.ToTable("projects");
+        builder.HasKey(project => project.Id);
+        builder.Property(project => project.Id).ValueGeneratedNever();
+        builder.Property(project => project.Key)
+            .HasConversion(key => key.Value, value => ProjectKey.Create(value))
+            .HasMaxLength(ProjectKey.MaxLength);
+        builder.Property(project => project.Name)
+            .HasConversion(name => name.Value, value => ProjectName.Create(value))
+            .HasMaxLength(ProjectName.MaxLength);
+        builder.Property(project => project.Description)
+            .HasConversion(text => text.Value, value => MarkdownText.Create(value, Project.DescriptionMaxLength))
+            .HasMaxLength(Project.DescriptionMaxLength);
+        builder.Property(project => project.Color)
+            .HasConversion<SnakeCaseEnumConverter<PaletteColor>>()
+            .HasMaxLength(SnakeCaseEnumConverter<PaletteColor>.MaxLength);
+
+        // project_keys makes keys unique together with retired ones; this index is the project's own backstop.
+        builder.HasIndex(project => project.Key).IsUnique();
+        builder.HasOne<User>().WithMany().HasForeignKey(project => project.CreatedBy).OnDelete(DeleteBehavior.Restrict);
+
+        builder.OwnsMany(project => project.Members, member =>
+        {
+            member.ToTable("project_members");
+            member.WithOwner().HasForeignKey("ProjectId");
+            member.HasKey("ProjectId", nameof(ProjectMember.UserId));
+            member.HasOne<User>().WithMany().HasForeignKey(row => row.UserId).OnDelete(DeleteBehavior.Restrict);
+            member.HasOne<ProjectRole>().WithMany().HasForeignKey(row => row.RoleId).OnDelete(DeleteBehavior.Restrict);
+            member.HasIndex(row => row.UserId);
+
+            // Exactly one Owner per project; the use cases keep it so, and this is the backstop (ADR 0007).
+            member.HasIndex("ProjectId")
+                .IsUnique()
+                .HasDatabaseName("ix_project_members_one_owner")
+                .HasFilter($"role_id = '{ProjectRole.Owner.Id}'");
+        });
+        builder.Navigation(project => project.Members).UsePropertyAccessMode(PropertyAccessMode.Field);
+    }
+}

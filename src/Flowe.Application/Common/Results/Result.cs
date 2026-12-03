@@ -33,3 +33,9 @@ public sealed class Result<T>
 
     public static implicit operator Result<T>(Error error) => new(error);
 }
+
+/// <summary>Creates results where the implicit conversions can't, such as for values typed as an interface.</summary>
+public static class Result
+{
+    public static Result<T> Success<T>(T value) => value;
+}

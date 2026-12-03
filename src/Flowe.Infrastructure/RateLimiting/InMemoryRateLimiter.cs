@@ -50,6 +50,12 @@ internal sealed class InMemoryRateLimiter(IOptions<RateLimitOptions> options, Ti
     private (double Capacity, double PerSecond) Settings(RateLimitClass limit) => limit switch
     {
         RateLimitClass.Writes => (options.Value.WritesBurst, options.Value.WritesPerSecond),
+
+        // A window's allowance at once, refilled steadily over the window.
+        RateLimitClass.ProjectKeyChecksPerMinute =>
+            (options.Value.ProjectKeyChecksPerMinute, options.Value.ProjectKeyChecksPerMinute / 60.0),
+        RateLimitClass.ProjectKeyChecksPerDay =>
+            (options.Value.ProjectKeyChecksPerDay, options.Value.ProjectKeyChecksPerDay / 86_400.0),
         _ => throw new ArgumentOutOfRangeException(nameof(limit), limit, "Not a rate limit."),
     };
 

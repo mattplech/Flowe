@@ -7,18 +7,21 @@ using Flowe.Application.Common.RateLimiting;
 using Flowe.Application.Common.Security;
 using Flowe.Application.Common.Work;
 using Flowe.Application.Logs;
+using Flowe.Application.Projects;
 using Flowe.Application.Setup;
 using Flowe.Application.Users;
 using Flowe.Infrastructure.Accounts;
 using Flowe.Infrastructure.Jobs;
 using Flowe.Infrastructure.Persistence;
 using Flowe.Infrastructure.Persistence.Repositories;
+using Flowe.Infrastructure.Projects;
 using Flowe.Infrastructure.RateLimiting;
 using Flowe.Infrastructure.Security;
 using Flowe.Infrastructure.Work;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Options;
 
 namespace Flowe.Infrastructure;
 
@@ -36,6 +39,9 @@ public static class InfrastructureServiceCollectionExtensions
         services.AddOptions<RateLimitOptions>().Bind(configuration).ValidateDataAnnotations().ValidateOnStart();
         services.AddOptions<WorkLimitOptions>().Bind(configuration).ValidateDataAnnotations().ValidateOnStart();
         services.AddOptions<PasswordStrengthOptions>().Bind(configuration).ValidateDataAnnotations().ValidateOnStart();
+        services.AddOptions<ProjectLimitOptions>().Bind(configuration).ValidateDataAnnotations().ValidateOnStart();
+        services.AddSingleton(serviceProvider => new ProjectLimits(
+            serviceProvider.GetRequiredService<IOptions<ProjectLimitOptions>>().Value.MaxOwnedProjectsPerUser));
 
         DataProtectionKeys.Add(services, configuration);
 
@@ -51,7 +57,10 @@ public static class InfrastructureServiceCollectionExtensions
         services.AddScoped<ISessionReader, SessionReader>();
         services.AddScoped<ISystemSettingsRepository, SystemSettingsRepository>();
         services.AddScoped<IAuditLog, AuditLog>();
-        services.AddScoped<IActivityLog, ActivityLog>();
+        services.AddScoped<ActivityLog>();
+        services.AddScoped<IActivityLog>(serviceProvider => serviceProvider.GetRequiredService<ActivityLog>());
+        services.AddScoped<IProjectRepository, ProjectRepository>();
+        services.AddScoped<IProjectReader, ProjectReader>();
 
         services.AddScoped<IAccountCredentials, AccountCredentials>();
         services.AddSingleton<IPasswordHasher<Account>, PasswordHasher<Account>>();

@@ -74,7 +74,7 @@ A project you can't see answers 404, like one that doesn't exist, so the API nev
 
 ## Rate limits and a busy server
 
-- **429 `rate_limit.exceeded`:** you sent more requests than allowed. Wait the number of seconds in the `Retry-After` header, then try again. Limits count per user across the web app, the REST API and MCP together, so switching channels doesn't reset them. Requests that need no sign-in, such as signing in, are limited per IP address.
+- **429 `rate_limit.exceeded`:** you sent more requests than allowed. Checking project keys has a limit of its own, 30 checks a minute and 300 a day by default. Wait the number of seconds in the `Retry-After` header, then try again. Limits count per user across the web app, the REST API and MCP together, so switching channels doesn't reset them. Requests that need no sign-in, such as signing in, are limited per IP address.
 - **503 `server.busy`:** the server is doing as much expensive work as it allows at once, for example checking passwords. Wait the number of seconds in `Retry-After`, then try again.
 
 Every limit is set by the operator of the Flowe installation; the defaults are in [.env.example](../.env.example). Normal work, such as changing 20 tasks in a row, stays well within them.

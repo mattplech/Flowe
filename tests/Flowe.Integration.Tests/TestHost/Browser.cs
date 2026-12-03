@@ -42,6 +42,17 @@ public sealed class Browser : IDisposable
         return response.Headers.GetValues("Set-Cookie").Single().Split(';')[0];
     }
 
+    public Task<HttpResponseMessage> TryCreateProjectAsync(string name, string? key = null, string color = "teal", string? description = null) =>
+        Http.PostAsJsonAsync("/api/v1/projects", new { name, key, description, color }, TestContext.Current.CancellationToken);
+
+    /// <summary>Creates a project and returns it as the API describes it.</summary>
+    public async Task<JsonElement> CreateProjectAsync(string name, string? key = null, string color = "teal")
+    {
+        using var response = await TryCreateProjectAsync(name, key, color);
+        response.StatusCode.ShouldBe(System.Net.HttpStatusCode.Created);
+        return await response.Content.ReadFromJsonAsync<JsonElement>(TestContext.Current.CancellationToken);
+    }
+
     public async Task<JsonElement> GetSessionAsync() =>
         await Http.GetFromJsonAsync<JsonElement>("/api/v1/session", TestContext.Current.CancellationToken);
 

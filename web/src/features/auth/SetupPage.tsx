@@ -3,11 +3,11 @@
 import { useNavigate } from '@tanstack/react-router';
 import { Controller, useForm, useWatch } from 'react-hook-form';
 import { limits } from '../../shared/api';
-import { Alert, Button, Form, TextField } from '../../shared/ui';
+import { Alert, Button, Form, PasswordField, TextField } from '../../shared/ui';
 import { AnonymousPage } from './AnonymousPage';
 import styles from './AnonymousPage.module.css';
 import { useCompleteSetup, type CompleteSetupRequest } from './api';
-import { fieldErrorsOf, formErrorOf } from './errors';
+import { fieldErrorsOf, formErrorOf } from '../../shared/api';
 import { PasswordStrengthMeter } from './PasswordStrengthMeter';
 import { usePasswordStrength } from './usePasswordStrength';
 
@@ -92,11 +92,10 @@ export function SetupPage() {
           name="password"
           control={control}
           render={({ field }) => (
-            <TextField
+            <PasswordField
               {...field}
               label="Password"
               description={`At least ${String(limits.CompleteSetup.password.minLength)} characters, and not easy to guess. A few unrelated words work well.`}
-              type="password"
               autoComplete="new-password"
               maxLength={limits.CompleteSetup.password.maxLength}
               isRequired

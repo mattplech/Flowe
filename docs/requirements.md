@@ -288,6 +288,7 @@ A system setting (ManageSettings) controls the registration mode:
 
 - Username and password, followed by a 2FA step when 2FA is enabled (authenticator code or recovery code).
 - Failed sign-ins show a generic error.
+- **Showing the password:** every field where a password is typed (setup, sign-in, and later registration, password changes and resets) has a button that shows the typed password and hides it again. The password starts hidden.
 - Rate limiting per IP address and per username that gets stricter with repeated failures. No hard account lockout: usernames aren't secret, so a lockout would let anyone lock out any user, including every Super Admin.
 - **Known devices** are counted separately: attempts from a known device of that user are limited per device instead of per username and per IP address. Someone failing passwords for a username therefore can't slow the real user down on their usual devices, and colleagues behind a shared IP address don't slow each other down. A device stops being known when the user's password is changed or reset, when they're signed out everywhere, and when the account is deleted.
 - Session cookie: HttpOnly, Secure (when served over HTTPS), SameSite. State-changing requests are protected against CSRF.

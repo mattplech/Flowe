@@ -1,0 +1,192 @@
+/* SPDX-License-Identifier: AGPL-3.0-or-later */
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.header {
+  display: flex;
+  gap: var(--space-3);
+  align-items: center;
+  justify-content: space-between;
+}
+
+.label {
+  font-size: var(--font-size-control);
+  font-weight: var(--font-weight-semibold);
+  line-height: 1.25rem;
+}
+
+.editor {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-control);
+  background: var(--color-surface);
+}
+
+.editor:focus-within {
+  border-color: var(--color-focus);
+  outline: 1px solid var(--color-focus);
+}
+
+.editor:has([data-invalid]) {
+  border-color: var(--color-danger);
+}
+
+.hidden {
+  display: none;
+}
+
+.toolbar {
+  display: flex;
+  flex: none;
+  gap: 0.125rem;
+  align-items: center;
+  padding: var(--space-1) var(--space-2);
+  border-bottom: 1px solid var(--color-line);
+  background: var(--color-background);
+}
+
+.item {
+  display: contents;
+}
+
+.tool {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 1.75rem;
+  height: 1.75rem;
+  padding: 0;
+  border: none;
+  border-radius: var(--radius-chip);
+  background: transparent;
+  color: var(--color-text-muted);
+  cursor: pointer;
+}
+
+.glyph {
+  font-size: var(--font-size-control);
+  line-height: 1rem;
+}
+
+.bold {
+  font-weight: 700;
+}
+
+.italic {
+  font-style: italic;
+}
+
+.heading {
+  font-weight: var(--font-weight-semibold);
+}
+
+.tool:hover {
+  background: var(--color-surface-raised);
+  color: var(--color-text);
+}
+
+.tool:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 1px;
+}
+
+.separator {
+  flex: none;
+  width: 1px;
+  height: 1rem;
+  margin: 0 var(--space-1);
+  background: var(--color-line);
+}
+
+/* Grows with the text up to a maximum height, then scrolls on its own (requirements §8.3). */
+.area {
+  min-height: 8.75rem;
+  max-height: 22.5rem;
+  padding: var(--space-4) var(--space-5) var(--space-4) var(--space-4);
+  border: none;
+  outline: none;
+  background: transparent;
+  color: var(--color-text);
+  font: inherit;
+  font-size: var(--font-size-control);
+  line-height: 1.25rem;
+  resize: vertical;
+  field-sizing: content;
+}
+
+.area::placeholder {
+  color: var(--color-text-muted);
+}
+
+.preview {
+  min-height: 8.75rem;
+  max-height: 22.5rem;
+  padding: var(--space-4);
+  overflow-y: auto;
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-control);
+}
+
+.empty {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-control);
+}
+
+.error {
+  color: var(--color-danger);
+  font-size: var(--font-size-small);
+  font-weight: var(--font-weight-medium);
+}
+
+/* The phone's toolbar above the on-screen keyboard. */
+.docked {
+  position: fixed;
+  right: 0;
+  left: 0;
+  z-index: 200;
+  border-top: 1px solid var(--color-line);
+  background: var(--color-background);
+}
+
+.dockedTools {
+  display: flex;
+  gap: 0.125rem;
+  align-items: center;
+  padding: var(--space-1) var(--space-2);
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+}
+
+.dockedTools .tool {
+  width: 2.75rem;
+  height: 2.75rem;
+}
+
+.done {
+  flex: none;
+  min-height: 2.75rem;
+  margin-left: auto;
+  padding: 0 var(--space-3);
+  border: none;
+  background: transparent;
+  color: var(--color-link);
+  font: inherit;
+  font-size: var(--font-size-control);
+  font-weight: var(--font-weight-semibold);
+  cursor: pointer;
+}
+
+@media (max-width: 48rem) {
+  .area {
+    min-height: 7.5rem;
+  }
+}

@@ -42,6 +42,16 @@ public static class Errors
 
     public static Error SetupAlreadyCompleted { get; } = Define(SystemSettings.SetupAlreadyCompleted, ErrorKind.Conflict);
 
+    /// <summary>
+    /// The key is in use or was used by a project that has been deleted. It says nothing more, so
+    /// checking a key reveals no project (requirements §7.1).
+    /// </summary>
+    public static Error ProjectKeyUnavailable { get; } =
+        Define("project.key_unavailable", ErrorKind.Conflict, "This key isn't available.");
+
+    public static Error ProjectLimitReached { get; } =
+        Define("project.limit_reached", ErrorKind.Conflict, "You already own the most projects allowed. Delete one of them or transfer its ownership to create another.");
+
     public static Error RateLimitExceeded { get; } =
         Define("rate_limit.exceeded", ErrorKind.RateLimited, "Too many requests. Try again later.");
 
@@ -53,6 +63,12 @@ public static class Errors
 
     /// <summary>Every code in the catalog, for the OpenAPI document and the tests.</summary>
     public static IReadOnlyList<Error> All => Catalog;
+
+    /// <summary>The catalog's error with the given code.</summary>
+    /// <exception cref="InvalidOperationException">No error in the catalog has the code.</exception>
+    public static Error WithCode(string code) =>
+        Catalog.Find(known => known.Code == code)
+            ?? throw new InvalidOperationException($"The code {code} isn't in the error catalog.");
 
     public static Error Validation(IReadOnlyDictionary<string, IReadOnlyList<FieldError>> fieldErrors) =>
         ValidationFailed with { FieldErrors = fieldErrors };

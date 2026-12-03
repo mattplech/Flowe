@@ -71,6 +71,13 @@ internal static class FloweOpenApi
                 property.Description = SameOnEveryPlatform(property.Description);
             }
 
+            // Timestamps go through the user's-time-zone converter, whose shape the generator can't see.
+            if (context.JsonTypeInfo.Type == typeof(DateTimeOffset))
+            {
+                schema.Type = JsonSchemaType.String;
+                schema.Format = "date-time";
+            }
+
             MarkNonNullablePropertiesRequired(schema);
             if (context.JsonTypeInfo.Type == typeof(ApiProblem)
                 && schema.Properties?.TryGetValue("code", out var code) == true

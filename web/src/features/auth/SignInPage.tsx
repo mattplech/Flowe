@@ -3,11 +3,11 @@
 import { useNavigate } from '@tanstack/react-router';
 import { Controller, useForm } from 'react-hook-form';
 import { limits } from '../../shared/api';
-import { Alert, Button, Form, TextField } from '../../shared/ui';
+import { Alert, Button, Form, PasswordField, TextField } from '../../shared/ui';
 import { AnonymousPage } from './AnonymousPage';
 import styles from './AnonymousPage.module.css';
 import { useSignIn, type SignInRequest } from './api';
-import { fieldErrorsOf, formErrorOf } from './errors';
+import { fieldErrorsOf, formErrorOf } from '../../shared/api';
 import { safeReturnUrl } from './returnUrl';
 
 export interface SignInPageProps {
@@ -52,10 +52,9 @@ export function SignInPage({ returnUrl, username = '' }: SignInPageProps) {
           name="password"
           control={control}
           render={({ field }) => (
-            <TextField
+            <PasswordField
               {...field}
               label="Password"
-              type="password"
               autoComplete="current-password"
               maxLength={limits.SignIn.password.maxLength}
               isRequired

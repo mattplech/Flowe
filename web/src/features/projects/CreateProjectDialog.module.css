@@ -1,0 +1,124 @@
+/* SPDX-License-Identifier: AGPL-3.0-or-later */
+
+.form {
+  gap: var(--space-5);
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.375rem;
+}
+
+.label {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-small);
+  font-weight: var(--font-weight-medium);
+}
+
+/* The key's input, with its availability at its end. */
+.keyInput {
+  display: flex;
+  gap: var(--space-2);
+  align-items: center;
+  min-height: 2.75rem;
+  padding: 0 var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-control);
+  background: var(--color-surface);
+}
+
+.keyInput[data-hovered] {
+  border-color: var(--color-text-muted);
+}
+
+.keyInput[data-focus-within] {
+  border-color: var(--color-focus);
+  outline: 1px solid var(--color-focus);
+}
+
+.keyInput[data-invalid] {
+  border-color: var(--color-danger);
+}
+
+.input {
+  flex: 1;
+  min-width: 0;
+  padding: 0;
+  border: none;
+  outline: none;
+  background: transparent;
+  color: var(--color-text);
+  font: inherit;
+  font-weight: var(--font-weight-semibold);
+  text-transform: uppercase;
+}
+
+.keyStatus {
+  display: inline-flex;
+  flex: none;
+  gap: 0.375rem;
+  align-items: center;
+  font-size: var(--font-size-control);
+  font-weight: var(--font-weight-medium);
+}
+
+.checking,
+.unknown {
+  color: var(--color-text-muted);
+}
+
+.available {
+  color: var(--accent-green-strong);
+}
+
+.unavailable,
+.invalid {
+  color: var(--color-danger);
+}
+
+.description {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-small);
+}
+
+.fieldError {
+  color: var(--color-danger);
+  font-size: var(--font-size-small);
+  font-weight: var(--font-weight-medium);
+}
+
+/* The project's icon in the chosen color, as cards will show it. */
+.preview {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 3rem;
+  height: 3rem;
+  border-radius: 0.75rem;
+  background: var(--accent-soft);
+  color: var(--accent-strong);
+}
+
+@media (pointer: coarse) {
+  .preview {
+    width: 2.5rem;
+    height: 2.5rem;
+  }
+}
+
+.error {
+  display: flex;
+  gap: var(--space-2);
+  align-items: flex-start;
+  margin: 0;
+  color: var(--accent-rose-strong);
+  font-size: var(--font-size-control);
+  line-height: 1.25rem;
+}
+
+.errorIcon {
+  flex: none;
+  margin-top: 0.125rem;
+}

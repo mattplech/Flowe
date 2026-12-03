@@ -20,6 +20,19 @@ export const limits = {
       "maxLength": 64
     }
   },
+  "CreateProject": {
+    "name": {
+      "minLength": 1,
+      "maxLength": 100
+    },
+    "key": {
+      "minLength": 2,
+      "maxLength": 7
+    },
+    "description": {
+      "maxLength": 20000
+    }
+  },
   "SignIn": {
     "username": {
       "maxLength": 32
