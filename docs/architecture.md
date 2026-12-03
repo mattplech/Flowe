@@ -1269,7 +1269,7 @@ The design is described in [ADR 0020](adr/0020-background-jobs.md).
 |---|---|---|
 | Trash purge | hourly | Permanently delete items deleted more than 30 days ago, with their tasks and files (§8.8) |
 | Credential cleanup | hourly | Expired sessions, pending sign-ins, tokens and reset links; expired unused invite links; expired OAuth data; never-used OAuth registrations; per-device 2FA failure counters idle for 30 days; expired username aliases |
-| Auto-archive **[Should]** | hourly | Archive tasks in done columns completed more than the configured number of days ago (§8.9) |
+| Auto-archive **[Should]** | hourly | Archive tasks in the done column completed more than the configured number of days ago (§8.9) |
 | Orphaned files | daily | Delete files that no record refers to and that are older than 24 hours |
 | Log retention | daily | Delete audit and activity log entries older than their retention periods, in batches (§10.3; see [Retention](#retention-103)) |
 
@@ -1341,7 +1341,7 @@ The design is described in [ADR 0021](adr/0021-time-and-time-zones.md).
 - **Input without an offset** is read in the user's zone, by the same helper, before the request reaches Application.
   - A time that doesn't exist because clocks jump forward moves to the first valid time after it.
   - A time that occurs twice because clocks fall back uses the earlier one.
-- **Due dates** are points in time. The date picker preselects 23:59 in the user's zone (§14.4). A task is overdue when its due time has passed and its column isn't a done column.
+- **Due dates** are points in time. The date picker preselects 23:59 in the user's zone (§14.4). A task is overdue when its due time has passed and it isn't in the done column.
 - **The web app** shows times in the user's *stored* zone, not the browser's, using `@internationalized/date` and the browser's built-in date formatting. It follows the user's settings for date format, 12/24-hour time and first day of the week.
 
 ---

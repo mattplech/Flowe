@@ -79,7 +79,7 @@ An increment is done when:
 | Project | A board with its columns, tasks, tags and members. |
 | Project key | Short code of a project, unique across the app and never reused, e.g. `WEB` (§7.1). |
 | Column | An ordered list of tasks within a project. |
-| Done column | A column whose tasks count as completed. |
+| Done column | The one column of a project whose tasks count as completed; always the last column (§8.2). |
 | Task | A work item in a column. |
 | Task key | Human-readable task identifier: project key and task number, e.g. `WEB-42`. Not to be confused with a task's internal ID (§11). |
 | Task summary | The lightweight form of a task that the board loads for every task (§14.5). |
@@ -498,7 +498,7 @@ There are three access channels. The channel of a request is determined by the c
   - The error only says "This key isn't available", without revealing which project uses it.
   - This check deliberately reveals that *some* project uses or used a key. That's acceptable because it reveals nothing else, but the check is rate-limited per user so it can't be used to list all keys.
 - **Creation dialog:** name, project key, description, color, icon and project tags **[Should]**. Project tags added there are saved with the project when it's created.
-- New projects start with three columns: "To Do", "In Progress" and "Done" (a done column).
+- New projects start with three columns: "To Do", "In Progress" and "Done", which is the project's done column (§8.2).
 - **Project settings:** opened from the board's options menu (§8.1) and the project card's options menu (§13.8), for users with ManageProject or ManageTags. Each section is shown only with its permission:
   - name, description, color and icon (ManageProject); the project key is shown but can't be changed;
   - project tags **[Should]** (ManageProject);
@@ -564,23 +564,24 @@ Rank: Owner > Admin > Member > Viewer.
 - Columns side by side, scrolling horizontally. Each column scrolls vertically.
 - Board header: project name and key, presence avatars **[Should]**, filters **[Should]**, buttons for Members, Trash **[Should]**, Archive **[Should]** and Activity, and an options menu ("…") at the top right with "Project details" and "Project settings" (§7.1). Each button and menu item is shown only with the required permission.
 - Column header: name, task count, WIP limit warning **[Should]**, personal sort menu, column menu (ManageColumns).
-- Each column has an "Add task" control (CreateTask). The board ends with "Add column" (ManageColumns).
+- Each column has an "Add task" control (CreateTask), which opens the create-task dialog (§8.3). The board ends with "Add column" (ManageColumns).
 
 ### 8.2 Columns
 
 - Create, rename, reorder by dragging the column header, configure and delete (ManageColumns).
+- **Adding a column:** "Add column" creates a column at once, without asking for a name. It gets the placeholder name "Column N", with the smallest N from 1 up that no column of the project uses (case-insensitive), and is placed last before the done column. It is renamed and configured afterwards in its column menu.
+- **Column menu** ("…" in the column header, ManageColumns): the column's name and its settings, edited in the menu, and Delete. The done column's menu has no Delete.
 - Column names are unique within a project (case-insensitive). Creating or renaming a column with the name of a column in the trash is refused with a message that offers to restore that column.
-- **Done column:** a column setting. Tasks in a done column are completed and are never shown as overdue. A project can have several done columns. "Completed at" changes only when a task's completed state changes (table below). Turning the done setting on or off for a column applies the same rules to its tasks.
+- **Done column:** every project has exactly one, created with the project as "Done" (§7.1). Tasks in it are completed and are never shown as overdue. It can be renamed and configured like any other column, but it can't be deleted, and it is always the last column on the board: its header can't be dragged, and no column can be moved after it. "Completed at" changes only when a task moves into or out of the done column (table below).
 - **WIP limit [Should]:** an optional maximum number of tasks. Exceeding it shows a warning on the column but doesn't block anything.
-- **Deletion:** the column and all its tasks go to the trash (§8.8). Requires confirmation when the column contains tasks.
+- **Deletion:** the column and all its tasks go to the trash (§8.8). Requires confirmation when the column contains tasks. The done column can't be deleted.
 
 | Task moves | Completed at |
 |---|---|
-| From a not-done column to a done column | Set to the current time |
-| From a done column to a not-done column | Cleared |
-| From one done column to another | Kept |
+| From another column to the done column | Set to the current time |
+| From the done column to another column | Cleared |
 
-- Creating a task in a done column sets "Completed at" to the creation time.
+- Creating a task in the done column sets "Completed at" to the creation time.
 - Restoring a task from the trash counts as a move from the column it was deleted from to the column it's restored to, using the table above.
 
 ### 8.3 Tasks
@@ -599,18 +600,26 @@ Rank: Owner > Admin > Member > Viewer.
 | Completed at | Set by the system (§8.2) |
 | Column and position | Changed by moving the task |
 
-- Tasks can be created in every column (CreateTask). Creating a task needs only a title; the other fields can be filled in afterwards.
+- Tasks can be created in every column (CreateTask). Creating a task needs only a title; the other fields can be filled in at once or afterwards.
+- A new task is placed at the top of its column's manual order (§8.4).
+
+**Create-task dialog**
+
+- Opened by a column's "Add task" control; the task is created in that column. The dialog has no query string of its own: until "Create", the task exists only in the dialog, not on the server.
+- Looks like the task detail dialog in edit mode, with every field of a task that users fill in: title, description, priority and due date, and the lists: tags, assignees, checklist items and attachments (§8.3, §8.10), once they exist. It has a "Create" button instead of "Save", and no options menu.
+- Nothing is saved until "Create": the fields and the lists are saved together, as one new task, so removing an item from a list before that takes effect at once, without the "Undo" popup. Attachments uploaded in the dialog are discarded when it's cancelled.
+- Closing the dialog with anything entered asks first, as in edit mode: "Discard" or "Keep editing".
 - **[Nice]** Task keys written in Markdown (e.g. `WEB-42`) are rendered as links to the task when the task exists and the reader can view it.
 
 **Task card**
 
 - The whole card starts a drag. With a mouse, a drag starts once the pointer has moved a small distance while the button is held anywhere on the card; on touch, after a long press anywhere on the card, so a swipe still scrolls (§13.5).
-- The top part holds information only, no controls: the priority indicator, the task key, and when the task last changed: "Edited …" from "Updated at", or "Completed …" from "Completed at" for a task in a done column. The title is in the body.
+- The top part holds information only, no controls: the priority indicator, the task key, and when the task last changed: "Edited …" from "Updated at", or "Completed …" from "Completed at" for a task in the done column. The title is in the body.
 - **Priority indicator:** an icon whose shape and color differ per level (e.g. signal bars), with colors from a dedicated priority palette, separate from the tag palette. The level name appears in its tooltip and in the detail dialog, so color is never the only signal. Priorities are told apart from tags by form: a solid icon in the card's top part, while tags are tinted chips in the body (§8.6).
 - The body shows the title, a short plain-text preview of the description, tags, assignee avatars and the due date. The server removes the Markdown formatting and cuts the text at a word boundary; the card shows at most a few lines of it. The formatted description is shown in the task detail dialog.
-- Overdue dates and dates due within 24 hours are highlighted (never for tasks in done columns).
+- Overdue dates and dates due within 24 hours are highlighted (never for tasks in the done column).
 - Checklist progress and attachment count are shown when present **[Nice]**.
-- Cards of tasks in done columns are compact: they show the title, tags, assignees, checklist progress and attachment count, but no description preview and no due date.
+- Cards of tasks in the done column are compact: they show the title, tags, assignees, checklist progress and attachment count, but no description preview and no due date.
 - Activating the card opens the task detail dialog: clicking or tapping anywhere on it, including the top part, when released without starting a drag, or pressing Enter when it's focused. This works the same on every device.
 
 **Task detail dialog**
@@ -707,15 +716,15 @@ Rank: Owner > Admin > Member > Viewer.
 
 ### 8.9 Archive [Should]
 
-Archiving takes completed tasks off the board without deleting them, so done columns don't grow without limit.
+Archiving takes completed tasks off the board without deleting them, so the done column doesn't grow without limit.
 
-- Only tasks in a done column can be archived. Archiving and unarchiving require UpdateTask.
+- Only tasks in the done column can be archived. Archiving and unarchiving require UpdateTask.
 - Tasks are archived:
   - one at a time, from the task detail dialog,
-  - all at once with "Archive all" in a done column's menu,
-  - automatically, through an optional done-column setting (ManageColumns): a background job archives tasks completed more than a chosen number of days ago.
+  - all at once with "Archive all" in the done column's menu,
+  - automatically, through an optional setting of the done column (ManageColumns): a background job archives tasks completed more than a chosen number of days ago.
 - An archived task keeps its task key, fields, column and "Completed at". It isn't shown on the board, isn't part of the board's task summaries (§14.5), and doesn't count toward the column's task count or WIP limit.
-- Archived tasks can't be edited or moved; to change one, unarchive it first. Changing the done setting of their column doesn't affect them.
+- Archived tasks can't be edited or moved; to change one, unarchive it first.
 - The Archive view (board header, View) lists the project's archived tasks, most recently completed first, with paging and text search. Selecting one opens the task detail dialog, which offers "Unarchive".
 - Unarchiving returns the task to the bottom of its column's manual order.
 - Task keys of archived tasks keep working, in links (§8.3) and in lookups through the REST API and MCP. Task search and lists in the REST API and MCP leave archived tasks out unless the request asks for them.
@@ -753,7 +762,7 @@ Until the trash exists (§8.8), deleting a task, column or tag is permanent and 
 ### 9.1 Concurrent edits
 
 - Saving fields of a task, column, tag or project that someone else changed since they were loaded is rejected (optimistic concurrency). The user sees the other change and chooses whether to reload or overwrite.
-- Conflict detection covers every field that isn't a list: a task's title, description, priority and due date; a column's name, done setting and WIP limit; a tag's name and color; a project's name and description. It also covers the text of a checklist item, which can be edited like a field.
+- Conflict detection covers every field that isn't a list: a task's title, description, priority and due date; a column's name and WIP limit; a tag's name and color; a project's name and description. It also covers the text of a checklist item, which can be edited like a field.
 - Moves never cause a conflict: moving or reordering a task or column doesn't count as a change to its fields.
 - Adding or removing tags, assignees, checklist items and attachments, ticking a checklist item done or not done, and reordering checklist items never cause a conflict. When two users add different tags at the same time, both are kept. Items are removed by their identity, so a user can only remove an item they have seen.
 - **[Should]** If a task that's open in the detail dialog is changed by someone else, the dialog shows a notice (needs live updates, §9.2).
@@ -907,7 +916,7 @@ Until the trash exists (§8.8), deleting a task, column or tag is permanent and 
 
 ### 13.4 My tasks [Should]
 
-- A page listing the tasks assigned to the user across all projects, grouped into Overdue, Due in the next 7 days, Later, and No due date. Tasks in done columns are excluded.
+- A page listing the tasks assigned to the user across all projects, grouped into Overdue, Due in the next 7 days, Later, and No due date. Tasks in a project's done column are excluded.
 - Selecting a task opens it on its board.
 
 ### 13.5 Phones and touch
@@ -1000,7 +1009,7 @@ In addition to §6:
 - Timestamps are stored in UTC (`timestamptz`) and shown in the user's time zone (§13.3).
 - The REST API and MCP also use the time zone from the user's settings: timestamps are returned in ISO 8601 with the UTC offset, and input without an offset is read in that time zone.
 - Due dates have a date and a time. The date picker preselects 23:59 in the user's time zone; the user can change it.
-- A task is overdue when its due time is in the past and it isn't in a done column.
+- A task is overdue when its due time is in the past and it isn't in the done column.
 
 ### 14.5 Performance and scale
 
@@ -1047,7 +1056,7 @@ A project can hold at most 10,000 tasks that aren't archived, including those in
 
 ### 15.1 Must-have
 
-- **Kanban:** projects, columns, tasks with all fields, task keys, tags, priorities, done columns, manual ordering, personal sorting, drag and drop with the swing animation, confirmations, conflict detection (§9.1).
+- **Kanban:** projects, columns, tasks with all fields, task keys, tags, priorities, the done column, manual ordering, personal sorting, drag and drop with the swing animation, confirmations, conflict detection (§9.1).
 - **Users:** first-run setup, registration modes with invite links, sign-in, sessions and login history, 2FA with recovery codes and enforcement, account recovery, system roles and permissions, admin area, deactivation and deletion, system audit log, settings.
 - **Projects:** project roles and permissions, rank rules, membership, ownership transfer, project deletion, project activity log and task history (§10.1).
 - **REST API** with REST API tokens.
@@ -1103,7 +1112,7 @@ The first demo must show, running with `docker compose up`:
 - first-run setup and sign-in,
 - the home page with all projects (§13.8),
 - creating a project, with its color,
-- creating, renaming, reordering and deleting columns,
+- creating, renaming, reordering and deleting columns, and the done column with "Completed at" (§8.2),
 - creating and editing tasks with title, Markdown description, priority and due date, each task showing its task key,
 - moving tasks within and between columns by drag and drop, with the swing animation,
 - light and dark theme, desktop and phone layout.
@@ -1116,7 +1125,7 @@ This order is a suggestion. §15 defines the scope; the architecture document ma
 2. **Skeleton:** solution structure, CI, Docker Compose, database and migrations, setup page with setup code, sign-in and sign-out, app shell with header and themes, OpenAPI client generation, test infrastructure, actor context, domain events, audit recording. (2FA arrives with step 8. Until then, setup has no 2FA enrolment, no 2FA requirement (§6.5) is enforced, and re-authentication (§6.4), from step 4 on, always asks for the password.)
 3. **First demo:** §16.2.
 4. **Teams:** invite links and registration modes (with a minimal admin area: only its Invites and Settings sections, and the system roles and the ManageInvites and ManageSettings permissions they need), re-authentication with the password (§6.4; invite links, ownership transfer and project deletion need it), project invitations and membership, project roles and rank rules, assignees, ownership transfer, project settings and deletion, navigation menu with search.
-5. **Full board:** tags, project tags, favorites and recent projects, done columns, personal sorting, complete task detail dialog with task history, project activity log, conflict detection, confirmations, trash and undo.
+5. **Full board:** tags, project tags, favorites and recent projects, personal sorting, complete task detail dialog with task history, project activity log, conflict detection, confirmations, trash and undo.
 6. **Live:** live updates, glide animations, change popups, presence.
 7. **Tokens and MCP:** personal access tokens with scopes, REST token authentication, channel restrictions, MCP server and tools.
 8. **Security and administration:** 2FA, recovery codes, 2FA enforcement, re-authentication with a 2FA code, reset links, emergency command, sessions and login history, the rest of the admin area, the remaining system permissions, deactivation and deletion, audit log viewer, log retention and its cleanup, remaining settings.
