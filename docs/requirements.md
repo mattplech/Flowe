@@ -485,7 +485,7 @@ There are three access channels. The channel of a request is determined by the c
 - Every project has an internal unique ID.
 - Fields: name (required), description (optional, Markdown), project key, color, icon, project tags **[Should]**.
 - **Color and icon:** chosen when creating the project and changeable in its settings. The color comes from the tag palette (§8.6) and tints the project's icon wherever the project is shown. Until project icons exist **[Nice]**, every project shows the same placeholder icon.
-- **Project tags [Should]:** labels that describe the project itself (e.g. "Design", "Q1"), shown on its card on the home page (§13.8). Each has a name and a color from the tag palette; names are unique within the project (case-insensitive). They are separate from the tags of the project's tasks (§8.6) and are managed in the project settings.
+- **Project tags [Should]:** labels that describe the project itself (e.g. "Design", "Q1"), shown on its card on the home page (§13.8). Each has a name and a color from the tag palette; names are unique within the project (case-insensitive). They are separate from the tags of the project's tasks (§8.6). They can be added when creating the project, and afterwards they are created, renamed, recolored and deleted in the project settings with ManageProject. Deleting a project tag works like removing a tag from a task (§8.3): the tag disappears at once and a popup offers "Undo" with a countdown; the deletion is sent to the server when the countdown runs out, and is then permanent, without trash.
 - **Names are not unique.** Two projects may have the same name; a uniqueness check would also reveal projects the user can't see. Navigation and search show the project key next to the name to tell projects apart.
 - **Project key:**
   - 2–7 uppercase ASCII letters and digits, with at least one letter; it may start with a digit. Unique across the app. The limit keeps task keys within 12 characters up to task number 9999 (`WEBSITE-1234`). Task numbers have no upper limit; above 9999, a task key simply gets longer.
@@ -497,8 +497,16 @@ There are three access channels. The channel of a request is determined by the c
   - The creation dialog checks availability while the user types. A generated key is always free when shown; if it's taken before saving, the next free key is used automatically. A key typed by the user that's no longer free shows an error.
   - The error only says "This key isn't available", without revealing which project uses it.
   - This check deliberately reveals that *some* project uses or used a key. That's acceptable because it reveals nothing else, but the check is rate-limited per user so it can't be used to list all keys.
+- **Creation dialog:** name, project key, description, color, icon and project tags **[Should]**. Project tags added there are saved with the project when it's created.
 - New projects start with three columns: "To Do", "In Progress" and "Done" (a done column).
-- **Project settings** (ManageProject): name, description, color, icon and project tags.
+- **Project settings:** opened from the board's options menu (§8.1) and the project card's options menu (§13.8), for users with ManageProject or ManageTags. Each section is shown only with its permission:
+  - name, description, color and icon (ManageProject); the project key is shown but can't be changed;
+  - project tags **[Should]** (ManageProject);
+  - task tags (ManageTags, §8.6);
+  - a "Danger zone" with ownership transfer and project deletion (ManageProject).
+
+  A user with ManageTags but not ManageProject, such as a Member, therefore sees only the task tags.
+- **Project details** (View): a read-only dialog over the board at `/p/{key}?details`, opened from "Project details" in the board's options menu (§8.1). It shows the project's icon in its color, name and key, project tags **[Should]**, the full description rendered from Markdown, the Owner, the members (count and avatars, linking to the Members dialog), the number of tasks, when and by whom the project was created, and when anything in it last changed. Users who can open the project settings also see a "Project settings" button there.
 - **Ownership transfer** (ManageProject): the Owner picks another member, who becomes Owner; the previous Owner becomes Admin. Requires confirmation.
 - **Deletion** (ManageProject or ManageAllProjects): permanent and immediate, without trash. The user confirms by typing the project name. Removes all content, including trash, files and the project's activity log. Browser only (§6.10). Recorded in the audit log.
 
@@ -510,12 +518,12 @@ There are three access channels. The channel of a request is determined by the c
 | CreateTask | Create tasks in any column | ✓ | ✓ | ✓ | |
 | UpdateTask | Edit task fields; move tasks within and between columns; set assignees; add and remove tags on tasks; edit checklists and attachments; archive and unarchive tasks | ✓ | ✓ | ✓ | |
 | DeleteTask | Delete tasks; restore deleted tasks from the trash | ✓ | ✓ | ✓ | |
-| ManageTags | Create, rename, recolor, delete and restore project tags | ✓ | ✓ | ✓ | |
+| ManageTags | Create, rename, recolor, delete and restore the project's task tags (§8.6) | ✓ | ✓ | ✓ | |
 | ManageColumns | Create, rename, reorder, configure, delete and restore columns | ✓ | ✓ | | |
 | ManageMembers | Invite and remove members and change their roles (§7.3) | ✓ | ✓ | | |
 | ViewActivityLog | Read the project activity log and task history | ✓ | ✓ | | |
 | PurgeTrash | Permanently delete items from the trash | ✓ | ✓ | | |
-| ManageProject | Project settings, ownership transfer, project deletion | ✓ | | | |
+| ManageProject | Project settings except task tags, including project tags (§7.1); ownership transfer; project deletion | ✓ | | | |
 
 - Every project has exactly one Owner. The Owner role is given only to the project's creator and through ownership transfer, including reassignment from the admin area by a user with ManageAllProjects (§6.7).
 
@@ -554,7 +562,7 @@ Rank: Owner > Admin > Member > Viewer.
 ### 8.1 Layout
 
 - Columns side by side, scrolling horizontally. Each column scrolls vertically.
-- Board header: project name and key, presence avatars **[Should]**, filters **[Should]**, and buttons for Members, Trash **[Should]**, Archive **[Should]**, Activity and Settings. Each button is shown only with the required permission.
+- Board header: project name and key, presence avatars **[Should]**, filters **[Should]**, buttons for Members, Trash **[Should]**, Archive **[Should]** and Activity, and an options menu ("…") at the top right with "Project details" and "Project settings" (§7.1). Each button and menu item is shown only with the required permission.
 - Column header: name, task count, WIP limit warning **[Should]**, personal sort menu, column menu (ManageColumns).
 - Each column has an "Add task" control (CreateTask). The board ends with "Add column" (ManageColumns).
 
@@ -585,7 +593,7 @@ Rank: Owner > Admin > Member > Viewer.
 | Priority | Required: Low, Normal, High or Critical. Default: Normal |
 | Due date | Optional. Date and time, time-zone aware (§14.4) |
 | Assignees | Zero or more project members whose role has UpdateTask. Viewers can't be assigned |
-| Tags | Zero or more project tags |
+| Tags | Zero or more of the project's tags (§8.6), not its project tags (§7.1) |
 | Created at, created by | Set by the system |
 | Updated at | Set by the system on every change to the task: field edits, assignees, tags, checklist items, attachments, and moves to another column. Only reordering within a column doesn't change it. |
 | Completed at | Set by the system (§8.2) |
@@ -655,7 +663,9 @@ Rank: Owner > Admin > Member > Viewer.
 
 - Tags belong to a project. Names are unique within the project (case-insensitive). Each tag has a color from a predefined tag palette.
 - Tags are shown as chips with a translucent look: a tinted background with text in the same hue. The tints are pre-blended solid colors defined for each theme, not real transparency, so contrast never depends on what's behind the chip. An automated test checks that every palette color meets WCAG AA text contrast (4.5:1) in both themes, including on the trash view's tinted backgrounds (§8.8).
-- Creating, renaming, recoloring and deleting tags: ManageTags. Adding a tag to or removing it from a task: UpdateTask.
+- Creating, renaming, recoloring and deleting tags: ManageTags, in the Task tags section of the project settings (§7.1).
+- **Creating a tag from a task:** with ManageTags, the tag picker of the task detail dialog also creates tags. When the search text matches no tag name, the picker offers "Create tag" with that name and a choice of palette colors; choosing a color creates the tag and adds it to the task (which also needs UpdateTask). If a tag with that name is in the trash, the picker offers to restore it instead.
+- Adding a tag to or removing it from a task: UpdateTask.
 - Deleted tags go to the trash. While there, they're hidden from tasks; restoring a tag brings back its task assignments.
 - Creating a tag with the same name as a tag in the trash restores that tag, including its task assignments, and applies the new tag's settings (e.g. its color).
 - Renaming a tag to the name of a tag in the trash is refused with a message that offers to restore that tag.
@@ -724,6 +734,7 @@ Archiving takes completed tasks off the board without deleting them, so done col
 |---|---|
 | Delete a task or tag | "Undo" popup **[Should]**. Until the trash exists: confirmation dialog |
 | Remove a tag, assignee, checklist item or attachment from a task | "Undo" popup with a countdown; the removal is sent when it runs out (§8.3) |
+| Delete a project tag | "Undo" popup with a countdown; the deletion is sent when it runs out and is permanent (§7.1) |
 | Close the task detail dialog with unsaved changes | Confirmation dialog: "Discard" or "Keep editing" (§8.3) |
 | Delete a column that contains tasks | Confirmation dialog (plus "Undo" **[Should]**) |
 | Permanently delete from trash, empty trash | Confirmation dialog. For a column, it states how many tasks will be deleted with it |
