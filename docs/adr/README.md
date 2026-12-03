@@ -76,6 +76,7 @@ ADRs 0001–0031 were accepted together with the architecture document on 2026-1
 | [0038](0038-dark-theme-in-the-figma-design.md) | Dark theme in the Figma design | Accepted |
 | [0039](0039-drag-and-drop-settled-by-the-prototype.md) | Drag and drop settled by the prototype | Accepted |
 | [0040](0040-transport-protections-behind-a-trusted-proxy.md) | Transport protections behind a trusted proxy | Accepted |
+| [0041](0041-client-side-undo-for-removing-task-list-items.md) | Client-side undo for removing task list items | Accepted |
 
 ## Changing an accepted ADR
 

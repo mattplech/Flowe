@@ -2,6 +2,7 @@
 
 - **Status:** Accepted (2026-11-22)
 - **Date:** 2026-11-20
+- **Revised:** 2026-12-02 (Markdown: the textarea gets a toolbar whose buttons insert Markdown, §8.3; the decision is unchanged)
 - **Related:** requirements §4.1, §4.5, §5.6, §13, §14.1, §14.5 · architecture: [Frontend](../architecture.md#23-frontend), [Libraries](../architecture.md#24-libraries)
 
 ## Context

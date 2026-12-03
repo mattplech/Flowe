@@ -241,7 +241,7 @@ These are expensive to add later. Each must exist from the first milestone that 
 - The OpenAPI document is generated from code. The TypeScript client and types are generated from it; API types are never written by hand. CI fails when the generated client is out of date.
 - Errors use Problem Details (RFC 9457) with stable, machine-readable error codes. Validation errors list every invalid field.
 - Every text field has a maximum length. The architecture document defines the limits.
-- Collections that users can grow have a maximum count, also defined in the architecture document: tasks, columns and tags per project; assignees, checklist items and attachments per task. Items in the trash count toward the limits; archived tasks don't count toward the task limit (§8.9).
+- Collections that users can grow have a maximum count, also defined in the architecture document: tasks, columns and tags per project; tags, assignees, checklist items and attachments per task. Items in the trash count toward the limits; archived tasks don't count toward the task limit (§8.9).
 
 ### 5.6 Frontend structure
 
@@ -607,9 +607,22 @@ Rank: Owner > Admin > Member > Viewer.
 
 **Task detail dialog**
 
-- Shows all fields and lets the user edit those their permissions allow. Markdown editor with preview.
-- The description is shown in full, in an area with a limited height that scrolls independently of the rest of the dialog. A long description never pushes the other fields out of reach, which matters most on phones.
-- Changes to tags, assignees, checklist items and attachments are saved immediately, each as its own change. Title, description, priority and due date are edited and saved as a form.
+- Opens over the board. The task key is in the board's query string, e.g. `/p/WEB?task=WEB-42`, so the open dialog can be linked to; closing it removes the parameter.
+- Shows all fields and lets the user edit those their permissions allow, in two modes:
+  - **View mode**, in which the dialog opens: the fields are shown formatted and read-only, except tags, assignees, checklist items and attachments, which can be changed in place.
+  - **Edit mode**, entered with "Edit" in the options menu (UpdateTask): title, description, priority and due date become a form, saved together with one "Save" button or discarded with "Cancel".
+  - Closing the dialog in edit mode with unsaved changes, in any way (its close button, Esc, the browser's back button), asks first: "Discard" closes it and drops the changes, "Keep editing" returns to the form with the changes intact.
+- **Options menu:** the dialog's header has an options menu ("⋯") with Edit, Archive or Unarchive (§8.9) and Delete, each shown only with its permission; the menu is hidden when it would be empty. Edit is left out in edit mode. The menu keeps Delete away from the dialog's close button, so a slip can't delete a task. It is the only place to delete a task: the task card has no options menu.
+- Changes to tags, assignees, checklist items and attachments are saved immediately in both modes, each as its own change, e.g. ticking a checklist item. Each tag, assignee, checklist item and attachment has a remove button (UpdateTask), and checklist items have a drag handle for reordering; §13.5 says when these controls are shown.
+- **Adding tags and assignees:** the "Add" button next to the task's tags or assignees opens a picker: a list of the project's tags, or of the members who can be assigned (§8.3, Assignees), with a search field. Entries the task already has are marked as added. On phones the picker is a sheet.
+- **Tags and assignees on phones:** the dialog shows each as one line, chips or avatars that don't fit collapse into a "+N" chip, so they never lengthen the dialog. Tapping the line opens a sheet that lists the task's tags or assignees, each with its remove button, and an "Add" button that opens the picker.
+- **Checklist and attachments on phones:** checklist items are ticked by tapping them, and attachments open when tapped. An "Edit" button on the heading of each list shows the remove buttons of all its items, and the drag handles of checklist items; "Done" hides them again.
+- **Undo for removals:** removing a tag, assignee, checklist item or attachment hides it at once and shows a popup with "Undo" and a line that shrinks to show the time left, 5 seconds. The countdown pauses while the popup is hovered or has keyboard focus. The removal is sent to the server only when the time runs out, so "Undo" just cancels it, and until then other users still see the item. Each removal gets its own popup; at most three are shown, and a fourth sends the oldest at once. Leaving the page or signing out sends pending removals immediately.
+- **Description:** shown in full, in an area that grows with the text up to a maximum height and then scrolls independently of the rest of the dialog. A long description never pushes the other fields out of reach, which matters most on phones.
+- **Markdown editor:** a plain text area with a Preview tab and a toolbar whose buttons insert Markdown: bold, italic, heading, bulleted list, numbered list, checklist, link and code. Each button also has its usual keyboard shortcut, e.g. Ctrl/⌘+B for bold. On phones the toolbar isn't part of the field: while the text area has focus, it sits above the on-screen keyboard, scrolls sideways, and ends with "Done", which closes the keyboard. In edit mode on phones, "Cancel" and "Save" are in the sheet's header.
+- **Long lists:** checklist items, attachments, tags, assignees and the history each have a maximum height, so a task with many of them doesn't lengthen the dialog much. Beyond it the list scrolls on its own, and its heading shows how many items it holds. The dialog is designed for the maximum counts (§5.5).
+- Tasks are moved only on the board. The dialog shows the task's column but doesn't change it.
+- Buttons and controls the user's permissions don't allow are hidden, so a Viewer sees the task read-only.
 - Shows created, updated and completed metadata and, for users with ViewActivityLog, the task's history.
 
 ### 8.4 Ordering and sorting
@@ -710,6 +723,8 @@ Archiving takes completed tasks off the board without deleting them, so done col
 | Action | Confirmation |
 |---|---|
 | Delete a task or tag | "Undo" popup **[Should]**. Until the trash exists: confirmation dialog |
+| Remove a tag, assignee, checklist item or attachment from a task | "Undo" popup with a countdown; the removal is sent when it runs out (§8.3) |
+| Close the task detail dialog with unsaved changes | Confirmation dialog: "Discard" or "Keep editing" (§8.3) |
 | Delete a column that contains tasks | Confirmation dialog (plus "Undo" **[Should]**) |
 | Permanently delete from trash, empty trash | Confirmation dialog. For a column, it states how many tasks will be deleted with it |
 | Remove a member, change a member's role to Viewer, transfer ownership, leave a project | Confirmation dialog |
@@ -888,7 +903,8 @@ Until the trash exists (§8.8), deleting a task, column or tag is permanent and 
 
 - One column per screen width, with swiping between columns.
 - Cards are dragged with a long press anywhere on them, so dragging doesn't conflict with scrolling.
-- No controls that only appear on hover; touch targets are large enough.
+- No controls that only appear on hover. With a mouse, secondary controls of list items, such as remove buttons and drag handles (§8.3), may stay transparent until the item is hovered; they also appear while the item or the control has keyboard focus, and they always take up their space, so showing them never moves anything. On touch screens they are shown only where editing is chosen deliberately: in the tag and assignee sheets, and in the edit mode of the checklist and the attachments (§8.3).
+- Touch targets are large enough.
 - Dialogs become full-screen sheets.
 
 ### 13.6 Accessibility

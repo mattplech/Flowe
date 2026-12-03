@@ -576,9 +576,10 @@ Every text field has a maximum length (§5.5). The limits are constants on Domai
 |---|---|
 | Columns per project | 100 |
 | Tags per project | 200 |
+| Tags per task | 20 |
 | Assignees per task | 20 |
-| Checklist items per task | 200 |
-| Attachments per task | 100 |
+| Checklist items per task | 100 |
+| Attachments per task | 20 |
 | Tasks per project, not counting archived tasks | 10,000 by default, configurable (§14.5) |
 
 | Number | Range |
@@ -742,6 +743,7 @@ The design is described in [ADR 0009](adr/0009-soft-delete-and-trash.md).
 - **Purge:** an hourly job permanently deletes items deleted more than 30 days ago, cascading to their tasks, attachments and files (§8.8).
 - **Visibility:** who may see and restore what follows §8.8. It is applied in the trash query and the restore use cases.
 - **Undo** (§8.8) is the client calling the restore endpoint right after a delete.
+- **Removing a task's tags, assignees, checklist items and attachments** has an Undo of its own that never reaches the server: the client waits until the Undo popup runs out before it sends the removal ([ADR 0041](adr/0041-client-side-undo-for-removing-task-list-items.md)).
 - **Until the trash slice exists,** deleting is physical, needs confirmation, and works in the browser only (§8.11).
 - **Archive** (§8.9) is a separate mark, `archived_at`. The board query and column counts exclude archived tasks explicitly. It is *not* a global filter, because lookups by task key and the archive view must still find them.
 - **Projects** aren't soft-deleted: deletion is immediate and physical, the key is retired, and an audit entry is written (§7.1). **Users** are anonymized instead of deleted (§6.9).
