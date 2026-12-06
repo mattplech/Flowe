@@ -71,6 +71,18 @@
   background: var(--color-surface-raised);
 }
 
+/* The danger color with the text color of a primary button, which keeps its contrast in both themes. */
+.danger {
+  border-color: var(--color-danger);
+  background: var(--color-danger);
+  color: var(--color-on-primary);
+}
+
+.danger[data-hovered],
+.danger[data-pressed] {
+  filter: brightness(0.92);
+}
+
 /* Touch targets of at least 44 px (requirements §13.5). */
 @media (pointer: coarse) {
   .button {

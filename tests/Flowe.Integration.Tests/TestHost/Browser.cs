@@ -53,6 +53,37 @@ public sealed class Browser : IDisposable
         return await response.Content.ReadFromJsonAsync<JsonElement>(TestContext.Current.CancellationToken);
     }
 
+    public Task<HttpResponseMessage> GetBoardAsync(string project) =>
+        Http.GetAsync($"/api/v1/projects/{project}/board", TestContext.Current.CancellationToken);
+
+    /// <summary>A board the user can open, as the API describes it.</summary>
+    public async Task<JsonElement> ReadBoardAsync(string project)
+    {
+        using var response = await GetBoardAsync(project);
+        response.StatusCode.ShouldBe(System.Net.HttpStatusCode.OK);
+        return await response.Content.ReadFromJsonAsync<JsonElement>(TestContext.Current.CancellationToken);
+    }
+
+    public Task<HttpResponseMessage> TryAddColumnAsync(string project) =>
+        Http.PostAsync($"/api/v1/projects/{project}/columns", content: null, TestContext.Current.CancellationToken);
+
+    /// <summary>"Add column", returning the new column.</summary>
+    public async Task<JsonElement> AddColumnAsync(string project)
+    {
+        using var response = await TryAddColumnAsync(project);
+        response.StatusCode.ShouldBe(System.Net.HttpStatusCode.Created);
+        return await response.Content.ReadFromJsonAsync<JsonElement>(TestContext.Current.CancellationToken);
+    }
+
+    public Task<HttpResponseMessage> UpdateColumnAsync(string project, Guid columnId, object changes) =>
+        Http.PatchAsJsonAsync($"/api/v1/projects/{project}/columns/{columnId}", changes, TestContext.Current.CancellationToken);
+
+    public Task<HttpResponseMessage> MoveColumnAsync(string project, Guid columnId, Guid? after = null, Guid? before = null) =>
+        Http.PostAsJsonAsync($"/api/v1/projects/{project}/columns/{columnId}/move", new { after, before }, TestContext.Current.CancellationToken);
+
+    public Task<HttpResponseMessage> DeleteColumnAsync(string project, Guid columnId) =>
+        Http.DeleteAsync($"/api/v1/projects/{project}/columns/{columnId}", TestContext.Current.CancellationToken);
+
     public async Task<JsonElement> GetSessionAsync() =>
         await Http.GetFromJsonAsync<JsonElement>("/api/v1/session", TestContext.Current.CancellationToken);
 

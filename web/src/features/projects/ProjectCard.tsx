@@ -40,7 +40,7 @@ export function ProjectCard({
       <ProjectIdentity
         name={project.name}
         color={project.color}
-        href={`/p/${project.key}`}
+        projectKey={project.key}
         meta={
           <>
             <bdi>{owner}</bdi> · {count(project.taskCount, 'task')}

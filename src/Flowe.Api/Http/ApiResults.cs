@@ -32,7 +32,8 @@ internal static class ApiResults
             status,
             error.Code,
             error.FieldErrors,
-            TraceIdOf(http));
+            TraceIdOf(http),
+            error.Current);
         return Results.Json(problem, options: null, contentType: ProblemContentType, statusCode: status);
     }
 
@@ -45,7 +46,8 @@ internal static class ApiResults
         ErrorKind.Validation => StatusCodes.Status400BadRequest,
         ErrorKind.Unauthenticated => StatusCodes.Status401Unauthorized,
         ErrorKind.Forbidden or ErrorKind.ChannelNotAllowed => StatusCodes.Status403Forbidden,
-        ErrorKind.Conflict => StatusCodes.Status409Conflict,
+        ErrorKind.NotFound => StatusCodes.Status404NotFound,
+        ErrorKind.Conflict or ErrorKind.ConcurrencyConflict => StatusCodes.Status409Conflict,
         ErrorKind.RateLimited => StatusCodes.Status429TooManyRequests,
         ErrorKind.Busy => StatusCodes.Status503ServiceUnavailable,
         ErrorKind.Unexpected => StatusCodes.Status500InternalServerError,

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 using System.Text.Json.Nodes;
+using System.Text.Json.Serialization.Metadata;
 using Flowe.Api.Authentication;
 using Flowe.Api.Http;
 using Flowe.Application.Common.Results;
@@ -78,12 +79,15 @@ internal static class FloweOpenApi
                 schema.Format = "date-time";
             }
 
-            MarkNonNullablePropertiesRequired(schema);
+            MarkNonNullablePropertiesRequired(schema, context.JsonTypeInfo);
             if (context.JsonTypeInfo.Type == typeof(ApiProblem)
                 && schema.Properties?.TryGetValue("code", out var code) == true
                 && code is OpenApiSchema codeSchema)
             {
                 codeSchema.Enum = [.. Errors.All.Select(error => (JsonNode)JsonValue.Create(error.Code))];
+
+                // Any entity, present only in conflicts.
+                schema.Required?.Remove("current");
             }
 
             return Task.CompletedTask;
@@ -94,17 +98,25 @@ internal static class FloweOpenApi
     /// Records list every property in their constructor, so only properties that may be null may
     /// be missing. Without this, the generated TypeScript types would mark every field optional.
     /// </summary>
-    private static void MarkNonNullablePropertiesRequired(OpenApiSchema schema)
+    private static void MarkNonNullablePropertiesRequired(OpenApiSchema schema, JsonTypeInfo typeInfo)
     {
+        // Nullable value types, such as optional enumerations, become references the type doesn't show.
+        var nullableValues = typeInfo.Properties
+            .Where(property => Nullable.GetUnderlyingType(property.PropertyType) is not null)
+            .Select(property => property.Name)
+            .ToHashSet(StringComparer.Ordinal);
+
         if (schema.Properties is null)
         {
             return;
         }
 
         schema.Required = new HashSet<string>(schema.Properties
-            .Where(property => property.Value.Type is not { } type || !type.HasFlag(JsonSchemaType.Null))
+            .Where(property => !nullableValues.Contains(property.Key) && !IsNullable(property.Value))
             .Select(property => property.Key));
     }
+
+    private static bool IsNullable(IOpenApiSchema schema) => schema.Type is { } type && type.HasFlag(JsonSchemaType.Null);
 
     /// <summary>
     /// Descriptions come from XML comments, whose line breaks follow the platform that builds. The

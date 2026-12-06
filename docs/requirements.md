@@ -499,7 +499,7 @@ There are three access channels. The channel of a request is determined by the c
   - The error only says "This key isn't available", without revealing which project uses it.
   - This check deliberately reveals that *some* project uses or used a key. That's acceptable because it reveals nothing else, but the check is rate-limited per user so it can't be used to list all keys.
 - **Creation dialog:** name, project key, description, color, icon and project tags **[Should]**. Project tags added there are saved with the project when it's created.
-- New projects start with three columns: "To Do", "In Progress" and "Done", which is the project's done column (§8.2).
+- New projects start with three columns: "To Do" (blue), "In Progress" (amber) and "Done", which is the project's done column (§8.2).
 - **Project settings:** opened from the board's options menu (§8.1) and the project card's options menu (§13.8), for users with ManageProject or ManageTags. Each section is shown only with its permission:
   - name, description, color and icon (ManageProject); the project key is shown but can't be changed;
   - project tags **[Should]** (ManageProject);
@@ -507,7 +507,7 @@ There are three access channels. The channel of a request is determined by the c
   - a "Danger zone" with ownership transfer and project deletion (ManageProject).
 
   A user with ManageTags but not ManageProject, such as a Member, therefore sees only the task tags.
-- **Project details** (View): a read-only dialog over the board at `/p/{key}?details`, opened from "Project details" in the board's options menu (§8.1). It shows the project's icon in its color, name and key, project tags **[Should]**, the full description rendered from Markdown, the Owner, the members (count and avatars, linking to the Members dialog), the number of tasks, when and by whom the project was created, and when anything in it last changed. Users who can open the project settings also see a "Project settings" button there.
+- **Project details** (View): a read-only dialog over the board at `/p/{key}?details`, opened by the project's icon and name in the board header, or from "Project details" in the board's options menu (§8.1). It shows the project's icon in its color, name and key, project tags **[Should]**, the full description rendered from Markdown, the Owner, the members (count and avatars, linking to the Members dialog), the number of tasks, when and by whom the project was created, and when anything in it last changed. Users who can open the project settings also see a "Project settings" button there.
 - **Ownership transfer** (ManageProject): the Owner picks another member, who becomes Owner; the previous Owner becomes Admin. Requires confirmation.
 - **Deletion** (ManageProject or ManageAllProjects): permanent and immediate, without trash. The user confirms by typing the project name. Removes all content, including trash, files and the project's activity log. Browser only (§6.10). Recorded in the audit log.
 
@@ -563,15 +563,20 @@ Rank: Owner > Admin > Member > Viewer.
 ### 8.1 Layout
 
 - Columns side by side, scrolling horizontally. Each column scrolls vertically.
+- The done column (§8.2) is pinned to the right edge of the board, outside the columns that scroll, so it stays in view. Its header has a button that collapses it into a narrow strip at the right edge, showing its name and task count, and expands it again. Each browser remembers whether it is collapsed; the setting isn't stored on the server. On phones, where one column fills the screen (§13.5), the done column is simply the last one, and isn't collapsed.
+- The board fills the window below the board header, and its columns end above the bottom of the window, so they never scroll out of view with the page. On desktops the footer stays in view below the board; on phones it follows below the window's bottom edge.
 - Board header: project name and key, presence avatars **[Should]**, filters **[Should]**, buttons for Members, Trash **[Should]**, Archive **[Should]** and Activity, and an options menu ("…") at the top right with "Project details" and "Project settings" (§7.1). Each button and menu item is shown only with the required permission.
-- Column header: name, task count, WIP limit warning **[Should]**, personal sort menu, column menu (ManageColumns).
-- Each column has an "Add task" control (CreateTask), which opens the create-task dialog (§8.3). The board ends with "Add column" (ManageColumns).
+- Column header: the column's color (§8.2), name, task count, WIP limit warning **[Should]**, personal sort menu, column menu (ManageColumns).
+- Each column has an "Add task" control (CreateTask), which opens the create-task dialog (§8.3). The columns that scroll end with "Add column" (ManageColumns), a narrow full-height button just before the pinned done column; on phones it is also a "+" at the end of the column tabs (§13.5), before the done column's tab.
+- The project's icon and name in the board header are one button that opens Project details (§7.1); a screen reader announces it as "Project details" with the project's name. The project key and the favorite star beside the name aren't part of it.
+- The board header doesn't show the project's description; it is shown in Project details (§7.1).
 
 ### 8.2 Columns
 
-- Create, rename, reorder by dragging the column header, configure and delete (ManageColumns).
+- Create, rename, recolor, reorder by dragging the column header, configure and delete (ManageColumns).
+- **Color:** every column has a color from the tag palette (§8.6), shown as a dot before its name. A column added with "Add column" is slate. The done column is always green: it shows a check instead of the dot and is tinted green, and its color can't be changed.
 - **Adding a column:** "Add column" creates a column at once, without asking for a name. It gets the placeholder name "Column N", with the smallest N from 1 up that no column of the project uses (case-insensitive), and is placed last before the done column. It is renamed and configured afterwards in its column menu.
-- **Column menu** ("…" in the column header, ManageColumns): the column's name and its settings, edited in the menu, and Delete. The done column's menu has no Delete.
+- **Column menu** ("…" in the column header, ManageColumns): "Rename column", which turns the name in the header into a field (Enter or leaving the field saves, Esc cancels); with a mouse, double-clicking the name does the same; "Change color", which opens the palette; "Move left" and "Move right", which move the column one place and are the keyboard's way to reorder columns (§13.6); the column's settings, as they arrive (WIP limit **[Should]**); and "Delete column". The first column has no "Move left", and the last column before the done column no "Move right". The done column's menu has only "Rename column" and its settings.
 - Column names are unique within a project (case-insensitive). Creating or renaming a column with the name of a column in the trash is refused with a message that offers to restore that column.
 - **Done column:** every project has exactly one, created with the project as "Done" (§7.1). Tasks in it are completed and are never shown as overdue. It can be renamed and configured like any other column, but it can't be deleted, and it is always the last column on the board: its header can't be dragged, and no column can be moved after it. "Completed at" changes only when a task moves into or out of the done column (table below).
 - **WIP limit [Should]:** an optional maximum number of tasks. Exceeding it shows a warning on the column but doesn't block anything.
@@ -637,7 +642,7 @@ Rank: Owner > Admin > Member > Viewer.
 - **Checklist and attachments on phones:** checklist items are ticked by tapping them, and attachments open when tapped. An "Edit" button on the heading of each list shows the remove buttons of all its items, and the drag handles of checklist items; "Done" hides them again.
 - **Undo for removals:** removing a tag, assignee, checklist item or attachment hides it at once and shows a popup with "Undo" and a line that shrinks to show the time left, 5 seconds. The countdown pauses while the popup is hovered or has keyboard focus. The removal is sent to the server only when the time runs out, so "Undo" just cancels it, and until then other users still see the item. Each removal gets its own popup; at most three are shown, and a fourth sends the oldest at once. Leaving the page or signing out sends pending removals immediately.
 - **Description:** shown in full, in an area that grows with the text up to a maximum height and then scrolls independently of the rest of the dialog. A long description never pushes the other fields out of reach, which matters most on phones.
-- **Markdown editor:** a plain text area with a Preview tab and a toolbar whose buttons insert Markdown: bold, italic, heading, bulleted list, numbered list, checklist, link and code. Each button also has its usual keyboard shortcut, e.g. Ctrl/⌘+B for bold. On phones the toolbar isn't part of the field: while the text area has focus, it sits above the on-screen keyboard, scrolls sideways, and ends with "Done", which closes the keyboard. In edit mode on phones, "Cancel" and "Save" are in the sheet's header.
+- **Markdown editor:** a plain text area with a Preview tab and a toolbar whose buttons insert Markdown: bold, italic, heading, bulleted list, numbered list, checklist, link and code. Each button also has its usual keyboard shortcut, e.g. Ctrl/⌘+B for bold. On phones the toolbar isn't part of the field: while the text area has focus and the on-screen keyboard is open, it sits above the keyboard, scrolls sideways, and ends with "Done", which closes the keyboard. In edit mode on phones, "Cancel" and "Save" are in the sheet's header.
 - **Long lists:** checklist items, attachments, tags, assignees and the history each have a maximum height, so a task with many of them doesn't lengthen the dialog much. Beyond it the list scrolls on its own, and its heading shows how many items it holds. The dialog is designed for the maximum counts (§5.5).
 - Tasks are moved only on the board. The dialog shows the task's column but doesn't change it.
 - Buttons and controls the user's permissions don't allow are hidden, so a Viewer sees the task read-only.
@@ -763,7 +768,7 @@ Until the trash exists (§8.8), deleting a task, column or tag is permanent and 
 ### 9.1 Concurrent edits
 
 - Saving fields of a task, column, tag or project that someone else changed since they were loaded is rejected (optimistic concurrency). The user sees the other change and chooses whether to reload or overwrite.
-- Conflict detection covers every field that isn't a list: a task's title, description, priority and due date; a column's name and WIP limit; a tag's name and color; a project's name and description. It also covers the text of a checklist item, which can be edited like a field.
+- Conflict detection covers every field that isn't a list: a task's title, description, priority and due date; a column's name, color and WIP limit; a tag's name and color; a project's name and description. It also covers the text of a checklist item, which can be edited like a field.
 - Moves never cause a conflict: moving or reordering a task or column doesn't count as a change to its fields.
 - Adding or removing tags, assignees, checklist items and attachments, ticking a checklist item done or not done, and reordering checklist items never cause a conflict. When two users add different tags at the same time, both are kept. Items are removed by their identity, so a user can only remove an item they have seen.
 - **[Should]** If a task that's open in the detail dialog is changed by someone else, the dialog shows a notice (needs live updates, §9.2).
@@ -894,6 +899,7 @@ Until the trash exists (§8.8), deleting a task, column or tag is permanent and 
 
 ### 13.2 Header, navigation and footer
 
+- **Position:** the header stays at the top of the window while the page scrolls. On phones it moves out of view while the page scrolls down, to leave the small screen to the page, and comes back as soon as the page scrolls up, at the top of the page, or when something in it gets keyboard focus.
 - **Left:** the navigation menu button and the Flowe logo, which leads to the home page (§13.8). The menu button opens a panel with:
   - project search (by name or key),
   - the projects the user is a member of, their favorites **[Should]** first (§13.8),
@@ -922,7 +928,7 @@ Until the trash exists (§8.8), deleting a task, column or tag is permanent and 
 
 ### 13.5 Phones and touch
 
-- One column per screen width, with swiping between columns.
+- One column per screen width, with swiping between columns. The next column peeks in at the screen's edge, which shows that the board scrolls sideways. A column comes to rest between its neighbours: the first column at the left edge, the done column at the right edge, and every other column in the centre, with a neighbour peeking in on each side. "Add column" follows the last column before the done column, and the two scroll as one: from the centred column, the board scrolls freely until the button is in view. Beside the done column, the button slides beneath the last column, which peeks in as any neighbour does, and swiping back from the done column comes to rest on that column, centred. Above the board, a row of column tabs, each with the column's name and task count, shows which column is in view; tapping a tab scrolls the board to its column. The done column's tab is the last one, in green.
 - Cards are dragged with a long press anywhere on them, so dragging doesn't conflict with scrolling.
 - No controls that only appear on hover. With a mouse, secondary controls of list items, such as remove buttons and drag handles (§8.3), may stay transparent until the item is hovered; they also appear while the item or the control has keyboard focus, and they always take up their space, so showing them never moves anything. On touch screens they are shown only where editing is chosen deliberately: in the tag and assignee sheets, and in the edit mode of the checklist and the attachments (§8.3).
 - Touch targets are large enough.

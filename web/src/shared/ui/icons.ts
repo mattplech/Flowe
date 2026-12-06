@@ -7,6 +7,8 @@
  * `currentColor`.
  */
 export {
+  ArrowLeft as ArrowLeftIcon,
+  ArrowRight as ArrowRightIcon,
   ArrowUpDown as SortIcon,
   Check as CheckIcon,
   CircleAlert as AlertIcon,
@@ -20,15 +22,20 @@ export {
   ChevronDown as ChevronDownIcon,
   ChevronLeft as ChevronLeftIcon,
   ChevronRight as ChevronRightIcon,
+  ChevronsLeft as ExpandIcon,
+  ChevronsRight as CollapseIcon,
   Clock as ClockIcon,
   Ellipsis as MoreIcon,
   Eye as ShowIcon,
   EyeOff as HideIcon,
   Inbox as InboxIcon,
   Menu as MenuIcon,
+  Palette as PaletteIcon,
+  Pencil as PencilIcon,
   Plus as PlusIcon,
   Search as SearchIcon,
   Star as StarIcon,
+  Trash2 as TrashIcon,
   type LucideProps as IconProps,
 } from 'lucide-react';
 

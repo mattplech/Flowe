@@ -2,6 +2,12 @@
 // Do not make direct changes to the file; run `npm run api:generate` instead.
 
 export const limits = {
+  "ColumnChanges": {
+    "name": {
+      "minLength": 1,
+      "maxLength": 50
+    }
+  },
   "CompleteSetup": {
     "username": {
       "minLength": 3,

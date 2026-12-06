@@ -17,6 +17,11 @@ public sealed class RateLimitOptions
     [Range(0.01, 10_000)]
     public double WritesPerSecond { get; init; } = 3;
 
+    /// <summary>Board loads per user and minute (architecture: Rate limiting).</summary>
+    [ConfigurationKeyName("FLOWE_RATE_LIMIT_BOARD_LOADS_PER_MINUTE")]
+    [Range(1, 100_000)]
+    public int BoardLoadsPerMinute { get; init; } = 60;
+
     /// <summary>Project key checks per user and minute (requirements §7.1).</summary>
     [ConfigurationKeyName("FLOWE_RATE_LIMIT_PROJECT_KEY_CHECKS_PER_MINUTE")]
     [Range(1, 100_000)]

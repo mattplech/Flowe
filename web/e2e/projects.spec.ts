@@ -2,17 +2,15 @@
 
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test } from '@playwright/test';
+import { collectConsoleErrors } from './consoleErrors';
 import { signIn, superAdmin } from './superAdmin';
 
 const welcome = `Welcome back, ${superAdmin.displayName}.`;
 
-test('a user creates a project, which appears among all projects', async ({ page }, testInfo) => {
-  const consoleErrors: string[] = [];
-  page.on('console', (message) => {
-    if (message.type() === 'error') {
-      consoleErrors.push(message.text());
-    }
-  });
+test('a user creates a project, whose board opens and which appears among all projects', async ({
+  page,
+}, testInfo) => {
+  const consoleErrors = collectConsoleErrors(page);
   // Every browser of the run creates its own project in the one database; keys never repeat.
   const name = `Launch Plan ${testInfo.project.name} ${String(Date.now())}`;
 
@@ -33,15 +31,18 @@ test('a user creates a project, which appears among all projects', async ({ page
   await expect(rose).toBeChecked();
   await dialog.getByRole('button', { name: 'Create project' }).click();
 
+  // The new project's board opens; its card is among all projects on the home page.
   await expect(dialog).toBeHidden();
+  await expect(page).toHaveURL(new RegExp(`/p/${key}$`));
+  await expect(page.getByRole('heading', { level: 1, name })).toBeVisible();
+  await page.goto('/');
   const card = page.getByRole('region', { name: 'All projects' }).getByRole('article').filter({
     hasText: name,
   });
   await expect(card).toBeVisible();
   await expect(card.getByText('You · 0 tasks')).toBeVisible();
   await expect(card.getByRole('link', { name })).toHaveAttribute('href', `/p/${key}`);
-  // The sign-in page asks for the session first, which answers 401 before signing in.
-  expect(consoleErrors.filter((error) => !error.includes('401'))).toEqual([]);
+  expect(consoleErrors).toEqual([]);
 });
 
 test('the new project dialog has no accessibility violations', async ({ page }) => {

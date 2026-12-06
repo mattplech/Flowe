@@ -1,18 +1,22 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 using Flowe.Application.Common.RateLimiting;
+using Flowe.Domain.Projects;
 
 namespace Flowe.Application.Common.Authorization;
 
 /// <summary>
 /// How an operation is authorized, declared on its handler (ADR 0003): its category and, as the
-/// operations that need them arrive, the permission and re-authentication.
+/// operations that need them arrive, re-authentication. Project operations name their permission.
 /// </summary>
 public sealed record OperationPolicy
 {
     private OperationPolicy(OperationCategory category) => Category = category;
 
     public OperationCategory Category { get; }
+
+    /// <summary>The project permission a project request needs (requirements §7.2); none for other kinds.</summary>
+    public ProjectPermission? Permission { get; private init; }
 
     /// <summary>
     /// The per-user limits a request counts against, such as board loads, in the order they are
@@ -31,6 +35,10 @@ public sealed record OperationPolicy
         category is OperationCategory.Anonymous or OperationCategory.Internal
             ? throw new ArgumentOutOfRangeException(nameof(category), category, "A user request needs an actor's category.")
             : new OperationPolicy(category);
+
+    /// <summary>For <c>IProjectRequest</c>s: the permission the actor needs in the project, in a category a user's channel can allow.</summary>
+    public static OperationPolicy Project(ProjectPermission permission, OperationCategory category) =>
+        User(category) with { Permission = permission };
 
     /// <summary>For <c>IInternalRequest</c>s, which only the System actor runs.</summary>
     public static OperationPolicy Internal() => new(OperationCategory.Internal);

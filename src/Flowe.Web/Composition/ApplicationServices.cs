@@ -46,6 +46,8 @@ internal static class ApplicationServices
         services.AddSingleton(PolicyRegistry.FromAssembly(Pipeline.Assembly));
         services.AddScoped<ActorContext>();
         services.AddScoped<IActorContext>(serviceProvider => serviceProvider.GetRequiredService<ActorContext>());
+        services.AddScoped<ProjectAccessContext>();
+        services.AddScoped<RequestAuthorization>();
         services.AddSingleton<SetupMode>();
         services.AddScoped<SetupStartup>();
         services.AddScoped<SessionAuthenticator>();

@@ -4,7 +4,7 @@ Instructions for AI coding agents working on the Flowe repository. Human contrib
 
 ## Current state
 
-Delivery step 2, the skeleton ([Delivery plan](docs/architecture.md#31-delivery-plan)), is complete. Step 3, the first demo, is in progress: projects and the home page are done; the board, columns, tasks and drag and drop come next.
+Delivery step 2, the skeleton ([Delivery plan](docs/architecture.md#31-delivery-plan)), is complete. Step 3, the first demo, is in progress: projects, the home page, the board and its columns are done; tasks and drag and drop come next.
 
 - **Done: structure and startup.** Six projects with their references, analyzers and banned APIs; central package management; Docker, Compose, CI, CodeQL and Dependabot; database startup with the owner and runtime roles ([ADR 0032](docs/adr/0032-runtime-database-role-named-after-the-database.md)); the development-password check ([ADR 0033](docs/adr/0033-development-database-passwords-only-for-local-use.md)); `/health`.
 - **Done: the application core.** Requests and handlers with policies; the pipeline (logging → rate limiting → authorization → validation → transaction); the error catalog; actor and request context; the unit of work with domain events, row locks and the lock-order check; the audit and activity log recorders; the job scheduler with the credential cleanup job.
@@ -14,6 +14,7 @@ Delivery step 2, the skeleton ([Delivery plan](docs/architecture.md#31-delivery-
 - **Done: the home page's layout** (§13.8) in `web/src/features/projects`: greeting, invitation and recent rows (hidden while empty, scrolling sideways), and "All projects" with filter tabs, filter field, sort and the card grid (at most four columns, cards between a minimum and a maximum width). It gets its data as props; `HomePage` supplies the user's projects from the API. The page widens with the window up to 1760 px of content, beyond the design's 1440 px frame.
 - **Done: tests.** Domain, Application, architecture and integration tests; the authorization rule tables and the operation declaration table; Vitest, including the token contrast test, tag fitting, project filtering and the home page; Playwright for setup, sign-in and accessibility on six browser, device and theme combinations, failing on any Content Security Policy violation.
 - **Done: projects** (step 3): the `Project` and `Column` aggregates with project roles as rows, project keys generated from the name and never reused, the project limit, ordering keys (`OrderKey`, checked against `tests/shared/order-keys.json`), the activity log's project reference and each project's last change time ([ADR 0042](docs/adr/0042-project-last-change-time-in-its-own-row.md)); the endpoints to list one's projects, create a project and check a key, with timestamps in the user's time zone; the create-project dialog with the Markdown editor (toolbar, shortcuts, preview, the phone's toolbar above the keyboard) and the color picker in `web/src/shared/ui`.
+- **Done: the board and columns** (step 3): project requests (`IProjectRequest` with a `ProjectLocator`), whose project access is resolved from the membership's role, with 404 for projects the user can't view and 403 for a missing permission; the permission table in the authorization rule tests. Column colors; `ProjectColumns` for "Column N", the column limit, unique names and placement before the done column; the done column always green, last and undeletable. The board endpoint and the column endpoints (add, rename and recolor with `version` and `concurrency.conflict`, move, delete, which is destructive and browser-only until the trash). The board page in `web/src/features/board` with the pinned, collapsible done column, the column menu, "Add column", the delete confirmation and the phone's column tabs; renaming by double-clicking a column's name; the board filling the window (`data-fills-viewport` on the page, sized by the app shell); project cards and new projects open the board.
 - **Done: the drag-and-drop prototype** in [prototypes/dnd/](prototypes/dnd/README.md), measured on the desktop and on a phone. [ADR 0039](docs/adr/0039-drag-and-drop-settled-by-the-prototype.md) records the outcome: `@dnd-kit/core`, columns that position their cards absolutely, a threshold of 50 cards, dragging by the whole card and swinging from the grab point. Step 3 builds the board on it.
 - `Flowe.Mcp` contains no code yet.
 
@@ -21,10 +22,10 @@ Delivery step 2, the skeleton ([Delivery plan](docs/architecture.md#31-delivery-
 
 Controls of the design whose features come later are shown but disabled, or hidden, until then:
 
-- **Step 3:** project cards link to `/p/{key}` with a plain link, and creating a project stays on the home page, until the board route exists; the task count is 0 until tasks exist.
-- **Step 4:** the navigation menu button (disabled now) and project invitations on the home page.
-- **Step 5:** project tags, favorites and recent projects; the card's options button (disabled now) with project settings.
-- **Step 6:** "N online" on project cards. **Step 10:** "tasks due this week" in the greeting, with My tasks.
+- **Step 3:** tasks, "Add task" and the task counts (0 until tasks exist); dragging columns by their header, with the cards.
+- **Step 4:** the navigation menu button (disabled now) and project invitations on the home page; on the board, the member avatars, Invite, the options menu with Project details and Project settings, and the project's icon and name as the button that opens Project details.
+- **Step 5:** project tags, favorites and recent projects; the card's options button (disabled now) with project settings; the board's star (disabled now) and the columns' sort menus; Reload and Overwrite for conflicts.
+- **Step 6:** "N online" on project cards, and "Live" and presence on the board. **Step 8:** a Super Admin's access to projects they aren't a member of (`AccessProjectContent`). **Step 10:** "tasks due this week" in the greeting, with My tasks; board filters and WIP limits.
 - **Nice-to-haves:** the command palette behind the header's search field (disabled now), project icons, and the list view of "All projects" once it is designed.
 
 ## Where things are

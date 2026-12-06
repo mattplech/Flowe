@@ -6,6 +6,8 @@ using Flowe.Api.Authentication;
 using Flowe.Api.Http;
 using Flowe.Api.OpenApi;
 using Flowe.Api.Transport;
+using Flowe.Api.V1.Boards;
+using Flowe.Api.V1.Columns;
 using Flowe.Api.V1.Projects;
 using Flowe.Api.V1.Setup;
 using Flowe.Application.Common.Actors;
@@ -109,6 +111,8 @@ public static class ApiServiceCollectionExtensions
         var version1 = endpoints.MapGroup(ApiPaths.Version1);
         version1.MapSetupEndpoints();
         version1.MapProjectEndpoints();
+        version1.MapBoardEndpoints();
+        version1.MapColumnEndpoints();
         version1.MapSessionEndpoints();
 
         // Requires a signed-in user like the rest of the API (requirements §4.3).

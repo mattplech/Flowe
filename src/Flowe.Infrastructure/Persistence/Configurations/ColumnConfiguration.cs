@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 using Flowe.Domain.Columns;
+using Flowe.Domain.Common;
 using Flowe.Domain.Ordering;
 using Flowe.Domain.Projects;
 using Microsoft.EntityFrameworkCore;
@@ -24,6 +25,9 @@ internal sealed class ColumnConfiguration : IEntityTypeConfiguration<Column>
         builder.Property<string>(NameKey)
             .HasMaxLength(ColumnName.MaxLength)
             .HasComputedColumnSql("lower(name)", stored: true);
+        builder.Property(column => column.Color)
+            .HasConversion<SnakeCaseEnumConverter<PaletteColor>>()
+            .HasMaxLength(SnakeCaseEnumConverter<PaletteColor>.MaxLength);
 
         // Byte-wise, like the code compares keys (architecture: Ordering algorithm).
         builder.Property(column => column.OrderKey)

@@ -2,7 +2,6 @@
 
 import clsx from 'clsx';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { createPortal } from 'react-dom';
 import { FieldError, Label, TextArea, TextField, Toolbar } from 'react-aria-components';
 import { FilterTabs } from './FilterTabs';
 import { BulletedListIcon, ChecklistIcon, CodeIcon, LinkIcon, NumberedListIcon } from './icons';
@@ -53,8 +52,8 @@ export interface MarkdownEditorProps {
 /**
  * A Markdown field (requirements §8.3, ADR 0022): a plain text area with a Preview tab and a
  * toolbar whose buttons insert Markdown, each with its usual keyboard shortcut. On phones the
- * toolbar isn't part of the field: while the text area has focus, it sits above the on-screen
- * keyboard, scrolls sideways and ends with "Done", which closes the keyboard.
+ * toolbar isn't part of the field: while the text area has focus and the on-screen keyboard is
+ * open, it sits above the keyboard, scrolls sideways and ends with "Done", which closes the keyboard.
  */
 export function MarkdownEditor({
   label,
@@ -201,7 +200,13 @@ function MarkdownToolbar({
   );
 }
 
-/** The phone's toolbar, docked above the on-screen keyboard, which the visual viewport leaves room for. */
+/**
+ * The phone's toolbar, docked above the on-screen keyboard, which the visual viewport leaves room
+ * for. It shows only while the keyboard is open: closing the keyboard with the phone's own button
+ * leaves the text area focused, and the toolbar would then cover the dialog's footer. It isn't
+ * portaled out of the field: a modal dialog makes everything outside it inert, so taps on it would
+ * reach whatever is behind it instead.
+ */
 function KeyboardToolbar({
   label,
   onCommand,
@@ -211,9 +216,12 @@ function KeyboardToolbar({
   onCommand: (command: MarkdownCommand) => void;
   onDone: () => void;
 }) {
-  const keyboardHeight = useKeyboardHeight();
-  return createPortal(
-    <div className={clsx(styles.docked)} style={{ bottom: keyboardHeight }}>
+  const keyboard = useOnScreenKeyboard();
+  if (!keyboard.open) {
+    return null;
+  }
+  return (
+    <div className={clsx(styles.docked)} style={{ bottom: keyboard.bottom }}>
       <MarkdownToolbar label={label} onCommand={onCommand} className={clsx(styles.dockedTools)}>
         <button
           type="button"
@@ -226,21 +234,38 @@ function KeyboardToolbar({
           Done
         </button>
       </MarkdownToolbar>
-    </div>,
-    document.body,
+    </div>
   );
 }
 
-/** How much of the layout viewport the on-screen keyboard covers. */
-function useKeyboardHeight(): number {
-  const [height, setHeight] = useState(0);
+/** Less than this is a browser's bar or rounding, not an on-screen keyboard (CSS pixels). */
+const minKeyboardHeight = 100;
+
+interface OnScreenKeyboard {
+  open: boolean;
+  /** How far above the layout viewport's bottom the visible area ends, which is where the keyboard starts. */
+  bottom: number;
+}
+
+/**
+ * Whether the on-screen keyboard is open, measured from the visual viewport. The page's viewport
+ * meta tag asks every browser to shrink only the visual viewport for the keyboard
+ * (`interactive-widget=resizes-visual`), so the layout viewport keeps its height. Multiplying by
+ * the scale keeps pinch zoom from looking like a keyboard.
+ */
+function useOnScreenKeyboard(): OnScreenKeyboard {
+  const [keyboard, setKeyboard] = useState<OnScreenKeyboard>({ open: false, bottom: 0 });
   useEffect(() => {
     const viewport = globalThis.visualViewport;
     if (viewport === null) {
       return;
     }
     const update = () => {
-      setHeight(Math.max(0, globalThis.innerHeight - viewport.height - viewport.offsetTop));
+      const layoutHeight = globalThis.innerHeight;
+      setKeyboard({
+        open: layoutHeight - viewport.height * viewport.scale >= minKeyboardHeight,
+        bottom: Math.max(0, layoutHeight - viewport.height - viewport.offsetTop),
+      });
     };
     update();
     viewport.addEventListener('resize', update);
@@ -250,5 +275,5 @@ function useKeyboardHeight(): number {
       viewport.removeEventListener('scroll', update);
     };
   }, []);
-  return height;
+  return keyboard;
 }

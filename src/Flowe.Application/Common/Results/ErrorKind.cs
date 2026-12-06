@@ -12,7 +12,11 @@ public enum ErrorKind
     Unauthenticated,
     Forbidden,
     ChannelNotAllowed,
+    NotFound,
     Conflict,
+
+    /// <summary>A field edit made on an older version (requirements §9.1); the error carries the current state.</summary>
+    ConcurrencyConflict,
     RateLimited,
     Busy,
 

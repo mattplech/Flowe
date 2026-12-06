@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Infrastructure;
+using Microsoft.EntityFrameworkCore.Migrations;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using Npgsql;
@@ -33,6 +35,11 @@ internal sealed partial class DatabaseInitializer(
             await WaitForDatabaseAsync(owner, cancellationToken);
 
             await using var ownerContext = new FloweDbContext(FloweDbContext.CreateOptions(owner));
+            // EF reads the migrations history before it creates the history table. On an empty
+            // database that query fails; EF ignores the failure, but PostgreSQL logs it as
+            // "relation "__EFMigrationsHistory" does not exist". Creating the table first, with
+            // EF's own CREATE TABLE IF NOT EXISTS, keeps the database log free of that error.
+            await ownerContext.GetService<IHistoryRepository>().CreateIfNotExistsAsync(cancellationToken);
             await ownerContext.Database.MigrateAsync(cancellationToken);
             await RuntimeRole.SetUpAsync(ownerContext, runtimeRole, runtimePassword, cancellationToken);
         }

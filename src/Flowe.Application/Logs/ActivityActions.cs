@@ -6,4 +6,14 @@ namespace Flowe.Application.Logs;
 public static class ActivityActions
 {
     public const string ProjectCreated = "project.created";
+
+    public const string ColumnCreated = "column.created";
+
+    public const string ColumnRenamed = "column.renamed";
+
+    public const string ColumnRecolored = "column.recolored";
+
+    public const string ColumnMoved = "column.moved";
+
+    public const string ColumnDeleted = "column.deleted";
 }

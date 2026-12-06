@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+import { Link } from '@tanstack/react-router';
 import clsx from 'clsx';
 import type { ReactNode } from 'react';
 import { accentClass, ProjectIcon, type AccentName } from '../../shared/ui';
@@ -14,14 +15,14 @@ export function ProjectIdentity({
   color,
   meta,
   actions,
-  href,
+  projectKey,
 }: {
   name: string;
   color: AccentName;
   meta: ReactNode;
   actions?: ReactNode;
-  /** Where the name leads; the whole card is the link's target area. */
-  href?: string;
+  /** The project whose board the name opens; the whole card is the link's target area. */
+  projectKey?: string;
 }) {
   return (
     <div className={styles.identity}>
@@ -30,12 +31,12 @@ export function ProjectIdentity({
       </span>
       <div className={styles.text}>
         <h3 className={styles.name}>
-          {href === undefined ? (
+          {projectKey === undefined ? (
             <bdi>{name}</bdi>
           ) : (
-            <a href={href} className={styles.link}>
+            <Link to="/p/$key" params={{ key: projectKey }} className={styles.link}>
               <bdi>{name}</bdi>
-            </a>
+            </Link>
           )}
         </h3>
         <p className={styles.meta}>{meta}</p>

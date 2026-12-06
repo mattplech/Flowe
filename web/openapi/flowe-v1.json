@@ -348,6 +348,513 @@
         }
       }
     },
+    "/api/v1/projects/{project}/board": {
+      "get": {
+        "tags": [
+          "Boards"
+        ],
+        "summary": "A project's board: the project, its columns in board order and the user's permissions.",
+        "description": "The project is named by its key or its ID. Rate-limited per user: 60 board loads a minute by default.",
+        "operationId": "GetBoard",
+        "parameters": [
+          {
+            "name": "project",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Board"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/projects/{project}/columns": {
+      "post": {
+        "tags": [
+          "Columns"
+        ],
+        "summary": "Adds a slate column named \"Column N\", with the smallest unused N, last before the done column.",
+        "operationId": "CreateColumn",
+        "parameters": [
+          {
+            "name": "project",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BoardColumn"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/projects/{project}/columns/{columnId}": {
+      "patch": {
+        "tags": [
+          "Columns"
+        ],
+        "summary": "Renames or recolors a column; a field left out stays as it is.",
+        "description": "With version, an edit of a column changed since is refused with 409 concurrency.conflict, whose current field holds the column as it is now.",
+        "operationId": "UpdateColumn",
+        "parameters": [
+          {
+            "name": "project",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "columnId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ColumnChanges"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BoardColumn"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Columns"
+        ],
+        "summary": "Deletes a column for good. The done column can't be deleted.",
+        "description": "Available in the browser only, until deleted columns go to the trash.",
+        "operationId": "DeleteColumn",
+        "parameters": [
+          {
+            "name": "project",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "columnId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/projects/{project}/columns/{columnId}/move": {
+      "post": {
+        "tags": [
+          "Columns"
+        ],
+        "summary": "Moves a column right after another, or right before another, or last before the done column.",
+        "description": "A neighbour that is no longer a column of the project is ignored. The done column doesn't move, and no column goes after it.",
+        "operationId": "MoveColumn",
+        "parameters": [
+          {
+            "name": "project",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "columnId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MoveColumnBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BoardColumn"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/auth/sign-in": {
       "post": {
         "tags": [
@@ -569,12 +1076,21 @@
               "auth.unauthenticated",
               "auth.sign_in_failed",
               "access.channel_not_allowed",
+              "access.forbidden",
               "csrf.token_invalid",
               "csrf.cross_origin",
               "setup.required",
               "setup.already_completed",
               "project.key_unavailable",
               "project.limit_reached",
+              "project.not_found",
+              "column.not_found",
+              "column.limit_reached",
+              "column.name_taken",
+              "column.done_column_not_deletable",
+              "column.done_column_not_movable",
+              "column.done_column_color_fixed",
+              "concurrency.conflict",
               "rate_limit.exceeded",
               "server.busy",
               "server.error"
@@ -598,9 +1114,151 @@
           "traceId": {
             "type": "string",
             "description": "Quoted in error reports; the application log has the same ID."
+          },
+          "current": {
+            "description": "For `concurrency.conflict`: the entity as it is now, in the shape the endpoint returns it."
           }
         },
         "description": "Every error response: Problem Details (RFC 9457) with Flowe's stable error code, every invalid\nfield, and the trace ID that links an error report to the log (architecture: REST API, Errors)."
+      },
+      "Board": {
+        "required": [
+          "project",
+          "columns",
+          "permissions"
+        ],
+        "type": "object",
+        "properties": {
+          "project": {
+            "description": "The project, as the board's header shows it.",
+            "$ref": "#/components/schemas/BoardProject"
+          },
+          "columns": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BoardColumn"
+            },
+            "description": "The columns in board order; the done column is the last one."
+          },
+          "permissions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PermissionCode"
+            },
+            "description": "The user's permissions in the project, which decide the controls shown."
+          }
+        },
+        "description": "What opening a project's board loads (requirements §8.1, §14.5): the project, its columns in\nboard order and what the user may do there. Tasks join it with the tasks themselves."
+      },
+      "BoardColumn": {
+        "required": [
+          "id",
+          "name",
+          "color",
+          "isDone",
+          "orderKey",
+          "taskCount",
+          "version",
+          "revision"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The column's internal ID.",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string",
+            "description": "The column's name, unique within the project regardless of letter case."
+          },
+          "color": {
+            "description": "The column's color; the done column's is always green.",
+            "$ref": "#/components/schemas/Color"
+          },
+          "isDone": {
+            "type": "boolean",
+            "description": "Whether this is the project's done column, which is always the last one."
+          },
+          "orderKey": {
+            "type": "string",
+            "description": "The column's place: columns sort by it, compared byte by byte (ADR 0008)."
+          },
+          "taskCount": {
+            "type": "integer",
+            "description": "The tasks in the column: not archived, not in the trash.",
+            "format": "int32"
+          },
+          "version": {
+            "type": "integer",
+            "description": "Increases with every edit of the name, color or settings; sent back with edits (requirements §9.1).",
+            "format": "int32"
+          },
+          "revision": {
+            "type": "integer",
+            "description": "Increases with every change, moves included.",
+            "format": "int64"
+          }
+        },
+        "description": "A column of a board (requirements §8.2)."
+      },
+      "BoardProject": {
+        "required": [
+          "id",
+          "key",
+          "name",
+          "description",
+          "color",
+          "taskCount",
+          "memberCount",
+          "lastChangedAt",
+          "version"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The project's internal ID.",
+            "format": "uuid"
+          },
+          "key": {
+            "type": "string",
+            "description": "The project key, such as `WEB`."
+          },
+          "name": {
+            "type": "string",
+            "description": "The project's name."
+          },
+          "description": {
+            "type": "string",
+            "description": "The project's description, as Markdown; empty when it has none."
+          },
+          "color": {
+            "description": "The color its icon is drawn in.",
+            "$ref": "#/components/schemas/Color"
+          },
+          "taskCount": {
+            "type": "integer",
+            "description": "The tasks on the board: not archived, not in the trash.",
+            "format": "int32"
+          },
+          "memberCount": {
+            "type": "integer",
+            "description": "How many members the project has.",
+            "format": "int32"
+          },
+          "lastChangedAt": {
+            "type": "string",
+            "description": "When anything in the project last changed (ADR 0042).",
+            "format": "date-time"
+          },
+          "version": {
+            "type": "integer",
+            "description": "Increases with every edit of the name or description, for conflict detection (requirements §9.1).",
+            "format": "int32"
+          }
+        },
+        "description": "The project at the top of its board."
       },
       "Color": {
         "enum": [
@@ -613,6 +1271,40 @@
           "slate"
         ],
         "description": "A color of the tag palette (requirements §8.6), as requests and results name it. It mirrors\nDomain's palette, which presentation code can't see (ADR 0001)."
+      },
+      "ColumnChanges": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "maxLength": 50,
+            "minLength": 1,
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The new name, unique within the project regardless of letter case."
+          },
+          "color": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "The new color. The done column's is always green.",
+                "$ref": "#/components/schemas/Color"
+              }
+            ]
+          },
+          "version": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "description": "The column's version the edit was made on, for conflict detection (requirements §9.1).",
+            "format": "int32"
+          }
+        },
+        "description": "A column's new name or color; a field left out stays as it is."
       },
       "CompleteSetup": {
         "required": [
@@ -734,6 +1426,43 @@
           }
         },
         "description": "One rule a field broke, e.g. `too_long` with \"At most 32 characters.\"."
+      },
+      "MoveColumnBody": {
+        "type": "object",
+        "properties": {
+          "after": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The column it goes right after.",
+            "format": "uuid"
+          },
+          "before": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The column it goes right before, used when After isn't given or is gone.",
+            "format": "uuid"
+          }
+        },
+        "description": "Where a column goes: after one column, or else before another."
+      },
+      "PermissionCode": {
+        "enum": [
+          "view",
+          "createTask",
+          "updateTask",
+          "deleteTask",
+          "manageTags",
+          "manageColumns",
+          "manageMembers",
+          "viewActivityLog",
+          "purgeTrash",
+          "manageProject"
+        ],
+        "description": "A project permission (requirements §7.2), as results name it, so clients can show only the\ncontrols the user's role allows. It mirrors Domain's catalog, which presentation code can't see (ADR 0001)."
       },
       "ProjectKeyCheck": {
         "required": [
@@ -899,6 +1628,12 @@
     },
     {
       "name": "Projects"
+    },
+    {
+      "name": "Boards"
+    },
+    {
+      "name": "Columns"
     },
     {
       "name": "Session"

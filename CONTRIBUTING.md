@@ -89,9 +89,9 @@ docker compose down --volumes
 
 Settings can also go in the `.env` file in the repository root, which Compose reads.
 
-- The tests reach the app on the port Compose publishes it on: `FLOWE_HTTP_PORT` from the environment, otherwise from `.env`, otherwise 8080 ([web/playwright.config.ts](web/playwright.config.ts)).
+- The tests open the app at its public URL, as Compose resolves it: `FLOWE_PUBLIC_BASE_URL`, otherwise `http://localhost:` followed by `FLOWE_HTTP_PORT` or 8080, each taken from the environment, otherwise from `.env` ([web/playwright.config.ts](web/playwright.config.ts)). Any other address fails: the app answers only at the public URL's host name, and refuses changes, setup included, from any other origin.
 - The first test completes setup through the setup page, with the setup code it reads from `docker compose logs flowe`. Against a stack that is already set up, it is skipped, and the other tests sign in with the account it created ([web/e2e/superAdmin.ts](web/e2e/superAdmin.ts)). A stack set up in any other way, such as by hand in a browser, doesn't have that account: the setup test then fails, saying so, and the other tests don't run. `docker compose down --volumes` deletes the database, so the next run starts from setup again.
-- To keep a stack of your own untouched, run the tests against a separate one: set `COMPOSE_PROJECT_NAME` (for example `flowe-e2e`) and `FLOWE_HTTP_PORT` in the environment, for both the `docker compose` commands and `npm run e2e`.
+- To keep a stack of your own untouched, run the tests against a separate one: set `COMPOSE_PROJECT_NAME` (for example `flowe-e2e`) and `FLOWE_HTTP_PORT` in the environment, and `FLOWE_PUBLIC_BASE_URL` with the same port if `.env` sets it, for both the `docker compose` commands and `npm run e2e`.
 - The tests fail on any accessibility violation axe finds, and on any Content Security Policy violation the browser reports.
 
 ## Running the app
@@ -170,11 +170,15 @@ The conventions are described once, in the architecture's [Code quality and conv
 
 **`docker compose up` reports that port 8080 is not available.** Another program uses the port, or, on Windows, the port is in a range the system reserves (`netsh interface ipv4 show excludedportrange protocol=tcp` lists them). Publish the app on another port, e.g. `FLOWE_HTTP_PORT=8480`, in `.env` or the environment. The end-to-end tests read the same variable, from either place.
 
+**Pages load, but signing in, setup and every other change fail with 403 and "Requests that change something must come from Flowe's own pages, or carry a token."** The address in the browser differs from `FLOWE_PUBLIC_BASE_URL` in its port or scheme. The host filter compares only the host name, so pages load, but the CSRF check compares the whole origin, port included (ADR 0010). `FLOWE_PUBLIC_BASE_URL` must be exactly the address opened in the browser: after changing `FLOWE_HTTP_PORT`, change the port in `FLOWE_PUBLIC_BASE_URL` too, and while developing, use Vite's address (port 5173), not the backend's. To reach the app from another machine, set `FLOWE_PUBLIC_BASE_URL` to the machine's address, such as `http://10.0.0.6:8080`, and `FLOWE_HTTP_BIND=0.0.0.0`, or start Vite with `npm run dev -- --host`. Then open that address on every machine, this one included, because `localhost` gets a 400. A public URL that isn't a local address also needs a `FLOWE_DB_PASSWORD` of its own (see below).
+
 **Integration tests fail to start a container.** Docker isn't running, or the current user can't reach it.
 
 **The app stops with "FLOWE_DB_PASSWORD is still the development password".** The public URL isn't a local address, so the published default password isn't accepted (ADR 0033). Set `FLOWE_DB_PASSWORD`; for an existing database, change the owner's password in PostgreSQL too, as the README describes.
 
 **The end-to-end setup test fails with "The stack is already set up, but signing in as e2eadmin fails".** The stack was set up with an account other than the one the setup test creates, for example by hand in a browser. The setup test doesn't set up a stack twice, so that account is never created. Run the tests against a new stack: `docker compose down --volumes` deletes the database and all of its data, or a separate `COMPOSE_PROJECT_NAME` leaves the existing stack untouched ([End-to-end tests](#end-to-end-tests)).
+
+**End-to-end tests that create projects time out after several runs against the same stack.** Each run creates about 30 projects for the test account, and a user may own at most 100 (`FLOWE_MAX_OWNED_PROJECTS_PER_USER`), so the fourth run is refused. Run the tests against a new stack, as above.
 
 **A database created before a change to `deploy/postgres-init/` doesn't have it.** The init scripts run only when the database volume is created. A development database without data worth keeping can be recreated with `docker compose down --volumes`, which deletes all of its data.
 

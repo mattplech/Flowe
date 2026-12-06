@@ -1,0 +1,509 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+import clsx from 'clsx';
+import { Fragment, useEffect, useRef, useState, type RefObject } from 'react';
+import { count, timeAgo } from '../../shared/lib';
+import {
+  accentClass,
+  Alert,
+  Button,
+  CircleCheckIcon,
+  CollapseIcon,
+  Dialog,
+  DialogButtons,
+  ExpandIcon,
+  IconButton,
+  IconToggleButton,
+  phoneQuery,
+  PlusIcon,
+  ProjectIcon,
+  StarIcon,
+  useMediaQuery,
+} from '../../shared/ui';
+import type { Board, BoardColumn } from './api';
+import styles from './Board.module.css';
+import { ColumnHeader, type ColumnActions } from './ColumnHeader';
+import { useDoneColumnCollapsed } from './useDoneColumnCollapsed';
+
+/** A message about the last change that didn't go through, with Reload when the board is out of date. */
+export interface BoardNotice {
+  message: string;
+  onReload?: (() => void) | undefined;
+}
+
+export interface BoardViewProps {
+  board: Board;
+  now: Date;
+  notice?: BoardNotice | undefined;
+  onDismissNotice?: () => void;
+  onAddColumn: () => void;
+  isAddingColumn?: boolean;
+  /** Called once the user has confirmed the deletion. */
+  onDeleteColumn: (column: BoardColumn) => void;
+  columnActions: Omit<ColumnActions, 'onDelete'>;
+  /** A column to scroll into view, such as one just added. */
+  revealColumnId?: string | undefined;
+}
+
+/**
+ * A project's board (requirements §8.1): the project at the top, then its columns side by side.
+ * The done column is pinned to the right edge, where it can be collapsed; the other columns
+ * scroll sideways and end with "Add column". On phones, one column fills the screen, the columns
+ * are swiped, and tabs above them show which one is in view (requirements §13.5).
+ *
+ * Tasks, filters, members, favorites and the options menu join the board with the parts and
+ * steps that bring them; until then their controls are hidden, or disabled like the star.
+ */
+export function BoardView({
+  board,
+  now,
+  notice,
+  onDismissNotice,
+  onAddColumn,
+  isAddingColumn = false,
+  onDeleteColumn,
+  columnActions,
+  revealColumnId,
+}: BoardViewProps) {
+  const isPhone = useMediaQuery(phoneQuery);
+  const [doneCollapsed, setDoneCollapsed] = useDoneColumnCollapsed();
+  const [deleting, setDeleting] = useState<BoardColumn>();
+  const scrollerRef = useRef<HTMLDivElement>(null);
+  const [inView, setInView] = useState<string>();
+  const updateFade = useScrollFade(scrollerRef);
+
+  const canManage = board.permissions.includes('manageColumns');
+  const open = board.columns.filter((column) => !column.isDone);
+  const done = board.columns.find((column) => column.isDone);
+  const last = open.at(-1);
+  const settle = useBackFromDone(scrollerRef, last?.id);
+  const actions: ColumnActions = { ...columnActions, onDelete: setDeleting };
+
+  useEffect(() => {
+    if (revealColumnId !== undefined) {
+      document.getElementById(columnElementId(revealColumnId))?.scrollIntoView({
+        block: 'nearest',
+        inline: 'nearest',
+        behavior: prefersReducedMotion() ? 'auto' : 'smooth',
+      });
+    }
+  }, [revealColumnId]);
+
+  const renderColumn = (column: BoardColumn, index: number) => (
+    <BoardColumnView
+      key={column.id}
+      column={column}
+      canManage={canManage}
+      canMoveLeft={!column.isDone && index > 0}
+      canMoveRight={!column.isDone && index < open.length - 1}
+      actions={actions}
+      collapse={
+        column.isDone && !isPhone
+          ? () => {
+              setDoneCollapsed(true);
+            }
+          : undefined
+      }
+    />
+  );
+
+  return (
+    // The board fills the window, so its columns never scroll out of view with the page (§8.1).
+    <div className={styles.page} data-fills-viewport>
+      <BoardHeader board={board} now={now} />
+      {notice !== undefined && (
+        <div className={styles.notice}>
+          <Alert>
+            <span className={styles.noticeText}>{notice.message}</span>
+            {notice.onReload !== undefined && (
+              <Button variant="secondary" onPress={notice.onReload}>
+                Reload
+              </Button>
+            )}
+            {onDismissNotice !== undefined && (
+              <Button variant="quiet" onPress={onDismissNotice}>
+                Dismiss
+              </Button>
+            )}
+          </Alert>
+        </div>
+      )}
+      {isPhone && (
+        <ColumnTabs
+          columns={board.columns}
+          inView={inView ?? board.columns[0]?.id}
+          onSelect={(column) => {
+            // Each column scrolls to where it snaps: the first to the start, the done column to
+            // the end, the others to the centre, between their neighbours.
+            const index = board.columns.indexOf(column);
+            document.getElementById(columnElementId(column.id))?.scrollIntoView({
+              block: 'nearest',
+              inline: index === 0 ? 'start' : column.isDone ? 'end' : 'center',
+              behavior: prefersReducedMotion() ? 'auto' : 'smooth',
+            });
+          }}
+          {...(canManage ? { onAddColumn, isAddingColumn } : {})}
+        />
+      )}
+      <div className={styles.board}>
+        <div
+          ref={scrollerRef}
+          className={clsx(styles.scroller, !isPhone && styles.fades)}
+          onScroll={() => {
+            updateFade();
+            if (isPhone) {
+              setInView(columnInView(scrollerRef.current, board.columns));
+              settle();
+            }
+          }}
+        >
+          {open.slice(0, -1).map(renderColumn)}
+          {/*
+           * The last column and "Add column" form one group. On phones it is one snap area, in
+           * which the board scrolls freely, and near the done column the button slides beneath
+           * the column (requirements §13.5); on desktops the group adds nothing.
+           */}
+          <div className={styles.lastGroup}>
+            {last !== undefined && renderColumn(last, open.length - 1)}
+            {canManage && (
+              <button
+                type="button"
+                className={styles.addColumn}
+                aria-label="Add column"
+                title="Add column"
+                disabled={isAddingColumn}
+                onClick={onAddColumn}
+              >
+                <PlusIcon size={20} aria-hidden />
+              </button>
+            )}
+          </div>
+          {isPhone && done !== undefined && (
+            <>
+              <span className={styles.separator} />
+              {renderColumn(done, open.length)}
+            </>
+          )}
+        </div>
+        {!isPhone && done !== undefined && (
+          <>
+            <span className={styles.separator} />
+            {doneCollapsed ? (
+              <CollapsedDoneColumn
+                column={done}
+                onExpand={() => {
+                  setDoneCollapsed(false);
+                }}
+              />
+            ) : (
+              renderColumn(done, open.length)
+            )}
+          </>
+        )}
+      </div>
+      <Dialog
+        title="Delete column?"
+        isOpen={deleting !== undefined}
+        onClose={() => {
+          setDeleting(undefined);
+        }}
+        footer={
+          <DialogButtons>
+            <Button
+              variant="secondary"
+              onPress={() => {
+                setDeleting(undefined);
+              }}
+            >
+              Cancel
+            </Button>
+            <Button
+              variant="danger"
+              onPress={() => {
+                if (deleting !== undefined) {
+                  onDeleteColumn(deleting);
+                }
+                setDeleting(undefined);
+              }}
+            >
+              Delete column
+            </Button>
+          </DialogButtons>
+        }
+      >
+        <p className={styles.dialogText}>
+          “<bdi>{deleting?.name}</bdi>” and its {count(deleting?.taskCount ?? 0, 'task')} will be
+          deleted for good. This can’t be undone.
+        </p>
+      </Dialog>
+    </div>
+  );
+}
+
+/**
+ * The project's icon, name and key, and a line about it (requirements §8.1). The description is
+ * shown only in Project details.
+ */
+function BoardHeader({ board, now }: { board: Board; now: Date }) {
+  const { project } = board;
+  return (
+    <header className={styles.projectHeader}>
+      <span className={clsx(styles.projectIcon, accentClass(project.color))}>
+        <ProjectIcon size={24} aria-hidden />
+      </span>
+      <div className={styles.titleRow}>
+        <h1 className={styles.projectName}>
+          <bdi>{project.name}</bdi>
+        </h1>
+        <span className={styles.projectKey}>{project.key}</span>
+        {/* Favorites arrive with the full board (step 5); until then the star is disabled. */}
+        <IconToggleButton aria-label={`Favorite ${project.name}`} isDisabled>
+          <StarIcon size={18} />
+        </IconToggleButton>
+      </div>
+      <p className={styles.meta}>
+        {count(project.taskCount, 'task')} · {count(project.memberCount, 'member')} · Updated{' '}
+        {timeAgo(project.lastChangedAt, now)}
+      </p>
+    </header>
+  );
+}
+
+/** One column of the board. Its tasks arrive with the next part of the step. */
+function BoardColumnView({
+  column,
+  canManage,
+  canMoveLeft,
+  canMoveRight,
+  actions,
+  collapse,
+}: {
+  column: BoardColumn;
+  canManage: boolean;
+  canMoveLeft: boolean;
+  canMoveRight: boolean;
+  actions: ColumnActions;
+  collapse?: (() => void) | undefined;
+}) {
+  return (
+    <section
+      id={columnElementId(column.id)}
+      aria-label={column.isDone ? `${column.name}, the done column` : column.name}
+      className={clsx(styles.column, column.isDone && styles.doneColumn)}
+    >
+      <ColumnHeader
+        column={column}
+        canManage={canManage}
+        canMoveLeft={canMoveLeft}
+        canMoveRight={canMoveRight}
+        actions={actions}
+        extra={
+          collapse !== undefined && (
+            <IconButton aria-label={`Collapse ${column.name}`} onPress={collapse}>
+              <CollapseIcon size={16} />
+            </IconButton>
+          )
+        }
+      />
+    </section>
+  );
+}
+
+/** The done column folded into a strip at the board's right edge (requirements §8.1). */
+function CollapsedDoneColumn({ column, onExpand }: { column: BoardColumn; onExpand: () => void }) {
+  return (
+    <section
+      id={columnElementId(column.id)}
+      aria-label={`${column.name}, the done column, collapsed`}
+      className={styles.collapsedDone}
+    >
+      <IconButton aria-label={`Expand ${column.name}`} onPress={onExpand}>
+        <ExpandIcon size={16} />
+      </IconButton>
+      <CircleCheckIcon size={16} className={styles.doneIcon} aria-hidden />
+      <span className={styles.collapsedName}>
+        <bdi>{column.name}</bdi>
+      </span>
+      <span className={styles.count} title={count(column.taskCount, 'task')}>
+        {column.taskCount}
+      </span>
+    </section>
+  );
+}
+
+/** Phones: one tab per column, the done column's last and green; a tab scrolls to its column. */
+function ColumnTabs({
+  columns,
+  inView,
+  onSelect,
+  onAddColumn,
+  isAddingColumn = false,
+}: {
+  columns: readonly BoardColumn[];
+  inView: string | undefined;
+  onSelect: (column: BoardColumn) => void;
+  /** With ManageColumns: "Add column" at the end of the tabs, before the done column's (§8.2). */
+  onAddColumn?: () => void;
+  isAddingColumn?: boolean;
+}) {
+  return (
+    <nav aria-label="Columns" className={styles.tabs}>
+      {columns.map((column) => (
+        <Fragment key={column.id}>
+          {column.isDone && onAddColumn !== undefined && (
+            <button
+              type="button"
+              className={styles.addTab}
+              aria-label="Add column"
+              disabled={isAddingColumn}
+              onClick={onAddColumn}
+            >
+              <PlusIcon size={16} aria-hidden />
+            </button>
+          )}
+          {column.isDone && <span className={styles.tabDivider} />}
+          <button
+            type="button"
+            className={clsx(styles.tab, column.isDone && styles.doneTab)}
+            aria-current={column.id === inView ? 'true' : undefined}
+            onClick={() => {
+              onSelect(column);
+            }}
+          >
+            {column.isDone ? (
+              <CircleCheckIcon size={14} aria-hidden />
+            ) : (
+              <span className={clsx(styles.dot, accentClass(column.color))} aria-hidden />
+            )}
+            <bdi>{column.name}</bdi>
+            <span className={styles.count}>{column.taskCount}</span>
+          </button>
+        </Fragment>
+      ))}
+    </nav>
+  );
+}
+
+function columnElementId(columnId: string): string {
+  return `column-${columnId}`;
+}
+
+/**
+ * The column whose centre is nearest the scroller's, which on phones is the one on screen. It is
+ * measured on screen: offsets would be relative to the group that holds the last column.
+ */
+function columnInView(
+  scroller: HTMLElement | null,
+  columns: readonly BoardColumn[],
+): string | undefined {
+  if (scroller === null) {
+    return undefined;
+  }
+  const box = scroller.getBoundingClientRect();
+  const centre = box.left + box.width / 2;
+  let nearest: { id: string; distance: number } | undefined;
+  for (const column of columns) {
+    const element = document.getElementById(columnElementId(column.id));
+    if (element !== null) {
+      const columnBox = element.getBoundingClientRect();
+      const distance = Math.abs(columnBox.left + columnBox.width / 2 - centre);
+      if (nearest === undefined || distance < nearest.distance) {
+        nearest = { id: column.id, distance };
+      }
+    }
+  }
+  return nearest?.id;
+}
+
+function prefersReducedMotion(): boolean {
+  return (
+    typeof globalThis.matchMedia === 'function' &&
+    globalThis.matchMedia('(prefers-reduced-motion: reduce)').matches
+  );
+}
+
+/**
+ * The fade at each side of the scrolling columns (requirements §13.1): as wide as the columns
+ * hidden on that side, up to 72 px, so it grows and shrinks with the scroll position instead of
+ * appearing at once. It is written to CSS variables directly, so scrolling re-renders nothing.
+ */
+function useScrollFade(scrollerRef: RefObject<HTMLDivElement | null>) {
+  const update = () => {
+    const scroller = scrollerRef.current;
+    if (scroller === null) {
+      return;
+    }
+    const hiddenAfter = scroller.scrollWidth - scroller.clientWidth - scroller.scrollLeft;
+    scroller.style.setProperty(
+      '--fade-start',
+      `${String(Math.min(Math.max(scroller.scrollLeft, 0), fadeWidth))}px`,
+    );
+    scroller.style.setProperty(
+      '--fade-end',
+      `${String(Math.min(Math.max(hiddenAfter, 0), fadeWidth))}px`,
+    );
+  };
+
+  // Resizing the window, or adding and removing columns, changes what is hidden too.
+  useEffect(() => {
+    const scroller = scrollerRef.current;
+    if (scroller === null) {
+      return;
+    }
+    const observer = new ResizeObserver(update);
+    observer.observe(scroller);
+    for (const child of scroller.children) {
+      observer.observe(child);
+    }
+    update();
+    return () => {
+      observer.disconnect();
+    };
+  });
+
+  return update;
+}
+
+/** The design's scroll fade, in pixels. */
+const fadeWidth = 72;
+
+/**
+ * Phones: swiping back from the done column comes to rest on the last ordinary column, centred,
+ * not on "Add column" beside it. The two form one snap area that scrolls freely, so CSS alone
+ * would stop at its edge, where the button is fully in view (requirements §13.5).
+ *
+ * Returns the function to call on every scroll; it acts once scrolling has settled.
+ */
+function useBackFromDone(
+  scrollerRef: RefObject<HTMLDivElement | null>,
+  lastColumnId: string | undefined,
+) {
+  const wasAtDone = useRef(false);
+  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
+
+  const onSettled = () => {
+    const scroller = scrollerRef.current;
+    if (scroller === null) {
+      return;
+    }
+    const atDone = scroller.scrollLeft >= scroller.scrollWidth - scroller.clientWidth - 1;
+    const column =
+      lastColumnId === undefined ? null : document.getElementById(columnElementId(lastColumnId));
+    if (wasAtDone.current && !atDone && column !== null) {
+      const box = scroller.getBoundingClientRect();
+      const columnBox = column.getBoundingClientRect();
+      const offset = columnBox.left + columnBox.width / 2 - (box.left + box.width / 2);
+      // Only when the board rests right of the centred column, where the button is in view.
+      if (offset < -1) {
+        scroller.scrollBy({ left: offset, behavior: prefersReducedMotion() ? 'auto' : 'smooth' });
+      }
+    }
+    wasAtDone.current = atDone;
+  };
+
+  return () => {
+    clearTimeout(timer.current);
+    // Scroll events keep coming while a swipe glides and snaps; a pause means it has settled.
+    timer.current = setTimeout(onSettled, 150);
+  };
+}

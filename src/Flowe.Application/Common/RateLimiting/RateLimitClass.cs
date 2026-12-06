@@ -11,6 +11,9 @@ public enum RateLimitClass
     /// <summary>Every command of a signed-in user: a burst allowance that refills steadily.</summary>
     Writes,
 
+    /// <summary>Opening a board, which loads every task summary of a project (requirements §14.3).</summary>
+    BoardLoads,
+
     /// <summary>Project key availability checks, so they can't list every key in use (requirements §7.1).</summary>
     ProjectKeyChecksPerMinute,
 

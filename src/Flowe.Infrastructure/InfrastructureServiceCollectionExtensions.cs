@@ -2,6 +2,9 @@
 
 using Flowe.Application.Accounts;
 using Flowe.Application.Accounts.GetCurrentSession;
+using Flowe.Application.Boards;
+using Flowe.Application.Columns;
+using Flowe.Application.Common.Authorization;
 using Flowe.Application.Common.Persistence;
 using Flowe.Application.Common.RateLimiting;
 using Flowe.Application.Common.Security;
@@ -61,6 +64,9 @@ public static class InfrastructureServiceCollectionExtensions
         services.AddScoped<IActivityLog>(serviceProvider => serviceProvider.GetRequiredService<ActivityLog>());
         services.AddScoped<IProjectRepository, ProjectRepository>();
         services.AddScoped<IProjectReader, ProjectReader>();
+        services.AddScoped<IProjectAccessReader, ProjectAccessReader>();
+        services.AddScoped<IColumnRepository, ColumnRepository>();
+        services.AddScoped<IBoardReader, BoardReader>();
 
         services.AddScoped<IAccountCredentials, AccountCredentials>();
         services.AddSingleton<IPasswordHasher<Account>, PasswordHasher<Account>>();

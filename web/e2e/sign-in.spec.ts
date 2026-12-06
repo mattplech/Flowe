@@ -2,19 +2,13 @@
 
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test } from '@playwright/test';
+import { collectConsoleErrors } from './consoleErrors';
 import { signIn, superAdmin } from './superAdmin';
 
 const welcome = `Welcome back, ${superAdmin.displayName}.`;
 
 test('a visitor signs in, lands on the page they asked for, and signs out', async ({ page }) => {
-  // The browser reports every Content Security Policy violation on the console; there must be
-  // none, from the app, its font or its components (architecture: Risks).
-  const consoleErrors: string[] = [];
-  page.on('console', (message) => {
-    if (message.type() === 'error') {
-      consoleErrors.push(message.text());
-    }
-  });
+  const consoleErrors = collectConsoleErrors(page);
 
   await page.goto('/');
   await expect(page).toHaveURL(/\/sign-in\?returnUrl=/);
@@ -33,7 +27,7 @@ test('a visitor signs in, lands on the page they asked for, and signs out', asyn
   await expect(page.getByRole('heading', { name: 'Sign in' })).toBeVisible();
   await page.goto('/');
   await expect(page).toHaveURL(/\/sign-in/);
-  expect(consoleErrors.filter((error) => !error.includes('401'))).toEqual([]);
+  expect(consoleErrors).toEqual([]);
 });
 
 test('the home page has no accessibility violations', async ({ page }) => {

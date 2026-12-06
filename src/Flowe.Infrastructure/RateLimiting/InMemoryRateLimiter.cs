@@ -52,6 +52,7 @@ internal sealed class InMemoryRateLimiter(IOptions<RateLimitOptions> options, Ti
         RateLimitClass.Writes => (options.Value.WritesBurst, options.Value.WritesPerSecond),
 
         // A window's allowance at once, refilled steadily over the window.
+        RateLimitClass.BoardLoads => (options.Value.BoardLoadsPerMinute, options.Value.BoardLoadsPerMinute / 60.0),
         RateLimitClass.ProjectKeyChecksPerMinute =>
             (options.Value.ProjectKeyChecksPerMinute, options.Value.ProjectKeyChecksPerMinute / 60.0),
         RateLimitClass.ProjectKeyChecksPerDay =>

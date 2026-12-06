@@ -175,6 +175,73 @@ describe('the app', () => {
     expect(meter.getAttribute('aria-valuetext')).toBe('Good');
     expect(screen.getByText('Flowe needs at least “Strong”.')).toBeDefined();
   });
+
+  it('opens a project’s board at /p/{key}', async () => {
+    server.use(
+      handlers.status(false),
+      handlers.signedIn(),
+      http.get('*/api/v1/projects/WEB/board', () =>
+        HttpResponse.json({
+          project: {
+            id: 'project-web',
+            key: 'WEB',
+            name: 'Website relaunch',
+            description: '',
+            color: 'blue',
+            taskCount: 0,
+            memberCount: 1,
+            lastChangedAt: new Date().toISOString(),
+            version: 1,
+          },
+          columns: [
+            {
+              id: 'c1',
+              name: 'To Do',
+              color: 'blue',
+              isDone: false,
+              orderKey: 'a0',
+              taskCount: 0,
+              version: 1,
+              revision: 1,
+            },
+            {
+              id: 'c2',
+              name: 'Done',
+              color: 'green',
+              isDone: true,
+              orderKey: 'a1',
+              taskCount: 0,
+              version: 1,
+              revision: 1,
+            },
+          ],
+          permissions: ['view'],
+        }),
+      ),
+    );
+
+    renderApp('/p/web');
+
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Website relaunch' }),
+    ).toBeDefined();
+    expect(screen.getByRole('region', { name: 'Done, the done column' })).toBeDefined();
+  });
+
+  it('says when a project doesn’t exist or can’t be viewed', async () => {
+    server.use(
+      handlers.status(false),
+      handlers.signedIn(),
+      http.get('*/api/v1/projects/NOPE/board', () =>
+        problem(404, 'project.not_found', 'There is no such project, or you can’t view it.'),
+      ),
+    );
+
+    renderApp('/p/NOPE');
+
+    expect(await screen.findByRole('heading', { name: 'Project not found' })).toBeDefined();
+    expect(screen.getByRole('link', { name: 'Back to all projects' })).toBeDefined();
+  });
 });
 
 const signedInSession = {

@@ -2,6 +2,7 @@
 
 import type { QueryClient } from '@tanstack/react-query';
 import { useSuspenseQuery } from '@tanstack/react-query';
+import { useNavigate } from '@tanstack/react-router';
 import { useState } from 'react';
 import { sessionQuery } from '../auth';
 import { projectsQuery } from './api';
@@ -27,6 +28,7 @@ export function HomePage() {
   const projects = useSuspenseQuery(projectsQuery).data;
   const [now] = useState(() => new Date());
   const [creating, setCreating] = useState(false);
+  const navigate = useNavigate();
 
   return (
     <>
@@ -47,8 +49,9 @@ export function HomePage() {
         onClose={() => {
           setCreating(false);
         }}
-        onCreated={() => {
+        onCreated={(project) => {
           setCreating(false);
+          void navigate({ to: '/p/$key', params: { key: project.key } });
         }}
       />
     </>
