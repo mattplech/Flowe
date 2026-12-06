@@ -3,7 +3,7 @@
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { Board, BoardColumn, Permission } from './api';
+import type { Board, BoardColumn, BoardTask, Permission } from './api';
 import { BoardView, type BoardViewProps } from './BoardView';
 
 const now = new Date('2026-12-04T12:00:00Z');
@@ -53,12 +53,33 @@ function sampleBoard(permissions: Permission[] = owner): Board {
       column('2', 'In Progress', { color: 'amber' }),
       column('3', 'Done', { color: 'green', isDone: true }),
     ],
+    tasks: [],
     permissions,
+  };
+}
+
+function task(key: string, columnId: string, overrides: Partial<BoardTask> = {}): BoardTask {
+  return {
+    id: `task-${key}`,
+    key,
+    columnId,
+    orderKey: 'a0',
+    title: `Task ${key}`,
+    descriptionPreview: '',
+    priority: 'normal',
+    dueAt: null,
+    createdAt: '2026-12-01T09:00:00+01:00',
+    updatedAt: '2026-12-04T10:00:00+01:00',
+    completedAt: null,
+    revision: 1,
+    ...overrides,
   };
 }
 
 function renderBoard(props: Partial<BoardViewProps> = {}) {
   const handlers = {
+    onNewTask: vi.fn(),
+    onOpenTask: vi.fn(),
     onAddColumn: vi.fn(),
     onDeleteColumn: vi.fn(),
     columnActions: {
@@ -309,5 +330,85 @@ describe('the board', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Reload' }));
 
     expect(onReload).toHaveBeenCalledOnce();
+  });
+
+  it('lists each column’s cards in manual order', () => {
+    const board = sampleBoard();
+    board.tasks = [
+      task('WEB-1', '1', { orderKey: 'a2', title: 'Second' }),
+      task('WEB-2', '1', { orderKey: 'a1', title: 'First' }),
+      task('WEB-3', '2', { title: 'Elsewhere' }),
+    ];
+    renderBoard({ board });
+
+    const toDo = screen.getByRole('list', { name: 'Tasks in To Do' });
+    expect(
+      within(toDo)
+        .getAllByRole('button')
+        .map((card) => card.getAttribute('aria-label')),
+    ).toEqual(['WEB-2: First', 'WEB-1: Second']);
+  });
+
+  it('shows the priority, task key, last change, preview and due date on a card', () => {
+    const board = sampleBoard();
+    board.tasks = [
+      task('WEB-7', '1', {
+        priority: 'high',
+        descriptionPreview: 'Self-hosted vs. Cloud comparison table',
+        dueAt: '2026-12-04T18:00:00+01:00',
+      }),
+    ];
+    renderBoard({ board });
+
+    const card = screen.getByRole('button', { name: 'WEB-7: Task WEB-7' });
+    expect(within(card).getByRole('img', { name: 'High priority' })).toBeTruthy();
+    expect(card.textContent).toContain('Edited 3 hours ago');
+    expect(card.textContent).toContain('Self-hosted vs. Cloud comparison table');
+    expect(card.textContent).toContain('Due soon: Dec 4, 18:00');
+  });
+
+  it('shows cards in the done column compactly, with when they were completed', () => {
+    const board = sampleBoard();
+    board.tasks = [
+      task('WEB-8', '3', {
+        descriptionPreview: 'Hidden when done',
+        dueAt: '2026-12-01T12:00:00+01:00',
+        completedAt: '2026-12-04T12:00:00+01:00',
+      }),
+    ];
+    renderBoard({ board });
+
+    const card = screen.getByRole('button', { name: 'WEB-8: Task WEB-8' });
+    expect(card.textContent).toContain('Completed 1 hour ago');
+    expect(card.textContent).not.toContain('Hidden when done');
+    expect(card.textContent).not.toContain('Overdue');
+  });
+
+  it('opens a task by clicking its card or pressing Enter on it', async () => {
+    const board = sampleBoard();
+    board.tasks = [task('WEB-9', '1')];
+    const { onOpenTask } = renderBoard({ board });
+    const card = screen.getByRole('button', { name: 'WEB-9: Task WEB-9' });
+
+    await userEvent.click(card);
+    card.focus();
+    await userEvent.keyboard('{Enter}');
+
+    expect(onOpenTask).toHaveBeenCalledTimes(2);
+    expect(onOpenTask).toHaveBeenLastCalledWith(board.tasks[0]);
+  });
+
+  it('offers "New task" in every column but the done column, with CreateTask', async () => {
+    const { onNewTask } = renderBoard();
+
+    expect(screen.getAllByRole('button', { name: /^New task/ })).toHaveLength(2);
+    await userEvent.click(screen.getByRole('button', { name: 'New task in In Progress' }));
+    expect(onNewTask).toHaveBeenCalledWith(expect.objectContaining({ name: 'In Progress' }));
+  });
+
+  it('offers no "New task" without CreateTask', () => {
+    renderBoard({ board: sampleBoard(['view']) });
+
+    expect(screen.queryByRole('button', { name: /^New task/ })).toBeNull();
   });
 });

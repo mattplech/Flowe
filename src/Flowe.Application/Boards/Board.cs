@@ -1,17 +1,23 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 using Flowe.Application.Common.Contracts;
+using Flowe.Application.Tasks;
 
 namespace Flowe.Application.Boards;
 
 /// <summary>
 /// What opening a project's board loads (requirements §8.1, §14.5): the project, its columns in
-/// board order and what the user may do there. Tasks join it with the tasks themselves.
+/// board order, a summary of every task on the board and what the user may do there.
 /// </summary>
 /// <param name="Project">The project, as the board's header shows it.</param>
 /// <param name="Columns">The columns in board order; the done column is the last one.</param>
+/// <param name="Tasks">Every task on the board, column by column in manual order; full details load when a task is opened.</param>
 /// <param name="Permissions">The user's permissions in the project, which decide the controls shown.</param>
-public sealed record Board(BoardProject Project, IReadOnlyList<BoardColumn> Columns, IReadOnlyList<PermissionCode> Permissions);
+public sealed record Board(
+    BoardProject Project,
+    IReadOnlyList<BoardColumn> Columns,
+    IReadOnlyList<TaskSummary> Tasks,
+    IReadOnlyList<PermissionCode> Permissions);
 
 /// <summary>The project at the top of its board.</summary>
 /// <param name="Id">The project's internal ID.</param>

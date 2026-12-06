@@ -8,6 +8,7 @@ import {
   layout,
   motion,
   palettes,
+  priorities,
   radius,
   shadow,
   space,
@@ -71,6 +72,7 @@ function colors(theme: Theme): string[] {
     ...Object.entries(accents[theme]).flatMap(([name, accent]) =>
       variables(`accent-${name}`, accent),
     ),
+    ...variables('priority', priorities[theme]),
   ];
 }
 

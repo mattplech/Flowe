@@ -16,4 +16,10 @@ public static class ActivityActions
     public const string ColumnMoved = "column.moved";
 
     public const string ColumnDeleted = "column.deleted";
+
+    public const string TaskCreated = "task.created";
+
+    public const string TaskUpdated = "task.updated";
+
+    public const string TaskDeleted = "task.deleted";
 }

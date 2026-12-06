@@ -498,7 +498,7 @@ There are three access channels. The channel of a request is determined by the c
   - The creation dialog checks availability while the user types. A generated key is always free when shown; if it's taken before saving, the next free key is used automatically. A key typed by the user that's no longer free shows an error.
   - The error only says "This key isn't available", without revealing which project uses it.
   - This check deliberately reveals that *some* project uses or used a key. That's acceptable because it reveals nothing else, but the check is rate-limited per user so it can't be used to list all keys.
-- **Creation dialog:** name, project key, description, color, icon and project tags **[Should]**. Project tags added there are saved with the project when it's created.
+- **Creation dialog:** name, project key, description, color, icon and project tags **[Should]**. Project tags added there are saved with the project when it's created. On phones, like the create-task dialog (§8.3), "Cancel" and "Create" are in the sheet's header.
 - New projects start with three columns: "To Do" (blue), "In Progress" (amber) and "Done", which is the project's done column (§8.2).
 - **Project settings:** opened from the board's options menu (§8.1) and the project card's options menu (§13.8), for users with ManageProject or ManageTags. Each section is shown only with its permission:
   - name, description, color and icon (ManageProject); the project key is shown but can't be changed;
@@ -567,7 +567,7 @@ Rank: Owner > Admin > Member > Viewer.
 - The board fills the window below the board header, and its columns end above the bottom of the window, so they never scroll out of view with the page. On desktops the footer stays in view below the board; on phones it follows below the window's bottom edge.
 - Board header: project name and key, presence avatars **[Should]**, filters **[Should]**, buttons for Members, Trash **[Should]**, Archive **[Should]** and Activity, and an options menu ("…") at the top right with "Project details" and "Project settings" (§7.1). Each button and menu item is shown only with the required permission.
 - Column header: the column's color (§8.2), name, task count, WIP limit warning **[Should]**, personal sort menu, column menu (ManageColumns).
-- Each column has an "Add task" control (CreateTask), which opens the create-task dialog (§8.3). The columns that scroll end with "Add column" (ManageColumns), a narrow full-height button just before the pinned done column; on phones it is also a "+" at the end of the column tabs (§13.5), before the done column's tab.
+- Each column except the done column has a "New task" control (CreateTask) below its header, which opens the create-task dialog (§8.3). Tasks reach the done column by being moved there. The columns that scroll end with "Add column" (ManageColumns), a narrow full-height button just before the pinned done column; on phones it is also a "+" at the end of the column tabs (§13.5), before the done column's tab.
 - The project's icon and name in the board header are one button that opens Project details (§7.1); a screen reader announces it as "Project details" with the project's name. The project key and the favorite star beside the name aren't part of it.
 - The board header doesn't show the project's description; it is shown in Project details (§7.1).
 
@@ -606,12 +606,12 @@ Rank: Owner > Admin > Member > Viewer.
 | Completed at | Set by the system (§8.2) |
 | Column and position | Changed by moving the task |
 
-- Tasks can be created in every column (CreateTask). Creating a task needs only a title; the other fields can be filled in at once or afterwards.
+- Tasks can be created in every column (CreateTask): through the REST API and MCP in any column, in the web app with "New task" in every column except the done column (§8.1). Creating a task needs only a title; the other fields can be filled in at once or afterwards.
 - A new task is placed at the top of its column's manual order (§8.4).
 
 **Create-task dialog**
 
-- Opened by a column's "Add task" control; the task is created in that column. The dialog has no query string of its own: until "Create", the task exists only in the dialog, not on the server.
+- Opened by a column's "New task" control; the task is created in that column. The dialog has no query string of its own: until "Create", the task exists only in the dialog, not on the server.
 - Looks like the task detail dialog in edit mode, with every field of a task that users fill in: title, description, priority and due date, and the lists: tags, assignees, checklist items and attachments (§8.3, §8.10), once they exist. It has a "Create" button instead of "Save", and no options menu.
 - Nothing is saved until "Create": the fields and the lists are saved together, as one new task, so removing an item from a list before that takes effect at once, without the "Undo" popup. Attachments uploaded in the dialog are discarded when it's cancelled.
 - Closing the dialog with anything entered asks first, as in edit mode: "Discard" or "Keep editing".
@@ -623,7 +623,7 @@ Rank: Owner > Admin > Member > Viewer.
 - The top part holds information only, no controls: the priority indicator, the task key, and when the task last changed: "Edited …" from "Updated at", or "Completed …" from "Completed at" for a task in the done column. The title is in the body.
 - **Priority indicator:** an icon whose shape and color differ per level (e.g. signal bars), with colors from a dedicated priority palette, separate from the tag palette. The level name appears in its tooltip and in the detail dialog, so color is never the only signal. Priorities are told apart from tags by form: a solid icon in the card's top part, while tags are tinted chips in the body (§8.6).
 - The body shows the title, a short plain-text preview of the description, tags, assignee avatars and the due date. The server removes the Markdown formatting and cuts the text at a word boundary; the card shows at most a few lines of it. The formatted description is shown in the task detail dialog.
-- Overdue dates and dates due within 24 hours are highlighted (never for tasks in the done column).
+- Overdue dates and dates due within 24 hours are highlighted (never for tasks in the done column). Resting the pointer on a due date shows how long is left, such as "Due in 3 days" or "Overdue by 2 hours".
 - Checklist progress and attachment count are shown when present **[Nice]**.
 - Cards of tasks in the done column are compact: they show the title, tags, assignees, checklist progress and attachment count, but no description preview and no due date.
 - Activating the card opens the task detail dialog: clicking or tapping anywhere on it, including the top part, when released without starting a drag, or pressing Enter when it's focused. This works the same on every device.
@@ -932,7 +932,7 @@ Until the trash exists (§8.8), deleting a task, column or tag is permanent and 
 - Cards are dragged with a long press anywhere on them, so dragging doesn't conflict with scrolling.
 - No controls that only appear on hover. With a mouse, secondary controls of list items, such as remove buttons and drag handles (§8.3), may stay transparent until the item is hovered; they also appear while the item or the control has keyboard focus, and they always take up their space, so showing them never moves anything. On touch screens they are shown only where editing is chosen deliberately: in the tag and assignee sheets, and in the edit mode of the checklist and the attachments (§8.3).
 - Touch targets are large enough.
-- Dialogs become full-screen sheets.
+- Dialogs become full-screen sheets. A question asked over another dialog, such as whether to discard unsaved changes (§8.3), is a short sheet that slides up from the bottom instead, and opening it closes the on-screen keyboard.
 
 ### 13.6 Accessibility
 

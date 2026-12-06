@@ -20,9 +20,10 @@ import {
   StarIcon,
   useMediaQuery,
 } from '../../shared/ui';
-import type { Board, BoardColumn } from './api';
+import { inManualOrder, type Board, type BoardColumn, type BoardTask } from './api';
 import styles from './Board.module.css';
 import { ColumnHeader, type ColumnActions } from './ColumnHeader';
+import { TaskCard } from './TaskCard';
 import { useDoneColumnCollapsed } from './useDoneColumnCollapsed';
 
 /** A message about the last change that didn't go through, with Reload when the board is out of date. */
@@ -43,6 +44,10 @@ export interface BoardViewProps {
   columnActions: Omit<ColumnActions, 'onDelete'>;
   /** A column to scroll into view, such as one just added. */
   revealColumnId?: string | undefined;
+  /** Opens the create-task dialog for a column (CreateTask). */
+  onNewTask: (column: BoardColumn) => void;
+  /** Opens a task's detail dialog. */
+  onOpenTask: (task: BoardTask) => void;
 }
 
 /**
@@ -51,8 +56,10 @@ export interface BoardViewProps {
  * scroll sideways and end with "Add column". On phones, one column fills the screen, the columns
  * are swiped, and tabs above them show which one is in view (requirements §13.5).
  *
- * Tasks, filters, members, favorites and the options menu join the board with the parts and
- * steps that bring them; until then their controls are hidden, or disabled like the star.
+ * Each column lists its tasks' cards in manual order (requirements §8.4) below "New task", which
+ * every column but the done column has. Dragging, filters, members, favorites and the options
+ * menu join the board with the parts and steps that bring them; until then their controls are
+ * hidden, or disabled like the star.
  */
 export function BoardView({
   board,
@@ -64,6 +71,8 @@ export function BoardView({
   onDeleteColumn,
   columnActions,
   revealColumnId,
+  onNewTask,
+  onOpenTask,
 }: BoardViewProps) {
   const isPhone = useMediaQuery(phoneQuery);
   const [doneCollapsed, setDoneCollapsed] = useDoneColumnCollapsed();
@@ -73,6 +82,8 @@ export function BoardView({
   const updateFade = useScrollFade(scrollerRef);
 
   const canManage = board.permissions.includes('manageColumns');
+  const canCreateTasks = board.permissions.includes('createTask');
+  const tasksByColumn = byColumn(board.tasks);
   const open = board.columns.filter((column) => !column.isDone);
   const done = board.columns.find((column) => column.isDone);
   const last = open.at(-1);
@@ -97,6 +108,10 @@ export function BoardView({
       canMoveLeft={!column.isDone && index > 0}
       canMoveRight={!column.isDone && index < open.length - 1}
       actions={actions}
+      tasks={tasksByColumn.get(column.id) ?? []}
+      now={now}
+      onNewTask={canCreateTasks && !column.isDone ? onNewTask : undefined}
+      onOpenTask={onOpenTask}
       collapse={
         column.isDone && !isPhone
           ? () => {
@@ -269,13 +284,17 @@ function BoardHeader({ board, now }: { board: Board; now: Date }) {
   );
 }
 
-/** One column of the board. Its tasks arrive with the next part of the step. */
+/** One column of the board: its header, "New task", and its cards, which scroll on their own. */
 function BoardColumnView({
   column,
   canManage,
   canMoveLeft,
   canMoveRight,
   actions,
+  tasks,
+  now,
+  onNewTask,
+  onOpenTask,
   collapse,
 }: {
   column: BoardColumn;
@@ -283,6 +302,10 @@ function BoardColumnView({
   canMoveLeft: boolean;
   canMoveRight: boolean;
   actions: ColumnActions;
+  tasks: readonly BoardTask[];
+  now: Date;
+  onNewTask: ((column: BoardColumn) => void) | undefined;
+  onOpenTask: (task: BoardTask) => void;
   collapse?: (() => void) | undefined;
 }) {
   return (
@@ -305,6 +328,28 @@ function BoardColumnView({
           )
         }
       />
+      {onNewTask !== undefined && (
+        <button
+          type="button"
+          className={styles.newTask}
+          aria-label={`New task in ${column.name}`}
+          onClick={() => {
+            onNewTask(column);
+          }}
+        >
+          <PlusIcon size={16} aria-hidden />
+          New task
+        </button>
+      )}
+      {tasks.length > 0 && (
+        <ol className={styles.cards} aria-label={`Tasks in ${column.name}`}>
+          {tasks.map((task) => (
+            <li key={task.id} className={styles.cardItem}>
+              <TaskCard task={task} isInDoneColumn={column.isDone} now={now} onOpen={onOpenTask} />
+            </li>
+          ))}
+        </ol>
+      )}
     </section>
   );
 }
@@ -382,6 +427,20 @@ function ColumnTabs({
       ))}
     </nav>
   );
+}
+
+/** Each column's tasks, in manual order. */
+function byColumn(tasks: readonly BoardTask[]): Map<string, BoardTask[]> {
+  const columns = new Map<string, BoardTask[]>();
+  for (const task of inManualOrder(tasks)) {
+    const column = columns.get(task.columnId);
+    if (column === undefined) {
+      columns.set(task.columnId, [task]);
+    } else {
+      column.push(task);
+    }
+  }
+  return columns;
 }
 
 function columnElementId(columnId: string): string {

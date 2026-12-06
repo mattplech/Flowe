@@ -2,9 +2,21 @@
 
 import type { QueryClient } from '@tanstack/react-query';
 import { useQueryClient, useSuspenseQuery } from '@tanstack/react-query';
-import { useState } from 'react';
+import { useNavigate } from '@tanstack/react-router';
+import { useEffect, useState } from 'react';
 import { ApiError } from '../../shared/api';
-import { boardQuery, useAddColumn, useDeleteColumn, useMoveColumn, useUpdateColumn } from './api';
+import { CreateTaskDialog, summaryOf, TaskDetailDialog } from '../task-detail';
+import {
+  boardQuery,
+  useAddColumn,
+  useBoardCache,
+  useDeleteColumn,
+  useMoveColumn,
+  useUpdateColumn,
+  withoutTask,
+  withTask,
+  type BoardColumn,
+} from './api';
 import { BoardView, type BoardNotice } from './BoardView';
 
 /** Loads the board before the page opens; a cached board is shown at once and refreshed. */
@@ -17,14 +29,27 @@ export async function loadBoardPage(queryClient: QueryClient, projectKey: string
  * with them (requirements §8.2). Edits made on a column someone else changed meanwhile are refused;
  * until conflicts can be resolved (step 5), the page says so and offers Reload (architecture:
  * Delivery plan).
+ *
+ * The task in the address, `?task=WEB-42`, opens over the board in the task detail dialog; a
+ * column's "New task" opens the create-task dialog (requirements §8.3). Both put the task they
+ * changed into the board's cached data.
  */
-export function BoardPage({ projectKey }: { projectKey: string }) {
+export function BoardPage({
+  projectKey,
+  taskKey,
+}: {
+  projectKey: string;
+  taskKey?: string | undefined;
+}) {
   const queryClient = useQueryClient();
+  const navigate = useNavigate({ from: '/p/$key' });
   const board = useSuspenseQuery(boardQuery(projectKey)).data;
   const key = board.project.key;
-  const [now] = useState(() => new Date());
+  const cache = useBoardCache(key);
+  const now = useMinuteClock();
   const [notice, setNotice] = useState<BoardNotice>();
   const [revealColumnId, setRevealColumnId] = useState<string>();
+  const [creatingIn, setCreatingIn] = useState<BoardColumn>();
 
   const addColumn = useAddColumn(key);
   const updateColumn = useUpdateColumn(key);
@@ -52,74 +77,129 @@ export function BoardPage({ projectKey }: { projectKey: string }) {
     }
   };
 
+  const closeTask = () => {
+    void navigate({ search: {} });
+  };
+
   return (
-    <BoardView
-      board={board}
-      now={now}
-      notice={notice}
-      onDismissNotice={() => {
-        setNotice(undefined);
-      }}
-      isAddingColumn={addColumn.isPending}
-      onAddColumn={() => {
-        setNotice(undefined);
-        addColumn.mutate(undefined, {
-          onSuccess: (column) => {
-            setRevealColumnId(column.id);
-          },
-          onError: report,
-        });
-      }}
-      onDeleteColumn={(column) => {
-        setNotice(undefined);
-        deleteColumn.mutate(column.id, { onError: report });
-      }}
-      columnActions={{
-        onRename: async (column, name) => {
+    <>
+      <BoardView
+        board={board}
+        now={now}
+        notice={notice}
+        onDismissNotice={() => {
           setNotice(undefined);
-          try {
-            await updateColumn.mutateAsync({
-              columnId: column.id,
-              changes: { name, version: column.version },
-            });
-            return undefined;
-          } catch (error) {
-            // A name that is taken or invalid is explained at the field, which stays open.
-            if (
-              error instanceof ApiError &&
-              (error.code === 'column.name_taken' || error.code === 'validation.failed')
-            ) {
-              return error.fieldErrors.name?.[0] ?? error.message;
-            }
-            report(error);
-            return undefined;
-          }
-        },
-        onRecolor: (column, color) => {
+        }}
+        isAddingColumn={addColumn.isPending}
+        onAddColumn={() => {
           setNotice(undefined);
-          updateColumn.mutate(
-            { columnId: column.id, changes: { color, version: column.version } },
-            { onError: report },
-          );
-        },
-        onMove: (column, direction) => {
-          setNotice(undefined);
-          const open = board.columns.filter((other) => !other.isDone);
-          const index = open.findIndex((other) => other.id === column.id);
-          const move =
-            direction === 'left'
-              ? { columnId: column.id, before: open[index - 1]?.id }
-              : { columnId: column.id, after: open[index + 1]?.id };
-          moveColumn.mutate(move, {
-            onError: (error) => {
-              setNotice({
-                message: `“${column.name}” couldn’t be moved: ${error instanceof ApiError ? error.message : 'Flowe can’t be reached.'}`,
-              });
+          addColumn.mutate(undefined, {
+            onSuccess: (column) => {
+              setRevealColumnId(column.id);
             },
+            onError: report,
           });
-        },
-      }}
-      revealColumnId={revealColumnId}
-    />
+        }}
+        onDeleteColumn={(column) => {
+          setNotice(undefined);
+          deleteColumn.mutate(column.id, { onError: report });
+        }}
+        columnActions={{
+          onRename: async (column, name) => {
+            setNotice(undefined);
+            try {
+              await updateColumn.mutateAsync({
+                columnId: column.id,
+                changes: { name, version: column.version },
+              });
+              return undefined;
+            } catch (error) {
+              // A name that is taken or invalid is explained at the field, which stays open.
+              if (
+                error instanceof ApiError &&
+                (error.code === 'column.name_taken' || error.code === 'validation.failed')
+              ) {
+                return error.fieldErrors.name?.[0] ?? error.message;
+              }
+              report(error);
+              return undefined;
+            }
+          },
+          onRecolor: (column, color) => {
+            setNotice(undefined);
+            updateColumn.mutate(
+              { columnId: column.id, changes: { color, version: column.version } },
+              { onError: report },
+            );
+          },
+          onMove: (column, direction) => {
+            setNotice(undefined);
+            const open = board.columns.filter((other) => !other.isDone);
+            const index = open.findIndex((other) => other.id === column.id);
+            const move =
+              direction === 'left'
+                ? { columnId: column.id, before: open[index - 1]?.id }
+                : { columnId: column.id, after: open[index + 1]?.id };
+            moveColumn.mutate(move, {
+              onError: (error) => {
+                setNotice({
+                  message: `“${column.name}” couldn’t be moved: ${error instanceof ApiError ? error.message : 'Flowe can’t be reached.'}`,
+                });
+              },
+            });
+          },
+        }}
+        revealColumnId={revealColumnId}
+        onNewTask={setCreatingIn}
+        onOpenTask={(task) => {
+          void navigate({ search: { task: task.key } });
+        }}
+      />
+      {creatingIn !== undefined && (
+        <CreateTaskDialog
+          projectKey={key}
+          column={creatingIn}
+          onClose={() => {
+            setCreatingIn(undefined);
+          }}
+          onCreated={(task) => {
+            cache.update((current) => withTask(current, summaryOf(task)));
+            setCreatingIn(undefined);
+          }}
+        />
+      )}
+      {taskKey !== undefined && (
+        <TaskDetailDialog
+          key={taskKey.toUpperCase()}
+          taskKey={taskKey}
+          columns={board.columns}
+          canEdit={board.permissions.includes('updateTask')}
+          canDelete={board.permissions.includes('deleteTask')}
+          now={now}
+          onClose={closeTask}
+          onChanged={(task) => {
+            cache.update((current) => withTask(current, summaryOf(task)));
+          }}
+          onDeleted={(task) => {
+            cache.update((current) => withoutTask(current, task.id));
+            closeTask();
+          }}
+        />
+      )}
+    </>
   );
+}
+
+/** The current time, renewed every minute, so "Edited 5 minutes ago" and due dates stay current. */
+function useMinuteClock(): Date {
+  const [now, setNow] = useState(() => new Date());
+  useEffect(() => {
+    const timer = setInterval(() => {
+      setNow(new Date());
+    }, 60_000);
+    return () => {
+      clearInterval(timer);
+    };
+  }, []);
+  return now;
 }

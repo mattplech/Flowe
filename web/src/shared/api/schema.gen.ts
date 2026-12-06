@@ -160,6 +160,54 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/projects/{project}/tasks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Creates a task at the top of a column; only the title is required.
+         * @description A task created in the done column is completed at once. Without an offset, dueAt is read in the user's time zone.
+         */
+        post: operations["CreateTask"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/tasks/{task}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * A task with all its fields.
+         * @description The task is named by its task key, such as WEB-42, or its ID.
+         */
+        get: operations["GetTask"];
+        put?: never;
+        post?: never;
+        /**
+         * Deletes a task for good.
+         * @description Available in the browser only, until deleted tasks go to the trash.
+         */
+        delete: operations["DeleteTask"];
+        options?: never;
+        head?: never;
+        /**
+         * Edits a task's title, description, priority and due date; a field left out stays as it is.
+         * @description dueAt: null clears the due date. With version, an edit of a task changed since is refused with 409 concurrency.conflict, whose current field holds the task as it is now.
+         */
+        patch: operations["UpdateTask"];
+        trace?: never;
+    };
     "/api/v1/auth/sign-in": {
         parameters: {
             query?: never;
@@ -217,7 +265,7 @@ export interface components {
              * @description The stable error code, from the catalog listed in this document.
              * @enum {string}
              */
-            code: "validation.failed" | "request.malformed" | "auth.unauthenticated" | "auth.sign_in_failed" | "access.channel_not_allowed" | "access.forbidden" | "csrf.token_invalid" | "csrf.cross_origin" | "setup.required" | "setup.already_completed" | "project.key_unavailable" | "project.limit_reached" | "project.not_found" | "column.not_found" | "column.limit_reached" | "column.name_taken" | "column.done_column_not_deletable" | "column.done_column_not_movable" | "column.done_column_color_fixed" | "concurrency.conflict" | "rate_limit.exceeded" | "server.busy" | "server.error";
+            code: "validation.failed" | "request.malformed" | "auth.unauthenticated" | "auth.sign_in_failed" | "access.channel_not_allowed" | "access.forbidden" | "csrf.token_invalid" | "csrf.cross_origin" | "setup.required" | "setup.already_completed" | "project.key_unavailable" | "project.limit_reached" | "project.not_found" | "column.not_found" | "column.limit_reached" | "column.name_taken" | "column.done_column_not_deletable" | "column.done_column_not_movable" | "column.done_column_color_fixed" | "task.not_found" | "project.task_limit_reached" | "concurrency.conflict" | "rate_limit.exceeded" | "server.busy" | "server.error";
             /** @description Every invalid field, by its name in the request. */
             errors?: null | {
                 [key: string]: components["schemas"]["FieldError"][];
@@ -229,13 +277,15 @@ export interface components {
         };
         /**
          * @description What opening a project's board loads (requirements §8.1, §14.5): the project, its columns in
-         *     board order and what the user may do there. Tasks join it with the tasks themselves.
+         *     board order, a summary of every task on the board and what the user may do there.
          */
         Board: {
             /** @description The project, as the board's header shows it. */
             project: components["schemas"]["BoardProject"];
             /** @description The columns in board order; the done column is the last one. */
             columns: components["schemas"]["BoardColumn"][];
+            /** @description Every task on the board, column by column in manual order; full details load when a task is opened. */
+            tasks: components["schemas"]["TaskSummary"][];
             /** @description The user's permissions in the project, which decide the controls shown. */
             permissions: components["schemas"]["PermissionCode"][];
         };
@@ -380,12 +430,43 @@ export interface components {
              */
             before?: null | string;
         };
+        /** @description A new task's column and fields; only the title is required. */
+        NewTask: {
+            /**
+             * Format: uuid
+             * @description The column the task is created in, at the top.
+             */
+            columnId: string;
+            /** @description The task's title. */
+            title: string;
+            /** @description The description, as Markdown. */
+            description?: null | string;
+            priority?: null | components["schemas"]["Priority"];
+            /**
+             * Format: date-time
+             * @description When the task is due. Without an offset, the time is read in the user's time zone.
+             */
+            dueAt?: null | string;
+        };
+        /**
+         * Format: date-time
+         * @description A field of a partial update that may be left out (architecture: REST API, Partial updates): a
+         *     field that wasn't sent stays as it is, while `null` clears it. The API reads it with a JSON
+         *     converter of its own; a field missing from the body keeps the default, which has no value.
+         */
+        PatchValueOfDateTimeOffset: null | string;
         /**
          * @description A project permission (requirements §7.2), as results name it, so clients can show only the
          *     controls the user's role allows. It mirrors Domain's catalog, which presentation code can't see (ADR 0001).
          * @enum {unknown}
          */
         PermissionCode: "view" | "createTask" | "updateTask" | "deleteTask" | "manageTags" | "manageColumns" | "manageMembers" | "viewActivityLog" | "purgeTrash" | "manageProject";
+        /**
+         * @description A task's priority (requirements §8.3), as requests and results name it. It mirrors Domain's
+         *     levels, which presentation code can't see (ADR 0001).
+         * @enum {unknown}
+         */
+        Priority: "low" | "normal" | "high" | "critical";
         ProjectKeyCheck: {
             /** @description The key that was checked, in uppercase, or the key generated from the name. */
             key: string;
@@ -452,6 +533,129 @@ export interface components {
              * @description The footer's "Documentation" link: the documentation in the linked source.
              */
             documentationUrl: string;
+        };
+        /** @description A task with everything the task detail dialog shows (requirements §8.3). */
+        TaskDetail: {
+            /**
+             * Format: uuid
+             * @description The task's internal ID.
+             */
+            id: string;
+            /** @description The task key, such as `WEB-42`. */
+            key: string;
+            /**
+             * Format: uuid
+             * @description The column the task is in.
+             */
+            columnId: string;
+            /** @description The task's place in its column's manual order (ADR 0008). */
+            orderKey: string;
+            /** @description The task's title. */
+            title: string;
+            /** @description The description, as Markdown; empty when it has none. */
+            description: string;
+            /** @description The start of the description as plain text, as the task's card shows it. */
+            descriptionPreview: string;
+            /** @description The task's priority. */
+            priority: components["schemas"]["Priority"];
+            /**
+             * Format: date-time
+             * @description When the task is due, if it has a due date.
+             */
+            dueAt?: null | string;
+            /**
+             * Format: date-time
+             * @description When the task was created.
+             */
+            createdAt: string;
+            /** @description Who created the task. */
+            createdBy: components["schemas"]["UserSummary"];
+            /**
+             * Format: date-time
+             * @description When the task last changed; reordering within its column doesn't count.
+             */
+            updatedAt: string;
+            /**
+             * Format: date-time
+             * @description When the task moved into the done column, while it is there.
+             */
+            completedAt?: null | string;
+            /**
+             * Format: int32
+             * @description Increases with every edit of the title, description, priority or due date; sent back with edits (requirements §9.1).
+             */
+            version: number;
+            /**
+             * Format: int64
+             * @description Increases with every change, moves included.
+             */
+            revision: number;
+        };
+        /** @description A task's new fields; a field left out stays as it is. */
+        TaskChanges: {
+            /** @description The new title. */
+            title?: null | string;
+            /** @description The new description, as Markdown; empty clears it. */
+            description?: null | string;
+            priority?: null | components["schemas"]["Priority"];
+            /** @description The new due date, or `null` to clear it. Without an offset, the time is read in the user's time zone. */
+            dueAt?: components["schemas"]["PatchValueOfDateTimeOffset"];
+            /**
+             * Format: int32
+             * @description The task's version the edit was made on, for conflict detection (requirements §9.1).
+             */
+            version?: null | number;
+        };
+        /**
+         * @description The lightweight form of a task that the board loads for every task (requirements §14.5). Tags,
+         *     assignees and the checklist and attachment counts join it with the steps that bring them.
+         */
+        TaskSummary: {
+            /**
+             * Format: uuid
+             * @description The task's internal ID.
+             */
+            id: string;
+            /** @description The task key, such as `WEB-42`. */
+            key: string;
+            /**
+             * Format: uuid
+             * @description The column the task is in.
+             */
+            columnId: string;
+            /** @description The task's place in its column's manual order: tasks sort by it, compared byte by byte (ADR 0008). */
+            orderKey: string;
+            /** @description The task's title. */
+            title: string;
+            /** @description The start of the description as plain text, cut at a word boundary; empty without a description. */
+            descriptionPreview: string;
+            /** @description The task's priority. */
+            priority: components["schemas"]["Priority"];
+            /**
+             * Format: date-time
+             * @description When the task is due, if it has a due date.
+             */
+            dueAt?: null | string;
+            /**
+             * Format: date-time
+             * @description When the task was created.
+             */
+            createdAt: string;
+            /**
+             * Format: date-time
+             * @description When the task last changed; reordering within its column doesn't count.
+             */
+            updatedAt: string;
+            /**
+             * Format: date-time
+             * @description When the task moved into the done column, while it is there.
+             */
+            completedAt?: null | string;
+            /**
+             * Format: int64
+             * @description Increases with every change, moves included.
+             */
+            revision: number;
         };
         /**
          * @description A user as other users see them: the display name, and the username that tells two people with
@@ -1092,6 +1296,325 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["BoardColumn"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+        };
+    };
+    CreateTask: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewTask"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TaskDetail"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+        };
+    };
+    GetTask: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                task: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TaskDetail"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+        };
+    };
+    DeleteTask: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                task: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+        };
+    };
+    UpdateTask: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                task: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TaskChanges"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TaskDetail"];
                 };
             };
             /** @description Bad Request */

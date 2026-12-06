@@ -39,12 +39,30 @@ export const limits = {
       "maxLength": 20000
     }
   },
+  "NewTask": {
+    "title": {
+      "minLength": 1,
+      "maxLength": 200
+    },
+    "description": {
+      "maxLength": 50000
+    }
+  },
   "SignIn": {
     "username": {
       "maxLength": 32
     },
     "password": {
       "maxLength": 128
+    }
+  },
+  "TaskChanges": {
+    "title": {
+      "minLength": 1,
+      "maxLength": 200
+    },
+    "description": {
+      "maxLength": 50000
     }
   }
 } as const;

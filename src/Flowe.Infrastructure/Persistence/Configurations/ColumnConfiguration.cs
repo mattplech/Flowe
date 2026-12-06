@@ -44,5 +44,7 @@ internal sealed class ColumnConfiguration : IEntityTypeConfiguration<Column>
             .IsUnique()
             .HasDatabaseName("ix_columns_one_done_column")
             .HasFilter("is_done");
+
+        builder.HasQueryFilter(SoftDelete.Filter, column => column.DeletedAt == null);
     }
 }

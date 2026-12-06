@@ -77,6 +77,14 @@ public static class Errors
 
     public static Error DoneColumnColorFixed { get; } = Define(Column.DoneColumnColorFixed, ErrorKind.Conflict);
 
+    /// <summary>The project has no such task, or it has been deleted. A task key of another project names that project instead.</summary>
+    public static Error TaskNotFound { get; } =
+        Define("task.not_found", ErrorKind.NotFound, "The project has no such task. It may have been deleted.");
+
+    /// <summary>The project holds the most tasks allowed, trash included (requirements §14.5).</summary>
+    public static Error TaskLimitReached { get; } =
+        Define("project.task_limit_reached", ErrorKind.Conflict, "This project has the most tasks allowed. Delete some to add more.");
+
     /// <summary>A field edit made on an older version (requirements §9.1). Answers carry the current state.</summary>
     public static Error ConcurrencyConflict { get; } = Define(Versions.Conflict, ErrorKind.ConcurrencyConflict);
 

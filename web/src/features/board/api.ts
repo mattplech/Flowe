@@ -7,6 +7,7 @@ export type Board = components['schemas']['Board'];
 export type BoardColumn = components['schemas']['BoardColumn'];
 export type ColumnChanges = components['schemas']['ColumnChanges'];
 export type Permission = components['schemas']['PermissionCode'];
+export type BoardTask = components['schemas']['TaskSummary'];
 
 /** Project keys are uppercase (requirements §7.1), so `/p/web` and `/p/WEB` share one cache entry. */
 export function boardQuery(projectKey: string) {
@@ -25,6 +26,44 @@ export function inBoardOrder<T extends { orderKey: string }>(columns: readonly T
   );
 }
 
+/** Tasks in manual order: by their ordering keys, compared like the server's (ADR 0008). */
+export function inManualOrder<T extends { orderKey: string }>(tasks: readonly T[]): T[] {
+  return inBoardOrder(tasks);
+}
+
+/**
+ * Puts a task the server returned into the cached board, replacing the one it had, and recounts
+ * the tasks of the project and of each column.
+ */
+export function withTask(board: Board, task: BoardTask): Board {
+  return withTasks(board, [...board.tasks.filter((other) => other.id !== task.id), task]);
+}
+
+/** Takes a deleted task out of the cached board. */
+export function withoutTask(board: Board, taskId: string): Board {
+  return withTasks(
+    board,
+    board.tasks.filter((task) => task.id !== taskId),
+  );
+}
+
+function withTasks(board: Board, tasks: BoardTask[]): Board {
+  const counts = new Map<string, number>();
+  for (const task of tasks) {
+    counts.set(task.columnId, (counts.get(task.columnId) ?? 0) + 1);
+  }
+  return {
+    ...board,
+    project: { ...board.project, taskCount: tasks.length },
+    columns: board.columns.map((column) =>
+      column.taskCount === (counts.get(column.id) ?? 0)
+        ? column
+        : { ...column, taskCount: counts.get(column.id) ?? 0 },
+    ),
+    tasks,
+  };
+}
+
 /** Puts a column the server returned into the cached board, in its place. */
 function withColumn(board: Board, column: BoardColumn): Board {
   return {
@@ -33,7 +72,7 @@ function withColumn(board: Board, column: BoardColumn): Board {
   };
 }
 
-function useBoardCache(projectKey: string) {
+export function useBoardCache(projectKey: string) {
   const queryClient = useQueryClient();
   const { queryKey } = boardQuery(projectKey);
   return {
@@ -131,8 +170,12 @@ export function useDeleteColumn(projectKey: string) {
         }),
       ),
     onSuccess: (_result, columnId) => {
+      // The column's tasks are deleted with it (requirements §8.2).
       cache.update((board) => ({
-        ...board,
+        ...withTasks(
+          board,
+          board.tasks.filter((task) => task.columnId !== columnId),
+        ),
         columns: board.columns.filter((column) => column.id !== columnId),
       }));
     },

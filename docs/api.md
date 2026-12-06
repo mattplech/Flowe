@@ -4,7 +4,7 @@ Everything the Flowe web app does is also available through a REST API, for scri
 
 The reference for every endpoint is the OpenAPI document. A running Flowe serves it at `/api/v1/openapi.json` to signed-in users, and the repository keeps it in [web/openapi/flowe-v1.json](../web/openapi/flowe-v1.json).
 
-> **Status.** Flowe is in development. The API so far covers first-run setup and signing in, which the web app uses. Personal access tokens for scripts and the MCP server arrive in later releases; this guide grows with them.
+> **Status.** Flowe is in development. The API so far covers first-run setup and signing in, projects, boards, columns and tasks, which the web app uses. Personal access tokens for scripts and the MCP server arrive in later releases; this guide grows with them.
 
 ## Contents
 
@@ -65,15 +65,17 @@ Every error is a [Problem Details](https://www.rfc-editor.org/rfc/rfc9457) respo
 | 400 | The request is invalid; nothing changed | `validation.failed`, `request.malformed` |
 | 401 | Not signed in, or the credentials are wrong | `auth.unauthenticated`, `auth.sign_in_failed` |
 | 403 | Signed in, but not allowed this way | `access.forbidden` (your project role lacks the permission), `access.channel_not_allowed`, `csrf.token_invalid`, `csrf.cross_origin` |
-| 404 | It doesn't exist, or you can't see it | `project.not_found`, `column.not_found` |
-| 409 | The request conflicts with the current state | `concurrency.conflict`, `column.name_taken`, `setup.required` |
+| 404 | It doesn't exist, or you can't see it | `project.not_found`, `column.not_found`, `task.not_found` |
+| 409 | The request conflicts with the current state | `concurrency.conflict`, `column.name_taken`, `project.task_limit_reached`, `setup.required` |
 | 429 | Too many requests; see below | `rate_limit.exceeded` |
 | 500 | A fault on the server; the response contains no details | `server.error` |
 | 503 | The server is busy; see below | `server.busy` |
 
-A project you can't see answers 404, like one that doesn't exist, so the API never reveals which projects exist.
+A project you can't see answers 404, like one that doesn't exist, so the API never reveals which projects exist. A task path such as `/api/v1/tasks/WEB-42` names its project too: if you can't see the project, or no project has the task's ID, the answer is `project.not_found`; `task.not_found` means the project is yours to see but has no such task.
 
 **Edits and conflicts.** A response contains each object's `version`. Send it back with an edit, such as renaming a column, and the edit is refused with 409 `concurrency.conflict` if someone else changed the object since; the response's `current` field holds the object as it is now, so you can compare and try again. Without `version`, the last edit wins. Moves never conflict.
+
+**Partial updates.** `PATCH` changes only the fields you send. A field that may be empty is cleared with `null`, such as a task's `dueAt`; for fields that can't be cleared, such as a task's `title`, `null` is the same as leaving the field out.
 
 ## Rate limits and a busy server
 

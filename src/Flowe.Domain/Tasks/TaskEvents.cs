@@ -1,0 +1,20 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+using Flowe.Domain.Common;
+
+namespace Flowe.Domain.Tasks;
+
+/// <summary>A task was created in a column (requirements §8.3, recorded per §10.1).</summary>
+public sealed record TaskCreated(Guid ProjectId, Guid TaskId, string Key, string Title, Guid ColumnId) : IDomainEvent;
+
+/// <summary>A task's fields were edited; <paramref name="Changes"/> lists each changed field with its old and new value.</summary>
+public sealed record TaskUpdated(Guid ProjectId, Guid TaskId, string Key, IReadOnlyList<TaskFieldChange> Changes) : IDomainEvent;
+
+/// <summary>A task was deleted for good, which the trash will turn into moving it there (requirements §8.11).</summary>
+public sealed record TaskDeleted(Guid ProjectId, Guid TaskId, string Key, string Title) : IDomainEvent;
+
+/// <summary>
+/// One edited field of a task, with its values as text; a value that was or became empty is none.
+/// The description is recorded without its values, which can be long.
+/// </summary>
+public sealed record TaskFieldChange(string Field, string? OldValue, string? NewValue);

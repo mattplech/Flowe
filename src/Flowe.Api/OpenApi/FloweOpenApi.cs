@@ -4,6 +4,7 @@ using System.Text.Json.Nodes;
 using System.Text.Json.Serialization.Metadata;
 using Flowe.Api.Authentication;
 using Flowe.Api.Http;
+using Flowe.Application.Common.Contracts;
 using Flowe.Application.Common.Results;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.OpenApi;
@@ -73,10 +74,17 @@ internal static class FloweOpenApi
             }
 
             // Timestamps go through the user's-time-zone converter, whose shape the generator can't see.
-            if (context.JsonTypeInfo.Type == typeof(DateTimeOffset))
+            if (context.JsonTypeInfo.Type == typeof(DateTimeOffset) || context.JsonTypeInfo.Type == typeof(DateTimeOffset?))
             {
-                schema.Type = JsonSchemaType.String;
+                schema.Type = context.JsonTypeInfo.Type == typeof(DateTimeOffset)
+                    ? JsonSchemaType.String
+                    : JsonSchemaType.String | JsonSchemaType.Null;
                 schema.Format = "date-time";
+            }
+
+            if (IsPatchValue(context.JsonTypeInfo.Type))
+            {
+                DescribePatchValue(schema, context.JsonTypeInfo.Type);
             }
 
             MarkNonNullablePropertiesRequired(schema, context.JsonTypeInfo);
@@ -100,9 +108,10 @@ internal static class FloweOpenApi
     /// </summary>
     private static void MarkNonNullablePropertiesRequired(OpenApiSchema schema, JsonTypeInfo typeInfo)
     {
-        // Nullable value types, such as optional enumerations, become references the type doesn't show.
+        // Nullable value types, such as optional enumerations, become references the type doesn't
+        // show; so do the fields of partial updates, which may be left out.
         var nullableValues = typeInfo.Properties
-            .Where(property => Nullable.GetUnderlyingType(property.PropertyType) is not null)
+            .Where(property => Nullable.GetUnderlyingType(property.PropertyType) is not null || IsPatchValue(property.PropertyType))
             .Select(property => property.Name)
             .ToHashSet(StringComparer.Ordinal);
 
@@ -115,6 +124,25 @@ internal static class FloweOpenApi
             .Where(property => !nullableValues.Contains(property.Key) && !IsNullable(property.Value))
             .Select(property => property.Key));
     }
+
+    /// <summary>
+    /// A field of a partial update (<see cref="PatchValue{T}"/>) reads like its value, which may be
+    /// null to clear it. Its properties are never required, so in TypeScript it reads
+    /// <c>dueAt?: string | null</c> (architecture: REST API, Partial updates).
+    /// </summary>
+    private static void DescribePatchValue(OpenApiSchema schema, Type type)
+    {
+        var valueType = type.GetGenericArguments()[0];
+        if (valueType != typeof(DateTimeOffset?))
+        {
+            throw new NotSupportedException($"Describe PatchValue<{valueType.Name}> in the OpenAPI document before using it.");
+        }
+
+        schema.Type = JsonSchemaType.String | JsonSchemaType.Null;
+        schema.Format = "date-time";
+    }
+
+    private static bool IsPatchValue(Type type) => type.IsGenericType && type.GetGenericTypeDefinition() == typeof(PatchValue<>);
 
     private static bool IsNullable(IOpenApiSchema schema) => schema.Type is { } type && type.HasFlag(JsonSchemaType.Null);
 

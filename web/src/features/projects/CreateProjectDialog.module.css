@@ -118,6 +118,11 @@
   line-height: 1.25rem;
 }
 
+/* On phones, below the sheet's header, which holds the dialog's action. */
+.phoneError {
+  padding: var(--space-3) var(--space-4) 0;
+}
+
 .errorIcon {
   flex: none;
   margin-top: 0.125rem;

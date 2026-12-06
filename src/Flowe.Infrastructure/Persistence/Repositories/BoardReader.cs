@@ -26,8 +26,9 @@ internal sealed class BoardReader(FloweDbContext db, UnitOfWork unitOfWork) : IB
                 row.Version,
             }).SingleAsync(cancellationToken);
         var columns = await db.Columns.AsNoTracking().Where(column => column.ProjectId == projectId).ToListAsync(cancellationToken);
+        var tasks = await TaskReader.ListSummariesAsync(db, projectId, project.Key, cancellationToken);
+        var counts = tasks.CountBy(task => task.ColumnId).ToDictionary();
 
-        // Tasks arrive with the next part of the step; until then no column has any.
         return new Board(
             new BoardProject(
                 project.Id,
@@ -35,11 +36,12 @@ internal sealed class BoardReader(FloweDbContext db, UnitOfWork unitOfWork) : IB
                 project.Name.Value,
                 project.Description.Value,
                 project.Color.ToContract(),
-                TaskCount: 0,
+                tasks.Count,
                 project.MemberCount,
                 project.ChangedAt,
                 project.Version),
-            [.. columns.OrderBy(column => column.OrderKey).Select(ToBoardColumn)],
+            [.. columns.OrderBy(column => column.OrderKey).Select(column => ToBoardColumn(column, counts.GetValueOrDefault(column.Id)))],
+            tasks,
             []);
     }
 
@@ -49,16 +51,18 @@ internal sealed class BoardReader(FloweDbContext db, UnitOfWork unitOfWork) : IB
         await unitOfWork.EnsureTransactionAsync(cancellationToken);
         var column = await db.Columns.AsNoTracking()
             .SingleOrDefaultAsync(column => column.Id == columnId && column.ProjectId == projectId, cancellationToken);
-        return column is null ? null : ToBoardColumn(column);
+        return column is null
+            ? null
+            : ToBoardColumn(column, await db.Tasks.CountAsync(task => task.ColumnId == columnId, cancellationToken));
     }
 
-    private static BoardColumn ToBoardColumn(Column column) => new(
+    private static BoardColumn ToBoardColumn(Column column, int taskCount) => new(
         column.Id,
         column.Name.Value,
         column.Color.ToContract(),
         column.IsDone,
         column.OrderKey.Value,
-        TaskCount: 0,
+        taskCount,
         column.Version,
         column.Revision);
 }

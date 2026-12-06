@@ -84,6 +84,26 @@ public sealed class Browser : IDisposable
     public Task<HttpResponseMessage> DeleteColumnAsync(string project, Guid columnId) =>
         Http.DeleteAsync($"/api/v1/projects/{project}/columns/{columnId}", TestContext.Current.CancellationToken);
 
+    public Task<HttpResponseMessage> TryCreateTaskAsync(string project, object task) =>
+        Http.PostAsJsonAsync($"/api/v1/projects/{project}/tasks", task, TestContext.Current.CancellationToken);
+
+    /// <summary>Creates a task with a title in a column, returning it as the API describes it.</summary>
+    public async Task<JsonElement> CreateTaskAsync(string project, Guid columnId, string title)
+    {
+        using var response = await TryCreateTaskAsync(project, new { columnId, title });
+        response.StatusCode.ShouldBe(System.Net.HttpStatusCode.Created);
+        return await response.Content.ReadFromJsonAsync<JsonElement>(TestContext.Current.CancellationToken);
+    }
+
+    public Task<HttpResponseMessage> GetTaskAsync(string task) =>
+        Http.GetAsync($"/api/v1/tasks/{task}", TestContext.Current.CancellationToken);
+
+    public Task<HttpResponseMessage> UpdateTaskAsync(string task, object changes) =>
+        Http.PatchAsJsonAsync($"/api/v1/tasks/{task}", changes, TestContext.Current.CancellationToken);
+
+    public Task<HttpResponseMessage> DeleteTaskAsync(string task) =>
+        Http.DeleteAsync($"/api/v1/tasks/{task}", TestContext.Current.CancellationToken);
+
     public async Task<JsonElement> GetSessionAsync() =>
         await Http.GetFromJsonAsync<JsonElement>("/api/v1/session", TestContext.Current.CancellationToken);
 

@@ -8,7 +8,6 @@ import {
   accentClass,
   Button,
   ColorPicker,
-  desktopOnly,
   Dialog,
   DialogButtons,
   DialogStatus,
@@ -52,13 +51,19 @@ export function CreateProjectDialog({
       title="New project"
       isOpen={isOpen}
       onClose={close}
+      sheetAction={
+        <Button type="submit" form={formId} isDisabled={createProject.isPending}>
+          Create
+        </Button>
+      }
+      sheetNotice={<FormError error={createProject.error} className={clsx(styles.phoneError)} />}
       footer={
         <>
           <DialogStatus>
             <FormError error={createProject.error} />
           </DialogStatus>
           <DialogButtons>
-            <Button variant="secondary" onPress={close} className={desktopOnly}>
+            <Button variant="secondary" onPress={close}>
               Cancel
             </Button>
             <Button type="submit" form={formId} isDisabled={createProject.isPending}>
@@ -204,7 +209,7 @@ function fieldErrorsOfCreation(error: Error | null): Record<string, string[]> {
     : fieldErrorsOf(error);
 }
 
-function FormError({ error }: { error: Error | null }) {
+function FormError({ error, className }: { error: Error | null; className?: string }) {
   const message =
     error instanceof ApiError && error.code === 'project.key_unavailable'
       ? undefined
@@ -213,7 +218,7 @@ function FormError({ error }: { error: Error | null }) {
     return null;
   }
   return (
-    <p className={clsx(styles.error)} role="alert">
+    <p className={clsx(styles.error, className)} role="alert">
       <AlertIcon size={16} className={clsx(styles.errorIcon)} />
       {message}
     </p>

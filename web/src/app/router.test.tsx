@@ -215,6 +215,7 @@ describe('the app', () => {
               revision: 1,
             },
           ],
+          tasks: [],
           permissions: ['view'],
         }),
       ),

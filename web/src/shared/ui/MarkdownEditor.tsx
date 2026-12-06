@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import clsx from 'clsx';
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useRef, useState, type ReactNode } from 'react';
 import { FieldError, Label, TextArea, TextField, Toolbar } from 'react-aria-components';
 import { FilterTabs } from './FilterTabs';
 import { BulletedListIcon, ChecklistIcon, CodeIcon, LinkIcon, NumberedListIcon } from './icons';
@@ -16,6 +16,7 @@ import {
 } from './markdownCommands';
 import { MarkdownPreview } from './MarkdownPreview';
 import { phoneQuery, useMediaQuery } from './useMediaQuery';
+import { useOnScreenKeyboard } from './useOnScreenKeyboard';
 
 /** Text styles show as letters in their style, as in the design; the others as icons. */
 const icons: Record<MarkdownCommand, ReactNode> = {
@@ -205,7 +206,8 @@ function MarkdownToolbar({
  * for. It shows only while the keyboard is open: closing the keyboard with the phone's own button
  * leaves the text area focused, and the toolbar would then cover the dialog's footer. It isn't
  * portaled out of the field: a modal dialog makes everything outside it inert, so taps on it would
- * reach whatever is behind it instead.
+ * reach whatever is behind it instead. `data-keyboard-toolbar` lets the dialog it's in keep room for
+ * it below its body.
  */
 function KeyboardToolbar({
   label,
@@ -221,7 +223,7 @@ function KeyboardToolbar({
     return null;
   }
   return (
-    <div className={clsx(styles.docked)} style={{ bottom: keyboard.bottom }}>
+    <div className={clsx(styles.docked)} style={{ bottom: keyboard.bottom }} data-keyboard-toolbar>
       <MarkdownToolbar label={label} onCommand={onCommand} className={clsx(styles.dockedTools)}>
         <button
           type="button"
@@ -236,44 +238,4 @@ function KeyboardToolbar({
       </MarkdownToolbar>
     </div>
   );
-}
-
-/** Less than this is a browser's bar or rounding, not an on-screen keyboard (CSS pixels). */
-const minKeyboardHeight = 100;
-
-interface OnScreenKeyboard {
-  open: boolean;
-  /** How far above the layout viewport's bottom the visible area ends, which is where the keyboard starts. */
-  bottom: number;
-}
-
-/**
- * Whether the on-screen keyboard is open, measured from the visual viewport. The page's viewport
- * meta tag asks every browser to shrink only the visual viewport for the keyboard
- * (`interactive-widget=resizes-visual`), so the layout viewport keeps its height. Multiplying by
- * the scale keeps pinch zoom from looking like a keyboard.
- */
-function useOnScreenKeyboard(): OnScreenKeyboard {
-  const [keyboard, setKeyboard] = useState<OnScreenKeyboard>({ open: false, bottom: 0 });
-  useEffect(() => {
-    const viewport = globalThis.visualViewport;
-    if (viewport === null) {
-      return;
-    }
-    const update = () => {
-      const layoutHeight = globalThis.innerHeight;
-      setKeyboard({
-        open: layoutHeight - viewport.height * viewport.scale >= minKeyboardHeight,
-        bottom: Math.max(0, layoutHeight - viewport.height - viewport.offsetTop),
-      });
-    };
-    update();
-    viewport.addEventListener('resize', update);
-    viewport.addEventListener('scroll', update);
-    return () => {
-      viewport.removeEventListener('resize', update);
-      viewport.removeEventListener('scroll', update);
-    };
-  }, []);
-  return keyboard;
 }

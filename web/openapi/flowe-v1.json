@@ -855,6 +855,393 @@
         }
       }
     },
+    "/api/v1/projects/{project}/tasks": {
+      "post": {
+        "tags": [
+          "Tasks"
+        ],
+        "summary": "Creates a task at the top of a column; only the title is required.",
+        "description": "A task created in the done column is completed at once. Without an offset, dueAt is read in the user's time zone.",
+        "operationId": "CreateTask",
+        "parameters": [
+          {
+            "name": "project",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewTask"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TaskDetail"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/tasks/{task}": {
+      "get": {
+        "tags": [
+          "Tasks"
+        ],
+        "summary": "A task with all its fields.",
+        "description": "The task is named by its task key, such as WEB-42, or its ID.",
+        "operationId": "GetTask",
+        "parameters": [
+          {
+            "name": "task",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TaskDetail"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "tags": [
+          "Tasks"
+        ],
+        "summary": "Edits a task's title, description, priority and due date; a field left out stays as it is.",
+        "description": "dueAt: null clears the due date. With version, an edit of a task changed since is refused with 409 concurrency.conflict, whose current field holds the task as it is now.",
+        "operationId": "UpdateTask",
+        "parameters": [
+          {
+            "name": "task",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TaskChanges"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TaskDetail"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Tasks"
+        ],
+        "summary": "Deletes a task for good.",
+        "description": "Available in the browser only, until deleted tasks go to the trash.",
+        "operationId": "DeleteTask",
+        "parameters": [
+          {
+            "name": "task",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/auth/sign-in": {
       "post": {
         "tags": [
@@ -1090,6 +1477,8 @@
               "column.done_column_not_deletable",
               "column.done_column_not_movable",
               "column.done_column_color_fixed",
+              "task.not_found",
+              "project.task_limit_reached",
               "concurrency.conflict",
               "rate_limit.exceeded",
               "server.busy",
@@ -1125,6 +1514,7 @@
         "required": [
           "project",
           "columns",
+          "tasks",
           "permissions"
         ],
         "type": "object",
@@ -1140,6 +1530,13 @@
             },
             "description": "The columns in board order; the done column is the last one."
           },
+          "tasks": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TaskSummary"
+            },
+            "description": "Every task on the board, column by column in manual order; full details load when a task is opened."
+          },
           "permissions": {
             "type": "array",
             "items": {
@@ -1148,7 +1545,7 @@
             "description": "The user's permissions in the project, which decide the controls shown."
           }
         },
-        "description": "What opening a project's board loads (requirements §8.1, §14.5): the project, its columns in\nboard order and what the user may do there. Tasks join it with the tasks themselves."
+        "description": "What opening a project's board loads (requirements §8.1, §14.5): the project, its columns in\nboard order, a summary of every task on the board and what the user may do there."
       },
       "BoardColumn": {
         "required": [
@@ -1449,6 +1846,62 @@
         },
         "description": "Where a column goes: after one column, or else before another."
       },
+      "NewTask": {
+        "required": [
+          "columnId",
+          "title"
+        ],
+        "type": "object",
+        "properties": {
+          "columnId": {
+            "type": "string",
+            "description": "The column the task is created in, at the top.",
+            "format": "uuid"
+          },
+          "title": {
+            "maxLength": 200,
+            "minLength": 1,
+            "type": "string",
+            "description": "The task's title."
+          },
+          "description": {
+            "maxLength": 50000,
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The description, as Markdown."
+          },
+          "priority": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "The task's priority; Normal when left out.",
+                "$ref": "#/components/schemas/Priority"
+              }
+            ]
+          },
+          "dueAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "When the task is due. Without an offset, the time is read in the user's time zone.",
+            "format": "date-time"
+          }
+        },
+        "description": "A new task's column and fields; only the title is required."
+      },
+      "PatchValueOfDateTimeOffset": {
+        "type": [
+          "null",
+          "string"
+        ],
+        "description": "A field of a partial update that may be left out (architecture: REST API, Partial updates): a\nfield that wasn't sent stays as it is, while `null` clears it. The API reads it with a JSON\nconverter of its own; a field missing from the body keeps the default, which has no value.",
+        "format": "date-time"
+      },
       "PermissionCode": {
         "enum": [
           "view",
@@ -1463,6 +1916,15 @@
           "manageProject"
         ],
         "description": "A project permission (requirements §7.2), as results name it, so clients can show only the\ncontrols the user's role allows. It mirrors Domain's catalog, which presentation code can't see (ADR 0001)."
+      },
+      "Priority": {
+        "enum": [
+          "low",
+          "normal",
+          "high",
+          "critical"
+        ],
+        "description": "A task's priority (requirements §8.3), as requests and results name it. It mirrors Domain's\nlevels, which presentation code can't see (ADR 0001)."
       },
       "ProjectKeyCheck": {
         "required": [
@@ -1586,6 +2048,226 @@
           }
         }
       },
+      "TaskDetail": {
+        "required": [
+          "id",
+          "key",
+          "columnId",
+          "orderKey",
+          "title",
+          "description",
+          "descriptionPreview",
+          "priority",
+          "createdAt",
+          "createdBy",
+          "updatedAt",
+          "version",
+          "revision"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The task's internal ID.",
+            "format": "uuid"
+          },
+          "key": {
+            "type": "string",
+            "description": "The task key, such as `WEB-42`."
+          },
+          "columnId": {
+            "type": "string",
+            "description": "The column the task is in.",
+            "format": "uuid"
+          },
+          "orderKey": {
+            "type": "string",
+            "description": "The task's place in its column's manual order (ADR 0008)."
+          },
+          "title": {
+            "type": "string",
+            "description": "The task's title."
+          },
+          "description": {
+            "type": "string",
+            "description": "The description, as Markdown; empty when it has none."
+          },
+          "descriptionPreview": {
+            "type": "string",
+            "description": "The start of the description as plain text, as the task's card shows it."
+          },
+          "priority": {
+            "description": "The task's priority.",
+            "$ref": "#/components/schemas/Priority"
+          },
+          "dueAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "When the task is due, if it has a due date.",
+            "format": "date-time"
+          },
+          "createdAt": {
+            "type": "string",
+            "description": "When the task was created.",
+            "format": "date-time"
+          },
+          "createdBy": {
+            "description": "Who created the task.",
+            "$ref": "#/components/schemas/UserSummary"
+          },
+          "updatedAt": {
+            "type": "string",
+            "description": "When the task last changed; reordering within its column doesn't count.",
+            "format": "date-time"
+          },
+          "completedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "When the task moved into the done column, while it is there.",
+            "format": "date-time"
+          },
+          "version": {
+            "type": "integer",
+            "description": "Increases with every edit of the title, description, priority or due date; sent back with edits (requirements §9.1).",
+            "format": "int32"
+          },
+          "revision": {
+            "type": "integer",
+            "description": "Increases with every change, moves included.",
+            "format": "int64"
+          }
+        },
+        "description": "A task with everything the task detail dialog shows (requirements §8.3)."
+      },
+      "TaskChanges": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "maxLength": 200,
+            "minLength": 1,
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The new title."
+          },
+          "description": {
+            "maxLength": 50000,
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The new description, as Markdown; empty clears it."
+          },
+          "priority": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "The new priority.",
+                "$ref": "#/components/schemas/Priority"
+              }
+            ]
+          },
+          "dueAt": {
+            "description": "The new due date, or `null` to clear it. Without an offset, the time is read in the user's time zone.",
+            "$ref": "#/components/schemas/PatchValueOfDateTimeOffset"
+          },
+          "version": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "description": "The task's version the edit was made on, for conflict detection (requirements §9.1).",
+            "format": "int32"
+          }
+        },
+        "description": "A task's new fields; a field left out stays as it is."
+      },
+      "TaskSummary": {
+        "required": [
+          "id",
+          "key",
+          "columnId",
+          "orderKey",
+          "title",
+          "descriptionPreview",
+          "priority",
+          "createdAt",
+          "updatedAt",
+          "revision"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The task's internal ID.",
+            "format": "uuid"
+          },
+          "key": {
+            "type": "string",
+            "description": "The task key, such as `WEB-42`."
+          },
+          "columnId": {
+            "type": "string",
+            "description": "The column the task is in.",
+            "format": "uuid"
+          },
+          "orderKey": {
+            "type": "string",
+            "description": "The task's place in its column's manual order: tasks sort by it, compared byte by byte (ADR 0008)."
+          },
+          "title": {
+            "type": "string",
+            "description": "The task's title."
+          },
+          "descriptionPreview": {
+            "type": "string",
+            "description": "The start of the description as plain text, cut at a word boundary; empty without a description."
+          },
+          "priority": {
+            "description": "The task's priority.",
+            "$ref": "#/components/schemas/Priority"
+          },
+          "dueAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "When the task is due, if it has a due date.",
+            "format": "date-time"
+          },
+          "createdAt": {
+            "type": "string",
+            "description": "When the task was created.",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "description": "When the task last changed; reordering within its column doesn't count.",
+            "format": "date-time"
+          },
+          "completedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "When the task moved into the done column, while it is there.",
+            "format": "date-time"
+          },
+          "revision": {
+            "type": "integer",
+            "description": "Increases with every change, moves included.",
+            "format": "int64"
+          }
+        },
+        "description": "The lightweight form of a task that the board loads for every task (requirements §14.5). Tags,\nassignees and the checklist and attachment counts join it with the steps that bring them."
+      },
       "UserSummary": {
         "required": [
           "id",
@@ -1634,6 +2316,9 @@
     },
     {
       "name": "Columns"
+    },
+    {
+      "name": "Tasks"
     },
     {
       "name": "Session"

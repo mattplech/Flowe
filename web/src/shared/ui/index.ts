@@ -1,11 +1,14 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 export { accentClass, accentFor, accentNames, type AccentName } from './accent';
+export { ActionMenu, type Action } from './ActionMenu';
 export { Alert } from './Alert';
 export { Avatar, AvatarStack, type AvatarUser } from './Avatar';
 export { Button, type ButtonProps } from './Button';
 export { ColorPicker } from './ColorPicker';
-export { desktopOnly, Dialog, DialogButtons, DialogStatus, type DialogProps } from './Dialog';
+export { DateTimeField, type DateTimeFieldProps } from './DateTimeField';
+export { Dialog, DialogButtons, DialogStatus, type DialogProps } from './Dialog';
+export { DueDate } from './DueDate';
 export { FilterTabs, type FilterTab } from './FilterTabs';
 export { Form, type FormProps } from './Form';
 export {
@@ -25,5 +28,7 @@ export { Tag, type TagData } from './Tag';
 export { TagList } from './TagList';
 export { TextField, type TextFieldProps } from './TextField';
 export { PasswordField, type PasswordFieldProps } from './PasswordField';
+export { PriorityIcon, priorityLabels } from './PriorityIcon';
 export { phoneQuery, useMediaQuery } from './useMediaQuery';
+export { useOverlayAboveKeyboard } from './useOnScreenKeyboard';
 export { VisuallyHidden } from './VisuallyHidden';

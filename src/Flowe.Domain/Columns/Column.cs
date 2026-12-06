@@ -53,6 +53,11 @@ public sealed class Column : AggregateRoot
 
     public DateTimeOffset CreatedAt { get; private set; }
 
+    /// <summary>When the column went to the trash; the trash arrives with step 5 (requirements §5.4, §8.8).</summary>
+    public DateTimeOffset? DeletedAt { get; private set; }
+
+    public Guid? DeletedBy { get; private set; }
+
     /// <summary>Increases with every change to the name, the color or the settings, for conflict detection (ADR 0007).</summary>
     public int Version { get; private set; }
 

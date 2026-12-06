@@ -8,9 +8,9 @@ using Microsoft.EntityFrameworkCore;
 namespace Flowe.Infrastructure.Persistence.Repositories;
 
 /// <summary>
-/// Resolves a project request's project and the actor's membership (architecture: Authorization,
-/// Resolving project access). A project the user isn't a member of is reported like one that
-/// doesn't exist. Access through <c>AccessProjectContent</c> arrives with the admin area.
+/// Resolves a project request's project, named directly or through one of its tasks, and the actor's
+/// membership (architecture: Authorization, Resolving project access). A project the user isn't a
+/// member of is reported like one that doesn't exist, and so is the project of a task that doesn't. Access through <c>AccessProjectContent</c> arrives with the admin area.
 /// </summary>
 internal sealed class ProjectAccessReader(FloweDbContext db, UnitOfWork unitOfWork) : IProjectAccessReader
 {
@@ -23,6 +23,10 @@ internal sealed class ProjectAccessReader(FloweDbContext db, UnitOfWork unitOfWo
         if (project.Id is { } id)
         {
             projects = projects.Where(row => row.Id == id);
+        }
+        else if (project.TaskId is { } taskId)
+        {
+            projects = projects.Where(row => db.Tasks.Any(task => task.Id == taskId && task.ProjectId == row.Id));
         }
         else if (ProjectKey.Check(project.Key) is null)
         {

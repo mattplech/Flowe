@@ -1,0 +1,441 @@
+/* SPDX-License-Identifier: AGPL-3.0-or-later */
+
+/* The modal: a wide card over the board, a full-screen sheet on phones (requirements §13.5). */
+
+.overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--space-7) var(--space-6);
+  background: rgb(18 23 53 / 0.72);
+}
+
+.modal {
+  display: flex;
+  width: 60rem;
+  max-width: 100%;
+  max-height: 100%;
+  outline: none;
+}
+
+.dialog {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  max-height: 100%;
+  overflow: hidden;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-card);
+  background: var(--color-surface);
+  box-shadow: 0 1rem 3rem var(--color-shadow-strong);
+  outline: none;
+}
+
+.header {
+  display: flex;
+  flex: none;
+  gap: var(--space-2);
+  align-items: center;
+  min-height: 3.5rem;
+  padding: 0.75rem var(--space-4) 0.75rem var(--space-6);
+  border-bottom: 1px solid var(--color-line);
+}
+
+.identity {
+  display: flex;
+  gap: var(--space-2);
+  align-items: center;
+  min-width: 0;
+  font-size: var(--font-size-small);
+  line-height: 1.25rem;
+}
+
+.taskKey {
+  flex: none;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-small);
+  font-weight: var(--font-weight-semibold);
+}
+
+.dialogTitle {
+  margin: 0;
+  font-size: var(--font-size-small);
+  font-weight: var(--font-weight-semibold);
+}
+
+.separatorDot {
+  color: var(--color-text-muted);
+}
+
+.column {
+  display: inline-flex;
+  gap: 0.375rem;
+  align-items: center;
+  min-width: 0;
+  overflow: hidden;
+  font-weight: var(--font-weight-medium);
+  white-space: nowrap;
+}
+
+.dot {
+  flex: none;
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: var(--radius-round);
+  background: var(--accent-strong);
+}
+
+.doneIcon {
+  flex: none;
+  color: var(--color-success);
+}
+
+.spacer {
+  flex: 1;
+}
+
+.notice {
+  flex: none;
+  padding: var(--space-3) var(--space-6) 0;
+}
+
+.notice > [role='alert'] {
+  display: flex;
+  gap: var(--space-3);
+  align-items: center;
+}
+
+.noticeText {
+  flex: 1;
+}
+
+.body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.status {
+  margin: 0;
+  padding: var(--space-6);
+  color: var(--color-text-muted);
+}
+
+/* The body: the title and description, and beside them the properties. */
+
+.content {
+  display: flex;
+  align-items: stretch;
+  min-height: 100%;
+}
+
+/* The form fills the body as the view mode's content does. */
+.form {
+  min-height: 100%;
+}
+
+.form > .content {
+  flex: 1;
+  min-height: auto;
+}
+
+.main {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--space-6);
+  min-width: 0;
+  padding: var(--space-6) var(--space-6) 1.75rem;
+}
+
+.properties {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: var(--space-5);
+  width: 18rem;
+  padding: var(--space-6);
+  border-left: 1px solid var(--color-line);
+  background: var(--color-background);
+}
+
+.title {
+  margin: 0;
+  font-size: var(--font-size-heading);
+  font-weight: var(--font-weight-semibold);
+  line-height: 1.875rem;
+  overflow-wrap: anywhere;
+}
+
+.titleField input {
+  font-size: var(--font-size-section);
+  font-weight: var(--font-weight-semibold);
+}
+
+.sectionHeading {
+  margin: 0 0 var(--space-2);
+  font-size: var(--font-size-small);
+  font-weight: var(--font-weight-semibold);
+  line-height: 1.25rem;
+}
+
+/* The description grows with its text up to a height, then scrolls on its own (requirements §8.3). */
+.description {
+  max-height: 25rem;
+  padding: var(--space-4) var(--space-5) var(--space-4) var(--space-4);
+  overflow-y: auto;
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-control);
+  background: var(--color-background);
+  scrollbar-color: var(--color-border) transparent;
+}
+
+.empty,
+.none {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-small);
+}
+
+.property {
+  display: flex;
+  flex-direction: column;
+  gap: 0.375rem;
+  min-width: 0;
+}
+
+.propertyLabel,
+.metadataRow dt {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-caption);
+  font-weight: var(--font-weight-medium);
+  line-height: 1rem;
+}
+
+.property > :last-child {
+  align-self: flex-start;
+  max-width: 100%;
+}
+
+/* The date picker comes first; React Aria puts its hidden input after it. */
+.dueField > :first-child {
+  align-self: stretch;
+}
+
+.metadata {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+  margin: 0;
+}
+
+.divider + .metadata {
+  gap: 0.625rem;
+}
+
+.metadataRow {
+  display: flex;
+  flex-direction: column;
+  gap: 0.375rem;
+  min-width: 0;
+}
+
+.divider + .metadata .metadataRow {
+  gap: 0.125rem;
+}
+
+.metadataRow dd {
+  margin: 0;
+  font-size: var(--font-size-small);
+  line-height: 1.25rem;
+  overflow-wrap: anywhere;
+}
+
+.priority {
+  display: flex;
+  gap: var(--space-2);
+  align-items: center;
+  font-weight: var(--font-weight-medium);
+}
+
+.divider {
+  width: 100%;
+  height: 1px;
+  margin: 0;
+  border: none;
+  background: var(--color-line);
+}
+
+.footer {
+  display: flex;
+  flex: none;
+  gap: var(--space-4);
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.875rem var(--space-6);
+  border-top: 1px solid var(--color-line);
+}
+
+.unsaved {
+  display: inline-flex;
+  flex: 1;
+  gap: var(--space-2);
+  align-items: center;
+  min-width: 0;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-small);
+  font-weight: var(--font-weight-medium);
+}
+
+.unsavedDot {
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: var(--radius-round);
+  background: var(--color-warning);
+}
+
+.error {
+  display: inline-flex;
+  gap: var(--space-2);
+  align-items: center;
+  margin: 0;
+  color: var(--color-danger);
+  font-size: var(--font-size-small);
+  font-weight: var(--font-weight-medium);
+}
+
+.dialogText {
+  margin: 0;
+  color: var(--color-text-muted);
+  line-height: 1.5;
+}
+
+.sheetTitle,
+.sheetAction,
+.menuPlaceholder {
+  display: none;
+}
+
+/*
+ * While the Markdown editor's toolbar sits above the on-screen keyboard, the body keeps room for it
+ * at its end and scrolls the focused field above it.
+ */
+.overlay:has([data-keyboard-toolbar]) .body {
+  padding-bottom: var(--keyboard-toolbar-height);
+  scroll-padding-bottom: var(--keyboard-toolbar-height);
+}
+
+/* Phones: a sheet; the properties become a card between the title and the description. */
+@media (max-width: 48rem) {
+  .overlay {
+    padding: 0;
+  }
+
+  .modal {
+    width: 100%;
+    height: 100%;
+  }
+
+  .dialog {
+    border: none;
+    border-radius: 0;
+  }
+
+  .header {
+    display: grid;
+    grid-template-columns: 4.5rem minmax(0, 1fr) 4.5rem;
+    padding: 0.5rem var(--space-3);
+  }
+
+  .header > :first-child {
+    justify-self: start;
+  }
+
+  .header > :last-child {
+    justify-self: end;
+  }
+
+  .sheetTitle {
+    display: flex;
+    justify-content: center;
+    min-width: 0;
+    margin: 0;
+    overflow: hidden;
+    font-size: var(--font-size-control);
+    font-weight: var(--font-weight-semibold);
+    white-space: nowrap;
+  }
+
+  .sheetAction,
+  .menuPlaceholder {
+    display: inline-flex;
+  }
+
+  .notice {
+    padding: var(--space-3) var(--space-4) 0;
+  }
+
+  .phoneError {
+    padding: var(--space-3) var(--space-4) 0;
+  }
+
+  .content {
+    flex-direction: column;
+    gap: var(--space-5);
+    padding: var(--space-5) var(--space-4) var(--space-6);
+  }
+
+  .main {
+    display: contents;
+  }
+
+  .titleArea {
+    order: 1;
+  }
+
+  .properties {
+    order: 2;
+    gap: var(--space-3);
+    width: auto;
+    padding: var(--space-3);
+    border: none;
+    border-radius: var(--radius-card);
+  }
+
+  .descriptionArea {
+    order: 3;
+  }
+
+  .metadata,
+  .divider + .metadata {
+    gap: var(--space-3);
+  }
+
+  .property,
+  .metadataRow,
+  .divider + .metadata .metadataRow,
+  .dueField > :first-child {
+    display: grid;
+    /* As wide as the longest label, "Completed". */
+    grid-template-columns: 4rem minmax(0, 1fr);
+    gap: var(--space-2);
+    align-items: center;
+  }
+
+  /* The date field supplies its own label, which takes the row's first column. */
+  .dueField {
+    display: block;
+  }
+
+  .dueField > :first-child > :nth-child(n + 3) {
+    grid-column: 2;
+  }
+
+  .title {
+    font-size: var(--font-size-heading);
+  }
+}

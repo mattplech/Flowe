@@ -1,0 +1,34 @@
+/* SPDX-License-Identifier: AGPL-3.0-or-later */
+
+.icon {
+  flex: none;
+}
+
+.low {
+  --priority-color: var(--priority-low);
+}
+
+.normal {
+  --priority-color: var(--priority-normal);
+}
+
+.high {
+  --priority-color: var(--priority-high);
+}
+
+.critical {
+  --priority-color: var(--priority-critical);
+}
+
+.filled,
+.badge {
+  fill: var(--priority-color);
+}
+
+.empty {
+  fill: var(--priority-empty);
+}
+
+.mark {
+  fill: var(--color-surface);
+}

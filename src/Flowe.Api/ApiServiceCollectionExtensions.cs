@@ -10,6 +10,7 @@ using Flowe.Api.V1.Boards;
 using Flowe.Api.V1.Columns;
 using Flowe.Api.V1.Projects;
 using Flowe.Api.V1.Setup;
+using Flowe.Api.V1.Tasks;
 using Flowe.Application.Common.Actors;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Builder;
@@ -57,6 +58,7 @@ public static class ApiServiceCollectionExtensions
             options.SerializerOptions.NumberHandling = JsonNumberHandling.Strict;
             options.SerializerOptions.Converters.Add(new JsonStringEnumConverter(JsonNamingPolicy.CamelCase, allowIntegerValues: false));
             options.SerializerOptions.Converters.Add(new UserTimeJsonConverter(httpContextAccessor));
+            options.SerializerOptions.Converters.Add(new PatchValueJsonConverterFactory());
         });
         services.AddScoped<IRequestContext, HttpRequestContext>();
         services.AddScoped<SessionCookie>();
@@ -113,6 +115,7 @@ public static class ApiServiceCollectionExtensions
         version1.MapProjectEndpoints();
         version1.MapBoardEndpoints();
         version1.MapColumnEndpoints();
+        version1.MapTaskEndpoints();
         version1.MapSessionEndpoints();
 
         // Requires a signed-in user like the rest of the API (requirements §4.3).

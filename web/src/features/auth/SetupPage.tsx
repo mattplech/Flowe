@@ -9,6 +9,7 @@ import styles from './AnonymousPage.module.css';
 import { useCompleteSetup, type CompleteSetupRequest } from './api';
 import { fieldErrorsOf, formErrorOf } from '../../shared/api';
 import { PasswordStrengthMeter } from './PasswordStrengthMeter';
+import { formatSetupCode } from './setupCode';
 import { usePasswordStrength } from './usePasswordStrength';
 
 type SetupForm = Omit<CompleteSetupRequest, 'timeZone'>;
@@ -53,6 +54,9 @@ export function SetupPage() {
           render={({ field }) => (
             <TextField
               {...field}
+              onChange={(value) => {
+                field.onChange(formatSetupCode(value, field.value));
+              }}
               label="Setup code"
               description="It looks like XXXX-XXXX-XXXX. Each start of the app writes a new one to its log."
               autoComplete="off"

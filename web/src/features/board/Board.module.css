@@ -162,6 +162,55 @@
   background: var(--accent-green-soft);
 }
 
+/* "New task", under the header so it stays in view however long the column gets. */
+.newTask {
+  display: flex;
+  flex: none;
+  gap: 0.375rem;
+  align-items: center;
+  justify-content: center;
+  min-height: 2.5rem;
+  margin: var(--space-2) var(--space-1) 0;
+  border: 1px dashed var(--color-border);
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--color-text-muted);
+  font: inherit;
+  font-size: var(--font-size-small);
+  font-weight: var(--font-weight-medium);
+  cursor: pointer;
+}
+
+.newTask:hover {
+  border-color: var(--color-primary);
+  color: var(--color-link);
+}
+
+.newTask:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+/* The cards scroll within their column (requirements §8.1). */
+.cards {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-height: 0;
+  margin: var(--space-2) 0 0;
+  padding: var(--space-1);
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+  list-style: none;
+  scrollbar-color: var(--color-border) transparent;
+}
+
+.cardItem {
+  display: flex;
+  flex-direction: column;
+}
+
 .separator {
   flex: none;
   width: 1px;

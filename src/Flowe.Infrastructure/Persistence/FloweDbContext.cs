@@ -5,6 +5,7 @@ using Flowe.Domain.Columns;
 using Flowe.Domain.Projects;
 using Flowe.Domain.Sessions;
 using Flowe.Domain.Settings;
+using Flowe.Domain.Tasks;
 using Flowe.Domain.Users;
 using Flowe.Infrastructure.Accounts;
 using Flowe.Infrastructure.Persistence.Locking;
@@ -31,6 +32,8 @@ public sealed class FloweDbContext(DbContextOptions<FloweDbContext> options) : D
     public DbSet<ProjectRole> ProjectRoles => Set<ProjectRole>();
 
     public DbSet<Column> Columns => Set<Column>();
+
+    public DbSet<TaskItem> Tasks => Set<TaskItem>();
 
     /// <summary>The locks of the command this context serves: one context per request (ADR 0007).</summary>
     public LockOrder LockOrder { get; } = new();

@@ -12,6 +12,7 @@ using Flowe.Application.Common.Work;
 using Flowe.Application.Logs;
 using Flowe.Application.Projects;
 using Flowe.Application.Setup;
+using Flowe.Application.Tasks;
 using Flowe.Application.Users;
 using Flowe.Infrastructure.Accounts;
 using Flowe.Infrastructure.Jobs;
@@ -20,6 +21,7 @@ using Flowe.Infrastructure.Persistence.Repositories;
 using Flowe.Infrastructure.Projects;
 using Flowe.Infrastructure.RateLimiting;
 using Flowe.Infrastructure.Security;
+using Flowe.Infrastructure.Tasks;
 using Flowe.Infrastructure.Work;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.Configuration;
@@ -45,6 +47,9 @@ public static class InfrastructureServiceCollectionExtensions
         services.AddOptions<ProjectLimitOptions>().Bind(configuration).ValidateDataAnnotations().ValidateOnStart();
         services.AddSingleton(serviceProvider => new ProjectLimits(
             serviceProvider.GetRequiredService<IOptions<ProjectLimitOptions>>().Value.MaxOwnedProjectsPerUser));
+        services.AddOptions<TaskLimitOptions>().Bind(configuration).ValidateDataAnnotations().ValidateOnStart();
+        services.AddSingleton(serviceProvider => new TaskLimits(
+            serviceProvider.GetRequiredService<IOptions<TaskLimitOptions>>().Value.MaxTasksPerProject));
 
         DataProtectionKeys.Add(services, configuration);
 
@@ -67,6 +72,8 @@ public static class InfrastructureServiceCollectionExtensions
         services.AddScoped<IProjectAccessReader, ProjectAccessReader>();
         services.AddScoped<IColumnRepository, ColumnRepository>();
         services.AddScoped<IBoardReader, BoardReader>();
+        services.AddScoped<ITaskRepository, TaskRepository>();
+        services.AddScoped<ITaskReader, TaskReader>();
 
         services.AddScoped<IAccountCredentials, AccountCredentials>();
         services.AddSingleton<IPasswordHasher<Account>, PasswordHasher<Account>>();

@@ -8,4 +8,6 @@ public static class ActivityTargetTypes
     public const string Project = "project";
 
     public const string Column = "column";
+
+    public const string Task = "task";
 }

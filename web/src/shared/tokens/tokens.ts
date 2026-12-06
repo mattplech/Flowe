@@ -128,6 +128,31 @@ export const accents: Record<Theme, Record<AccentName, Accent>> = {
   },
 };
 
+/**
+ * The priority palette (requirements §8.3), separate from the accents so priorities never look
+ * like tags: one color per level for the signal bars, and the color of the bars a level leaves
+ * empty. The values are the design's Priority variables.
+ */
+export const priorityNames = ['low', 'normal', 'high', 'critical'] as const;
+export type PriorityName = (typeof priorityNames)[number];
+
+export const priorities: Record<Theme, Record<PriorityName | 'empty', string>> = {
+  light: {
+    low: '#64748b',
+    normal: '#2563eb',
+    high: '#c2410c',
+    critical: '#dc2626',
+    empty: '#a8b1cc',
+  },
+  dark: {
+    low: '#94a3b8',
+    normal: '#6b9bff',
+    high: '#fb923c',
+    critical: '#f87171',
+    empty: '#3d4566',
+  },
+};
+
 export const space = {
   1: '0.25rem',
   2: '0.5rem',

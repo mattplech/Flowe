@@ -16,6 +16,10 @@ using Flowe.Application.Projects.CreateProject;
 using Flowe.Application.Projects.ListOwnProjects;
 using Flowe.Application.Setup.CompleteSetup;
 using Flowe.Application.Setup.GetSystemStatus;
+using Flowe.Application.Tasks.CreateTask;
+using Flowe.Application.Tasks.DeleteTask;
+using Flowe.Application.Tasks.GetTask;
+using Flowe.Application.Tasks.UpdateTask;
 using Flowe.Domain.Projects;
 using PipelineDefinition = Flowe.Application.Common.Pipeline.Pipeline;
 
@@ -42,9 +46,13 @@ public sealed class OperationDeclarationsTests
         new(typeof(CreateColumn), AuthorizationKind.Project, OperationCategory.ProjectWork, IsCommand: true, DuringSetup: false, Permission: ProjectPermission.ManageColumns),
         new(typeof(UpdateColumn), AuthorizationKind.Project, OperationCategory.ProjectWork, IsCommand: true, DuringSetup: false, Permission: ProjectPermission.ManageColumns),
         new(typeof(MoveColumn), AuthorizationKind.Project, OperationCategory.ProjectWork, IsCommand: true, DuringSetup: false, Permission: ProjectPermission.ManageColumns),
+        new(typeof(GetTask), AuthorizationKind.Project, OperationCategory.ProjectWork, IsCommand: false, DuringSetup: false, Permission: ProjectPermission.View),
+        new(typeof(CreateTask), AuthorizationKind.Project, OperationCategory.ProjectWork, IsCommand: true, DuringSetup: false, Permission: ProjectPermission.CreateTask),
+        new(typeof(UpdateTask), AuthorizationKind.Project, OperationCategory.ProjectWork, IsCommand: true, DuringSetup: false, Permission: ProjectPermission.UpdateTask),
 
         // Destructive until the trash exists (architecture: Operation categories).
         new(typeof(DeleteColumn), AuthorizationKind.Project, OperationCategory.DestructiveAdministrative, IsCommand: true, DuringSetup: false, Permission: ProjectPermission.ManageColumns),
+        new(typeof(DeleteTask), AuthorizationKind.Project, OperationCategory.DestructiveAdministrative, IsCommand: true, DuringSetup: false, Permission: ProjectPermission.DeleteTask),
         new(typeof(CleanUpExpiredCredentials), AuthorizationKind.Internal, OperationCategory.Internal, IsCommand: true, DuringSetup: false, Permission: null),
     ];
 
