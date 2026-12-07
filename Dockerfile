@@ -14,7 +14,7 @@ COPY tests/shared/ /src/tests/shared/
 RUN npm run build
 
 # 2. The backend, serving the web app from wwwroot
-FROM mcr.microsoft.com/dotnet/sdk:10.0.404-noble@sha256:8c6edfb26c85153f236d26efebd9ad349aec403583f343f201ee67838b23658d AS backend
+FROM mcr.microsoft.com/dotnet/sdk:10.0.404-noble@sha256:cf3f65c82e25016f002204a1940137934f5a368b4fa7084b6b744b08a4832eff AS backend
 WORKDIR /src
 # Restore from the project and lock files alone, so this layer is reused while only code changes.
 COPY global.json nuget.config Directory.Build.props Directory.Packages.props BannedSymbols.txt .editorconfig ./
