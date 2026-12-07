@@ -11,6 +11,8 @@
 !.editorconfig
 !src/
 !web/
+# Test data shared by the backend's and the web app's tests, which the web build type-checks.
+!tests/shared/
 # The backend build stage reads the commit from it for the Source code link; the runtime image never gets it.
 !.git/
 

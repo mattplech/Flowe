@@ -101,6 +101,9 @@ public sealed class Browser : IDisposable
     public Task<HttpResponseMessage> UpdateTaskAsync(string task, object changes) =>
         Http.PatchAsJsonAsync($"/api/v1/tasks/{task}", changes, TestContext.Current.CancellationToken);
 
+    public Task<HttpResponseMessage> MoveTaskAsync(string task, Guid columnId, Guid? after = null, Guid? before = null) =>
+        Http.PostAsJsonAsync($"/api/v1/tasks/{task}/move", new { columnId, after, before }, TestContext.Current.CancellationToken);
+
     public Task<HttpResponseMessage> DeleteTaskAsync(string task) =>
         Http.DeleteAsync($"/api/v1/tasks/{task}", TestContext.Current.CancellationToken);
 

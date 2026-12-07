@@ -10,6 +10,7 @@ namespace Flowe.Application.Tasks;
 internal sealed class TaskActivity(ActivityRecorder recorder)
     : IInTransactionEventHandler<TaskCreated>,
         IInTransactionEventHandler<TaskUpdated>,
+        IInTransactionEventHandler<TaskMoved>,
         IInTransactionEventHandler<TaskDeleted>
 {
     public Task HandleAsync(TaskCreated domainEvent, CancellationToken cancellationToken) =>
@@ -22,6 +23,17 @@ internal sealed class TaskActivity(ActivityRecorder recorder)
             domainEvent.TaskId,
             domainEvent.Key,
             [.. domainEvent.Changes.Select(change => new FieldChange(change.Field, change.OldValue, change.NewValue))]);
+
+    /// <summary>A move to another column records the column's change; reordering within a column records only the move.</summary>
+    public Task HandleAsync(TaskMoved domainEvent, CancellationToken cancellationToken) =>
+        Record(
+            domainEvent.ProjectId,
+            ActivityActions.TaskMoved,
+            domainEvent.TaskId,
+            domainEvent.Key,
+            domainEvent.FromColumnId == domainEvent.ToColumnId
+                ? null
+                : [new FieldChange("column", domainEvent.FromColumnName, domainEvent.ToColumnName)]);
 
     /// <summary>The log has no link to tasks themselves, so the entries of a deleted task keep its ID.</summary>
     public Task HandleAsync(TaskDeleted domainEvent, CancellationToken cancellationToken) =>

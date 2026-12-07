@@ -94,6 +94,19 @@ Settings can also go in the `.env` file in the repository root, which Compose re
 - To keep a stack of your own untouched, run the tests against a separate one: set `COMPOSE_PROJECT_NAME` (for example `flowe-e2e`) and `FLOWE_HTTP_PORT` in the environment, and `FLOWE_PUBLIC_BASE_URL` with the same port if `.env` sets it, for both the `docker compose` commands and `npm run e2e`.
 - The tests fail on any accessibility violation axe finds, and on any Content Security Policy violation the browser reports.
 
+### Checking a change before committing
+
+One script runs the steps above and regenerates the [generated files](#generated-files): `scripts/check.sh` on Linux and macOS, `scripts\check.cmd` on Windows. Run it from any folder:
+
+```sh
+scripts/check.sh              # everything, end-to-end tests included
+scripts/check.sh --no-e2e     # without the end-to-end tests and their stack
+```
+
+- It stops at the first step that fails and names it. Formatting is only checked; `dotnet format Flowe.slnx` and `npm run format` fix it.
+- It runs `dotnet restore` without `--locked-mode`, so lock files changed by [Directory.Packages.props](Directory.Packages.props) are regenerated rather than refused. At the end it lists the generated files that differ from the index, to be reviewed and committed with the change.
+- The end-to-end tests run against a stack of their own: the Compose project `flowe-check` on <http://localhost:8091>, or `FLOWE_CHECK_PROJECT` and `FLOWE_CHECK_PORT` if they are set. It is configured from [.env.example](.env.example) instead of `.env`, with the settings of the previous section, which are set for the script only. The script deletes that stack and its volumes before and after the tests, so each run starts from setup; any other stack is left untouched.
+
 ## Running the app
 
 **The whole stack**, as users run it: `docker compose up --build`, then open <http://localhost:8080>. No `.env` file is needed; [.env.example](.env.example) lists every setting and its default. The first visit opens the setup page, which asks for the setup code from the log: `docker compose logs flowe | grep SETUP`.

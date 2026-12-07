@@ -75,6 +75,8 @@ A project you can't see answers 404, like one that doesn't exist, so the API nev
 
 **Edits and conflicts.** A response contains each object's `version`. Send it back with an edit, such as renaming a column, and the edit is refused with 409 `concurrency.conflict` if someone else changed the object since; the response's `current` field holds the object as it is now, so you can compare and try again. Without `version`, the last edit wins. Moves never conflict.
 
+**Moves.** Tasks and columns are moved by naming their new neighbours, never an index: `POST /api/v1/tasks/{task}/move` with `{ "columnId": …, "after": …, "before": … }` puts a task right after the task `after` if that task is in the column, otherwise right before `before` if it is, otherwise at the bottom of the column. The column may be the task's own. A neighbour that has moved away meanwhile is simply ignored, so a move never fails because someone else moved a card. Moving a task into the done column sets its `completedAt`, and moving it out clears it. Columns move the same way, with `POST /api/v1/projects/{project}/columns/{columnId}/move`.
+
 **Partial updates.** `PATCH` changes only the fields you send. A field that may be empty is cleared with `null`, such as a task's `dueAt`; for fields that can't be cleared, such as a task's `title`, `null` is the same as leaving the field out.
 
 ## Rate limits and a busy server

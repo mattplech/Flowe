@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import { queryOptions, useMutation, useQueryClient } from '@tanstack/react-query';
+import { useState } from 'react';
 import { api, unwrap, type components } from '../../shared/api';
+import { compareKeys, keyBetween } from '../../shared/lib';
 
 export type Board = components['schemas']['Board'];
 export type BoardColumn = components['schemas']['BoardColumn'];
@@ -21,9 +23,7 @@ export function boardQuery(projectKey: string) {
 
 /** Columns in board order: by their ordering keys, compared code unit by code unit like the server (ADR 0008). */
 export function inBoardOrder<T extends { orderKey: string }>(columns: readonly T[]): T[] {
-  return [...columns].sort((left, right) =>
-    left.orderKey < right.orderKey ? -1 : left.orderKey > right.orderKey ? 1 : 0,
-  );
+  return [...columns].sort((left, right) => compareKeys(left.orderKey, right.orderKey));
 }
 
 /** Tasks in manual order: by their ordering keys, compared like the server's (ADR 0008). */
@@ -157,6 +157,119 @@ export function useMoveColumn(projectKey: string) {
       cache.update((board) => withColumn(board, column));
     },
   });
+}
+
+/** Where a task goes: into a column, right after one task, or else right before another (requirements §8.4). */
+export interface TaskMove {
+  taskId: string;
+  columnId: string;
+  after?: string | undefined;
+  before?: string | undefined;
+}
+
+/**
+ * The board with a task moved as the server will place it, shown until the server answers
+ * (requirements §8.5): its ordering key lies between its new neighbours', and moving into or out
+ * of the done column sets or clears "Completed at" (requirements §8.2).
+ */
+export function withMovedTask(board: Board, move: TaskMove, now: Date): Board {
+  const task = board.tasks.find((candidate) => candidate.id === move.taskId);
+  const target = board.columns.find((column) => column.id === move.columnId);
+  const source = board.columns.find((column) => column.id === task?.columnId);
+  if (task === undefined || target === undefined || source === undefined) {
+    return board;
+  }
+  const keyOf = (id: string | undefined) =>
+    board.tasks.find((candidate) => candidate.id === id && candidate.columnId === target.id)
+      ?.orderKey ?? null;
+  let orderKey = task.orderKey;
+  try {
+    orderKey = keyBetween(keyOf(move.after), keyOf(move.before));
+  } catch {
+    // Keys the web app can't place between are left to the server's answer.
+  }
+  const changesColumn = target.id !== source.id;
+  const time = now.toISOString();
+  return withTask(board, {
+    ...task,
+    columnId: target.id,
+    orderKey,
+    updatedAt: changesColumn ? time : task.updatedAt,
+    completedAt:
+      changesColumn && target.isDone
+        ? time
+        : changesColumn && source.isDone
+          ? null
+          : (task.completedAt ?? null),
+  });
+}
+
+/** A task's column and index there, in manual order; empty when it isn't on the board. */
+function placeOf(board: Board, taskId: string): string {
+  const task = board.tasks.find((candidate) => candidate.id === taskId);
+  if (task === undefined) {
+    return '';
+  }
+  const column = inManualOrder(board.tasks.filter((other) => other.columnId === task.columnId));
+  return `${task.columnId}:${String(column.indexOf(task))}`;
+}
+
+/**
+ * Moves tasks (requirements §8.4). A move shows at once and is rolled back if the server refuses
+ * it, and the caller is told why (requirements §8.5). Moves on one board are queued, so they reach
+ * the server in the order the user made them (architecture: Frontend); moves never conflict with
+ * edits (requirements §9.1).
+ */
+export function useMoveTask(projectKey: string) {
+  const cache = useBoardCache(projectKey);
+  // The last move of each task: an answer to an earlier one doesn't undo a later move.
+  const [latest] = useState(() => new Map<string, number>());
+  const mutation = useMutation({
+    scope: { id: `task-moves:${projectKey}` },
+    mutationFn: ({ taskId, columnId, after, before }: TaskMove) =>
+      unwrap(
+        api.POST('/api/v1/tasks/{task}/move', {
+          params: { path: { task: taskId } },
+          body: { columnId, after: after ?? null, before: before ?? null },
+        }),
+      ),
+  });
+  return (move: TaskMove, onRefused: (error: unknown, task: BoardTask) => void) => {
+    const previous = cache.queryClient
+      .getQueryData(cache.queryKey)
+      ?.tasks.find((task) => task.id === move.taskId);
+    if (previous === undefined) {
+      return;
+    }
+    const sequence = (latest.get(move.taskId) ?? 0) + 1;
+    latest.set(move.taskId, sequence);
+    void cache.queryClient.cancelQueries({ queryKey: cache.queryKey });
+    cache.update((current) => withMovedTask(current, move, new Date()));
+    mutation.mutateAsync(move).then(
+      (task) => {
+        if (latest.get(move.taskId) !== sequence) {
+          return;
+        }
+        const current = cache.queryClient.getQueryData(cache.queryKey);
+        if (current === undefined) {
+          return;
+        }
+        const next = withTask(current, task);
+        cache.queryClient.setQueryData(cache.queryKey, next);
+        // The server placed it elsewhere than shown, e.g. beside a task that someone else moved
+        // meanwhile, or it gave the column new keys: the board is loaded again.
+        if (placeOf(next, task.id) !== placeOf(current, task.id)) {
+          void cache.refresh();
+        }
+      },
+      (error: unknown) => {
+        if (latest.get(move.taskId) === sequence) {
+          cache.update((current) => withTask(current, previous));
+        }
+        onRefused(error, previous);
+      },
+    );
+  };
 }
 
 /** Deletes a column for good, until the trash exists (requirements §8.11). */

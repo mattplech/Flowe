@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 using Flowe.Application.Tasks;
+using Flowe.Domain.Columns;
 using Flowe.Domain.Tasks;
 using Flowe.Infrastructure.Persistence.Locking;
 using Microsoft.EntityFrameworkCore;
@@ -36,7 +37,7 @@ internal sealed class TaskRepository(FloweDbContext db, UnitOfWork unitOfWork) :
         await unitOfWork.EnsureTransactionAsync(cancellationToken);
         var columns = await db.Columns.Where(column => column.Id == columnId && column.ProjectId == projectId)
             .ForNoKeyUpdate(LockLevel.Column)
-            .Select(column => new { column.Id, column.IsDone })
+            .Select(column => new { column.Id, column.IsDone, column.Name })
             .ToListAsync(cancellationToken);
         if (columns.Count != 1)
         {
@@ -49,7 +50,7 @@ internal sealed class TaskRepository(FloweDbContext db, UnitOfWork unitOfWork) :
             .OrderBy(task => task.OrderKey)
             .Select(task => task.OrderKey)
             .FirstOrDefaultAsync(cancellationToken);
-        return new ColumnForNewTask(new TaskColumn(columns[0].Id, columns[0].IsDone), first);
+        return new ColumnForNewTask(new TaskColumn(columns[0].Id, columns[0].IsDone, columns[0].Name.Value), first);
     }
 
     public async Task<TaskItem?> GetForEditAsync(Guid projectId, TaskLocator task, CancellationToken cancellationToken)
@@ -77,9 +78,78 @@ internal sealed class TaskRepository(FloweDbContext db, UnitOfWork unitOfWork) :
             .SingleOrDefaultAsync(cancellationToken);
     }
 
+    public async Task<TaskForMove?> GetForMoveAsync(
+        Guid projectId,
+        TaskLocator task,
+        Guid targetColumnId,
+        CancellationToken cancellationToken)
+    {
+        await unitOfWork.EnsureTransactionAsync(cancellationToken);
+
+        // Both columns are locked in one query, in ID order, the task's own found through it in a
+        // subquery, whose rows the clause doesn't lock. Should the task move between this query
+        // and its own lock, its new column stays unlocked, which is safe: this move takes nothing
+        // into that column, and a column being deleted waits for the task's lock.
+        var tasks = Find(projectId, task);
+        var columns = await db.Columns
+            .Where(column => column.ProjectId == projectId
+                && (column.Id == targetColumnId || tasks.Select(row => row.ColumnId).Contains(column.Id)))
+            .OrderBy(column => column.Id)
+            .ForNoKeyUpdate(LockLevel.Column)
+            .Select(column => new { column.Id, column.IsDone, column.Name })
+            .ToListAsync(cancellationToken);
+        var moved = await Find(projectId, task)
+            .ForNoKeyUpdate(LockLevel.Task)
+            .SingleOrDefaultAsync(cancellationToken);
+        if (moved is null)
+        {
+            return null;
+        }
+
+        // A task whose column is in the trash isn't on the board, so it can't be moved either.
+        var source = columns.Find(column => column.Id == moved.ColumnId)
+            ?? await db.Columns.Where(column => column.Id == moved.ColumnId)
+                .Select(column => new { column.Id, column.IsDone, column.Name })
+                .SingleOrDefaultAsync(cancellationToken);
+        if (source is null)
+        {
+            return null;
+        }
+
+        var target = columns.Find(column => column.Id == targetColumnId);
+        if (target is null)
+        {
+            return new TaskForMove(moved, ColumnOf(source.Id, source.IsDone, source.Name), null, []);
+        }
+
+        // Places of tasks in the trash and the archive stay reserved (architecture: Ordering algorithm).
+        var places = await db.Tasks.IgnoreQueryFilters([SoftDelete.Filter])
+            .Where(row => row.ColumnId == targetColumnId)
+            .OrderBy(row => row.OrderKey)
+            .Select(row => new { row.Id, row.OrderKey })
+            .ToListAsync(cancellationToken);
+        return new TaskForMove(
+            moved,
+            ColumnOf(source.Id, source.IsDone, source.Name),
+            ColumnOf(target.Id, target.IsDone, target.Name),
+            [.. places.Select(place => new PlacedTask(place.Id, place.OrderKey))]);
+    }
+
+    public async Task<IReadOnlyList<TaskItem>> GetColumnForRebalanceAsync(Guid projectId, Guid columnId, CancellationToken cancellationToken)
+    {
+        await unitOfWork.EnsureTransactionAsync(cancellationToken);
+        return await db.Tasks.IgnoreQueryFilters([SoftDelete.Filter])
+            .Where(row => row.ProjectId == projectId && row.ColumnId == columnId)
+            .OrderBy(row => row.Id)
+            .ForNoKeyUpdate(LockLevel.Task)
+            .ToListAsync(cancellationToken);
+    }
+
     public void Add(TaskItem task) => db.Tasks.Add(task);
 
     public void Remove(TaskItem task) => db.Tasks.Remove(task);
+
+    private static TaskColumn ColumnOf(Guid id, bool isDone, ColumnName name) => new(id, isDone, name.Value);
 
     /// <summary>A task of the project only, by ID or by the number of its task key (architecture: Authorization).</summary>
     private IQueryable<TaskItem> Find(Guid projectId, TaskLocator task)

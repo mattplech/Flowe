@@ -1242,6 +1242,108 @@
         }
       }
     },
+    "/api/v1/tasks/{task}/move": {
+      "post": {
+        "tags": [
+          "Tasks"
+        ],
+        "summary": "Moves a task right after another task of a column, or right before another, or to the bottom of the column.",
+        "description": "The column may be the task's own. A neighbour that isn't in the column is ignored. Moving into or out of the done column sets or clears completedAt. Moves never conflict with edits.",
+        "operationId": "MoveTask",
+        "parameters": [
+          {
+            "name": "task",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TaskMoveTarget"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TaskSummary"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/auth/sign-in": {
       "post": {
         "tags": [
@@ -2188,6 +2290,36 @@
           }
         },
         "description": "A task's new fields; a field left out stays as it is."
+      },
+      "TaskMoveTarget": {
+        "required": [
+          "columnId"
+        ],
+        "type": "object",
+        "properties": {
+          "columnId": {
+            "type": "string",
+            "description": "The column it goes to, which may be the one it is in.",
+            "format": "uuid"
+          },
+          "after": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The task it goes right after, by ID.",
+            "format": "uuid"
+          },
+          "before": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The task it goes right before, by ID, used when After isn't in the column.",
+            "format": "uuid"
+          }
+        },
+        "description": "Where a task goes: a column, and the tasks it goes between (architecture: Ordering algorithm)."
       },
       "TaskSummary": {
         "required": [

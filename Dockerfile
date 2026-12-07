@@ -9,6 +9,8 @@ WORKDIR /src/web
 COPY web/package.json web/package-lock.json web/.npmrc ./
 RUN npm ci
 COPY web/ ./
+# The ordering-key vectors that the web app's tests share with the backend's; the build type-checks them.
+COPY tests/shared/ /src/tests/shared/
 RUN npm run build
 
 # 2. The backend, serving the web app from wwwroot

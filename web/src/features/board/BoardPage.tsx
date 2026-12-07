@@ -12,6 +12,7 @@ import {
   useBoardCache,
   useDeleteColumn,
   useMoveColumn,
+  useMoveTask,
   useUpdateColumn,
   withoutTask,
   withTask,
@@ -54,6 +55,7 @@ export function BoardPage({
   const addColumn = useAddColumn(key);
   const updateColumn = useUpdateColumn(key);
   const moveColumn = useMoveColumn(key);
+  const moveTask = useMoveTask(key);
   const deleteColumn = useDeleteColumn(key);
 
   const reload = () => {
@@ -75,6 +77,24 @@ export function BoardPage({
     } else {
       setNotice({ message: error.message });
     }
+  };
+
+  /** Moves a column next to another; it shows at once and is rolled back if refused (§8.5). */
+  const moveColumnTo = (
+    column: BoardColumn,
+    { after, before }: { after: string | undefined; before: string | undefined },
+  ) => {
+    setNotice(undefined);
+    moveColumn.mutate(
+      { columnId: column.id, after, before },
+      {
+        onError: (error) => {
+          setNotice({
+            message: `“${column.name}” couldn’t be moved: ${error instanceof ApiError ? error.message : 'Flowe can’t be reached.'}`,
+          });
+        },
+      },
+    );
   };
 
   const closeTask = () => {
@@ -133,21 +153,34 @@ export function BoardPage({
             );
           },
           onMove: (column, direction) => {
-            setNotice(undefined);
             const open = board.columns.filter((other) => !other.isDone);
             const index = open.findIndex((other) => other.id === column.id);
-            const move =
+            moveColumnTo(
+              column,
               direction === 'left'
-                ? { columnId: column.id, before: open[index - 1]?.id }
-                : { columnId: column.id, after: open[index + 1]?.id };
-            moveColumn.mutate(move, {
-              onError: (error) => {
-                setNotice({
-                  message: `“${column.name}” couldn’t be moved: ${error instanceof ApiError ? error.message : 'Flowe can’t be reached.'}`,
-                });
-              },
-            });
+                ? { after: undefined, before: open[index - 1]?.id }
+                : { after: open[index + 1]?.id, before: undefined },
+            );
           },
+        }}
+        onMoveColumn={moveColumnTo}
+        onMoveTask={(move) => {
+          setNotice(undefined);
+          moveTask(move, (error, task) => {
+            if (
+              error instanceof ApiError &&
+              (error.code === 'column.not_found' || error.code === 'task.not_found')
+            ) {
+              setNotice({
+                message: `${task.key} couldn’t be moved: ${error.message}`,
+                onReload: reload,
+              });
+            } else {
+              setNotice({
+                message: `${task.key} couldn’t be moved: ${error instanceof ApiError ? error.message : 'Flowe can’t be reached.'}`,
+              });
+            }
+          });
         }}
         revealColumnId={revealColumnId}
         onNewTask={setCreatingIn}

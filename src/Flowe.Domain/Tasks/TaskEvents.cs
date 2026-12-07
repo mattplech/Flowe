@@ -10,6 +10,19 @@ public sealed record TaskCreated(Guid ProjectId, Guid TaskId, string Key, string
 /// <summary>A task's fields were edited; <paramref name="Changes"/> lists each changed field with its old and new value.</summary>
 public sealed record TaskUpdated(Guid ProjectId, Guid TaskId, string Key, IReadOnlyList<TaskFieldChange> Changes) : IDomainEvent;
 
+/// <summary>
+/// A task moved to another place in its column, or to another column (requirements §8.4, recorded
+/// per §10.1); the column names are those at the time.
+/// </summary>
+public sealed record TaskMoved(
+    Guid ProjectId,
+    Guid TaskId,
+    string Key,
+    Guid FromColumnId,
+    string FromColumnName,
+    Guid ToColumnId,
+    string ToColumnName) : IDomainEvent;
+
 /// <summary>A task was deleted for good, which the trash will turn into moving it there (requirements §8.11).</summary>
 public sealed record TaskDeleted(Guid ProjectId, Guid TaskId, string Key, string Title) : IDomainEvent;
 

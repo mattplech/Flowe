@@ -14,19 +14,71 @@
   outline: none;
 }
 
+/*
+ * The design's states draw a 2 px border. It is an outline over the 1 px border, so a state never
+ * changes the card's size, and with it the column's measured layout (ADR 0039).
+ */
 .card:focus-visible {
-  border: 2px solid var(--color-focus);
+  outline: 2px solid var(--color-focus);
+  outline-offset: -1px;
 }
 
+/*
+ * The whole card starts a drag (requirements §8.3), so none of it selects text or opens the
+ * context menu on a long press; a swipe still scrolls.
+ */
+.movable {
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+
+/* Hover: devices with a pointer only, and not while a card is dragged over the board. */
 @media (hover: hover) {
-  .card:hover {
+  .card:not([data-dragging] *):hover {
     border-color: var(--color-primary);
     box-shadow: 0 0.5rem 1.5rem var(--color-shadow-strong);
   }
 
-  .card:hover .top {
+  .card:not([data-dragging] *):hover .top {
     border-color: var(--color-primary-soft);
     background: var(--color-primary-soft);
+  }
+
+  .card:not([data-dragging] *):hover .grip {
+    color: var(--color-primary);
+  }
+}
+
+/* The card in the hand: it swings above the board (requirements §8.5). */
+.dragging {
+  outline: 2px solid var(--color-primary);
+  outline-offset: -1px;
+  box-shadow: 0 0.5rem 1.5rem var(--color-shadow-strong);
+  cursor: grabbing;
+}
+
+.dragging .top,
+.highlighted .top {
+  border-color: var(--color-primary-soft);
+  background: var(--color-primary-soft);
+}
+
+.dragging .grip {
+  color: var(--color-primary);
+}
+
+/* A card that just landed where the user may not have looked, highlighted for a moment (§8.5). */
+.highlighted {
+  outline: 2px solid var(--color-primary);
+  outline-offset: -1px;
+  box-shadow: 0 0 0 4px var(--color-primary-soft);
+  animation: fade-highlight 0.6s var(--motion-easing) 2s forwards;
+}
+
+@keyframes fade-highlight {
+  to {
+    outline-color: transparent;
+    box-shadow: none;
   }
 }
 

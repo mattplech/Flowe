@@ -158,6 +158,59 @@ public sealed class TaskItem : AggregateRoot
         return DomainResult.Success;
     }
 
+    /// <summary>
+    /// Moves the task to a place in a column (requirements §8.4): <paramref name="to"/> may be the
+    /// column it is in. A move to another column changes "Updated at", and "Completed at" when the
+    /// task enters or leaves the done column (requirements §8.2, §8.3); reordering within the column
+    /// changes neither. Moves never change the version, so they never conflict with edits (requirements §9.1).
+    /// </summary>
+    /// <param name="key">The task's key, for the event that records the move.</param>
+    /// <param name="from">The column the task is in.</param>
+    /// <param name="to">The column it moves to.</param>
+    /// <param name="orderKey">Its new place in that column's manual order.</param>
+    /// <param name="now">The time of the move.</param>
+    public void MoveTo(TaskKey key, TaskColumn from, TaskColumn to, OrderKey orderKey, DateTimeOffset now)
+    {
+        if (from.Id != ColumnId)
+        {
+            throw new ArgumentException("The move starts in the task's column.", nameof(from));
+        }
+
+        if (to.Id != ColumnId)
+        {
+            ColumnId = to.Id;
+            UpdatedAt = now;
+            if (to.IsDone && !from.IsDone)
+            {
+                CompletedAt = now;
+            }
+            else if (!to.IsDone && from.IsDone)
+            {
+                CompletedAt = null;
+            }
+        }
+
+        OrderKey = orderKey;
+        Revision++;
+        Raise(new TaskMoved(ProjectId, Id, key.Value, from.Id, from.Name, to.Id, to.Name));
+    }
+
+    /// <summary>
+    /// Gives the task a new key in the same place of its column's order, when the column is
+    /// rebalanced (architecture: Ordering algorithm). It isn't a change to the task, but its revision
+    /// increases, so live updates of it stay in order.
+    /// </summary>
+    public void Rebalance(OrderKey orderKey)
+    {
+        if (orderKey == OrderKey)
+        {
+            return;
+        }
+
+        OrderKey = orderKey;
+        Revision++;
+    }
+
     /// <summary>Deletes the task for good, until the trash exists (requirements §8.11).</summary>
     public void Delete(TaskKey key) => Raise(new TaskDeleted(ProjectId, Id, key.Value, Title.Value));
 
@@ -168,8 +221,11 @@ public sealed class TaskItem : AggregateRoot
         time?.ToUniversalTime().ToString("O", CultureInfo.InvariantCulture);
 }
 
-/// <summary>The column a task is created in: whether it is the done column decides "Completed at".</summary>
-public sealed record TaskColumn(Guid Id, bool IsDone);
+/// <summary>
+/// The column a task is created in or moved between: whether it is the done column decides
+/// "Completed at", and its name labels the move in the activity log.
+/// </summary>
+public sealed record TaskColumn(Guid Id, bool IsDone, string Name);
 
 /// <summary>The fields a new task starts with; only the title is required (requirements §8.3).</summary>
 public sealed record TaskFields(TaskTitle Title, MarkdownText Description, TaskPriority Priority, DateTimeOffset? DueAt);

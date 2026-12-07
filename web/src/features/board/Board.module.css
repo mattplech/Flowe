@@ -193,22 +193,122 @@
 
 /* The cards scroll within their column (requirements §8.1). */
 .cards {
-  display: flex;
   flex: 1;
-  flex-direction: column;
-  gap: var(--space-2);
   min-height: 0;
   margin: var(--space-2) 0 0;
+  /* Room around the cards for their outlines and shadows, which the scroll container would clip. */
   padding: var(--space-1);
   overflow-y: auto;
   overscroll-behavior-y: contain;
-  list-style: none;
   scrollbar-color: var(--color-border) transparent;
 }
 
-.cardItem {
+/* The cards' content, as tall as their slots; each slot is positioned at its offset (ADR 0039). */
+.list {
+  position: relative;
+}
+
+/* A slot is a card plus the gap below it, so slot heights add up to card offsets exactly. */
+.slot {
+  position: absolute;
+  top: 0;
+  left: 0;
   display: flex;
   flex-direction: column;
+  width: 100%;
+  padding-bottom: var(--space-2);
+}
+
+/*
+ * Cards make room only during a drag. Otherwise the correction from estimated to measured heights,
+ * as cards scroll into view, would animate too (ADR 0039).
+ */
+[data-dragging] .slot {
+  transition: transform var(--motion-duration-medium) var(--motion-easing);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-dragging] .slot {
+    transition: none;
+  }
+}
+
+/* The dragged card's own slot: collapsed but still mounted and focusable. */
+.collapsed {
+  height: 0;
+  padding: 0;
+  overflow: hidden;
+  opacity: 0;
+}
+
+.placeholderSlot {
+  pointer-events: none;
+}
+
+/* The design's drop placeholder, as tall as the dragged card so nothing jumps on drop. */
+.placeholder {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: center;
+  border: 2px dashed var(--color-primary);
+  border-radius: var(--radius-control);
+  background: var(--color-primary-soft);
+  color: var(--color-link);
+  font-size: var(--font-size-small);
+  font-weight: var(--font-weight-medium);
+}
+
+/*
+ * While anything is dragged, nothing on the board can be selected and no context menu opens: on
+ * Chrome for Android a long press over another card would start a text selection, which takes the
+ * touch over and ends the drag (ADR 0039).
+ */
+.board[data-dragging] {
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+
+/* The dragged card, above everything, following the pointer (requirements §8.5). */
+.overlay {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 20;
+  pointer-events: none;
+}
+
+.overlay > * {
+  display: flex;
+  flex-direction: column;
+}
+
+/* A column dragged by its header: it stays dimmed in place, and its header follows the pointer. */
+.column[data-moving] {
+  opacity: 0.45;
+}
+
+.columnOverlay {
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--radius-card);
+  background: var(--color-surface-raised);
+  box-shadow: 0 0.5rem 1.5rem var(--color-shadow-strong);
+  outline: 2px solid var(--color-primary);
+  outline-offset: -1px;
+  cursor: grabbing;
+}
+
+/* Where the dragged column would land: a bar in the gap between two columns. */
+.columnMarker {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  z-index: 2;
+  width: 3px;
+  margin-left: -1.5px;
+  border-radius: 2px;
+  background: var(--color-primary);
+  pointer-events: none;
 }
 
 .separator {
@@ -571,6 +671,11 @@
     scroll-snap-type: x mandatory;
   }
 
+  /* Snapping would fight auto-scrolling while a card or a column is dragged sideways (ADR 0039). */
+  .board[data-dragging] .scroller {
+    scroll-snap-type: none;
+  }
+
   /*
    * A column snaps between its neighbours: the first to the start, the done column to the end,
    * and the others to the centre, so a column peeks in on each side.
@@ -661,6 +766,13 @@
     cursor: default;
     opacity: 0.6;
   }
+}
+
+/* A header that moves its column when dragged (requirements §8.2). */
+.movableHeader {
+  cursor: grab;
+  user-select: none;
+  -webkit-touch-callout: none;
 }
 
 /* The column's name as the rename control, with a mouse. */

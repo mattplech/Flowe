@@ -30,6 +30,19 @@ public interface ITaskRepository
     /// <summary>Locks a task's column, then the task, and loads it, for deleting it (architecture: Concurrency).</summary>
     Task<TaskItem?> GetForDeleteAsync(Guid projectId, TaskLocator task, CancellationToken cancellationToken);
 
+    /// <summary>
+    /// Locks the task's column and the target column, in ID order, then the task, and loads it with
+    /// the places of every task in the target column (architecture: Concurrency).
+    /// </summary>
+    /// <returns>The task and its columns, or none when the project has no such task.</returns>
+    Task<TaskForMove?> GetForMoveAsync(Guid projectId, TaskLocator task, Guid targetColumnId, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Locks and loads every task of a column, those in the trash and the archive included, in ID
+    /// order, to rebalance their keys. The column is already locked, so no task enters or leaves it meanwhile.
+    /// </summary>
+    Task<IReadOnlyList<TaskItem>> GetColumnForRebalanceAsync(Guid projectId, Guid columnId, CancellationToken cancellationToken);
+
     void Add(TaskItem task);
 
     void Remove(TaskItem task);
@@ -42,3 +55,13 @@ public interface ITaskRepository
 /// whose places stay reserved (architecture: Ordering algorithm); none when the column has none.
 /// </param>
 public sealed record ColumnForNewTask(TaskColumn Column, OrderKey? FirstOrderKey);
+
+/// <summary>A task about to move, with the columns it moves between.</summary>
+/// <param name="Task">The task, locked.</param>
+/// <param name="Source">The column it is in.</param>
+/// <param name="Target">The column it moves to; none when the project has no such column.</param>
+/// <param name="TargetTasks">
+/// Every task of the target column, those in the trash and the archive included, in manual order;
+/// it includes the moved task when it stays in its column.
+/// </param>
+public sealed record TaskForMove(TaskItem Task, TaskColumn Source, TaskColumn? Target, IReadOnlyList<PlacedTask> TargetTasks);

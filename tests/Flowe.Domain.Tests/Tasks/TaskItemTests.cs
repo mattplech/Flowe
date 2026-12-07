@@ -118,6 +118,74 @@ public sealed class TaskItemTests
         task.PullEvents().ShouldHaveSingleItem().ShouldBe(new TaskDeleted(ProjectId, task.Id, "WEB-42", "Pricing page copy"));
     }
 
+    [Fact]
+    public void Moving_to_another_column_changes_the_update_time_but_not_the_version()
+    {
+        var task = NewTask(isDone: false);
+        task.PullEvents();
+        var from = new TaskColumn(task.ColumnId, false, "To Do");
+        var to = new TaskColumn(Guid.NewGuid(), false, "In Progress");
+        var key = OrderKey.Between(task.OrderKey, null);
+
+        task.MoveTo(Key, from, to, key, Later);
+
+        (task.ColumnId, task.OrderKey, task.UpdatedAt).ShouldBe((to.Id, key, Later));
+        (task.Version, task.Revision).ShouldBe((1, 2L));
+        task.CompletedAt.ShouldBeNull();
+        task.PullEvents().ShouldHaveSingleItem()
+            .ShouldBe(new TaskMoved(ProjectId, task.Id, "WEB-42", from.Id, "To Do", to.Id, "In Progress"));
+    }
+
+    [Fact]
+    public void Reordering_within_the_column_keeps_the_update_time()
+    {
+        var task = NewTask(isDone: false);
+        var column = new TaskColumn(task.ColumnId, false, "To Do");
+
+        task.MoveTo(Key, column, column, OrderKey.Between(task.OrderKey, null), Later);
+
+        task.UpdatedAt.ShouldBe(TestData.Now);
+        task.Revision.ShouldBe(2L);
+    }
+
+    [Fact]
+    public void Entering_the_done_column_completes_the_task_and_leaving_it_clears_the_time()
+    {
+        var task = NewTask(isDone: false);
+        var open = new TaskColumn(task.ColumnId, false, "To Do");
+        var done = new TaskColumn(Guid.NewGuid(), true, "Done");
+
+        task.MoveTo(Key, open, done, task.OrderKey, Later);
+        task.CompletedAt.ShouldBe(Later);
+
+        task.MoveTo(Key, done, done, OrderKey.Between(task.OrderKey, null), Later.AddHours(1));
+        task.CompletedAt.ShouldBe(Later);
+
+        task.MoveTo(Key, done, open, task.OrderKey, Later.AddHours(2));
+        task.CompletedAt.ShouldBeNull();
+    }
+
+    [Fact]
+    public void A_move_must_start_in_the_tasks_column()
+    {
+        var task = NewTask(isDone: false);
+        var elsewhere = new TaskColumn(Guid.NewGuid(), false, "Elsewhere");
+
+        Should.Throw<ArgumentException>(() => task.MoveTo(Key, elsewhere, elsewhere, task.OrderKey, Later));
+    }
+
+    [Fact]
+    public void Rebalancing_changes_the_key_and_the_revision_only()
+    {
+        var task = NewTask(isDone: false);
+        task.PullEvents();
+
+        task.Rebalance(OrderKey.Between(task.OrderKey, null));
+
+        (task.Version, task.Revision, task.UpdatedAt).ShouldBe((1, 2L, TestData.Now));
+        task.PullEvents().ShouldBeEmpty();
+    }
+
     private static DateTimeOffset Later => TestData.Now.AddHours(1);
 
     private static TaskItem NewTask(bool isDone, string description = "", DateTimeOffset? dueAt = null) =>
@@ -125,7 +193,7 @@ public sealed class TaskItemTests
             Guid.NewGuid(),
             ProjectId,
             Key,
-            new TaskColumn(Guid.NewGuid(), isDone),
+            new TaskColumn(Guid.NewGuid(), isDone, isDone ? "Done" : "To Do"),
             OrderKey.Between(null, null),
             new TaskFields(TaskTitle.Create("Pricing page copy"), MarkdownText.Create(description, TaskItem.DescriptionMaxLength), TaskPriority.Normal, dueAt),
             Guid.NewGuid(),

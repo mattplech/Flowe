@@ -13,7 +13,8 @@ async function createProject(page: Page, name: string) {
   const dialog = page.getByRole('dialog', { name: 'New project' });
   await dialog.getByRole('textbox', { name: 'Name' }).fill(name);
   await expect(dialog.getByText('Available')).toBeVisible();
-  await dialog.getByRole('button', { name: 'Create project' }).click();
+  // On phones the sheet's header has it, as "Create".
+  await dialog.getByRole('button', { name: /^Create( project)?$/ }).click();
   await expect(page.getByRole('heading', { level: 1, name })).toBeVisible();
 }
 

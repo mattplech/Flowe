@@ -29,7 +29,8 @@ test('a user creates a project, whose board opens and which appears among all pr
   const rose = dialog.getByRole('radio', { name: 'Rose' });
   await dialog.locator('label', { has: page.getByRole('radio', { name: 'Rose' }) }).click();
   await expect(rose).toBeChecked();
-  await dialog.getByRole('button', { name: 'Create project' }).click();
+  // On phones the sheet's header has it, as "Create".
+  await dialog.getByRole('button', { name: /^Create( project)?$/ }).click();
 
   // The new project's board opens; its card is among all projects on the home page.
   await expect(dialog).toBeHidden();

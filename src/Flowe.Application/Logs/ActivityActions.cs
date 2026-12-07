@@ -21,5 +21,7 @@ public static class ActivityActions
 
     public const string TaskUpdated = "task.updated";
 
+    public const string TaskMoved = "task.moved";
+
     public const string TaskDeleted = "task.deleted";
 }

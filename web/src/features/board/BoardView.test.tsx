@@ -5,6 +5,7 @@ import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Board, BoardColumn, BoardTask, Permission } from './api';
 import { BoardView, type BoardViewProps } from './BoardView';
+import { boardModel } from './dnd/dragStore';
 
 const now = new Date('2026-12-04T12:00:00Z');
 
@@ -76,10 +77,12 @@ function task(key: string, columnId: string, overrides: Partial<BoardTask> = {})
   };
 }
 
-function renderBoard(props: Partial<BoardViewProps> = {}) {
-  const handlers = {
+function handlers() {
+  return {
     onNewTask: vi.fn(),
     onOpenTask: vi.fn(),
+    onMoveTask: vi.fn(),
+    onMoveColumn: vi.fn(),
     onAddColumn: vi.fn(),
     onDeleteColumn: vi.fn(),
     columnActions: {
@@ -88,8 +91,12 @@ function renderBoard(props: Partial<BoardViewProps> = {}) {
       onMove: vi.fn(),
     },
   };
-  render(<BoardView board={sampleBoard()} now={now} {...handlers} {...props} />);
-  return handlers;
+}
+
+function renderBoard(props: Partial<BoardViewProps> = {}) {
+  const callbacks = handlers();
+  render(<BoardView board={sampleBoard()} now={now} {...callbacks} {...props} />);
+  return callbacks;
 }
 
 async function openMenu(columnName: string) {
@@ -410,5 +417,58 @@ describe('the board', () => {
     renderBoard({ board: sampleBoard(['view']) });
 
     expect(screen.queryByRole('button', { name: /^New task/ })).toBeNull();
+  });
+
+  it('turns a drop into the neighbours the server places the task between', () => {
+    const board = sampleBoard();
+    board.tasks = [
+      task('WEB-1', '1', { orderKey: 'a1' }),
+      task('WEB-2', '1', { orderKey: 'a2' }),
+      task('WEB-3', '2', { orderKey: 'a1' }),
+    ];
+    const { onMoveTask } = renderBoard({ board });
+
+    // WEB-1 dropped below WEB-2 in its own column, then at the top of In Progress.
+    boardModel()?.onMoveTask('task-WEB-1', '1', 1);
+    boardModel()?.onMoveTask('task-WEB-1', '2', 0);
+
+    expect(onMoveTask).toHaveBeenNthCalledWith(1, {
+      taskId: 'task-WEB-1',
+      columnId: '1',
+      after: 'task-WEB-2',
+      before: undefined,
+    });
+    expect(onMoveTask).toHaveBeenNthCalledWith(2, {
+      taskId: 'task-WEB-1',
+      columnId: '2',
+      after: undefined,
+      before: 'task-WEB-3',
+    });
+  });
+
+  it('turns a column dropped by its header into its neighbours, never past the done column', () => {
+    const { onMoveColumn } = renderBoard();
+
+    boardModel()?.onMoveColumn('2', 0);
+
+    expect(onMoveColumn).toHaveBeenCalledWith(expect.objectContaining({ id: '2' }), {
+      after: undefined,
+      before: '1',
+    });
+  });
+
+  it('lets cards be dragged with UpdateTask, and only opened without it', () => {
+    const board = sampleBoard();
+    board.tasks = [task('WEB-1', '1')];
+    const { unmount } = render(<BoardView board={board} now={now} {...handlers()} />);
+    expect(
+      screen.getByRole('button', { name: /^WEB-1/ }).getAttribute('aria-roledescription'),
+    ).toBe('draggable');
+    unmount();
+
+    render(<BoardView board={{ ...board, permissions: ['view'] }} now={now} {...handlers()} />);
+    expect(
+      screen.getByRole('button', { name: /^WEB-1/ }).getAttribute('aria-roledescription'),
+    ).toBeNull();
   });
 });

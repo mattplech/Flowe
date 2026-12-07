@@ -4,6 +4,10 @@
 # into Linux containers (shell scripts, the Caddyfile) work on Windows checkouts too.
 * text=auto eol=lf
 
+# cmd misreads labels and goto targets in batch files with LF line endings.
+*.cmd text eol=crlf
+*.bat text eol=crlf
+
 *.png binary
 *.jpg binary
 *.jpeg binary

@@ -208,6 +208,26 @@ export interface paths {
         patch: operations["UpdateTask"];
         trace?: never;
     };
+    "/api/v1/tasks/{task}/move": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Moves a task right after another task of a column, or right before another, or to the bottom of the column.
+         * @description The column may be the task's own. A neighbour that isn't in the column is ignored. Moving into or out of the done column sets or clears completedAt. Moves never conflict with edits.
+         */
+        post: operations["MoveTask"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/auth/sign-in": {
         parameters: {
             query?: never;
@@ -605,6 +625,24 @@ export interface components {
              * @description The task's version the edit was made on, for conflict detection (requirements §9.1).
              */
             version?: null | number;
+        };
+        /** @description Where a task goes: a column, and the tasks it goes between (architecture: Ordering algorithm). */
+        TaskMoveTarget: {
+            /**
+             * Format: uuid
+             * @description The column it goes to, which may be the one it is in.
+             */
+            columnId: string;
+            /**
+             * Format: uuid
+             * @description The task it goes right after, by ID.
+             */
+            after?: null | string;
+            /**
+             * Format: uuid
+             * @description The task it goes right before, by ID, used when After isn't in the column.
+             */
+            before?: null | string;
         };
         /**
          * @description The lightweight form of a task that the board loads for every task (requirements §14.5). Tags,
@@ -1655,6 +1693,86 @@ export interface operations {
             };
             /** @description Conflict */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+        };
+    };
+    MoveTask: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                task: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TaskMoveTarget"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TaskSummary"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description Not Found */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

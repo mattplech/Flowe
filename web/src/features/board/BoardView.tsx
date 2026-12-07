@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import clsx from 'clsx';
-import { Fragment, useEffect, useRef, useState, type RefObject } from 'react';
+import { Fragment, useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react';
 import { count, timeAgo } from '../../shared/lib';
 import {
   accentClass,
@@ -20,10 +20,14 @@ import {
   StarIcon,
   useMediaQuery,
 } from '../../shared/ui';
-import { inManualOrder, type Board, type BoardColumn, type BoardTask } from './api';
+import { inManualOrder, type Board, type BoardColumn, type BoardTask, type TaskMove } from './api';
 import styles from './Board.module.css';
+import { ColumnCards } from './ColumnCards';
 import { ColumnHeader, type ColumnActions } from './ColumnHeader';
-import { TaskCard } from './TaskCard';
+import { DragAndDrop } from './dnd/DragAndDrop';
+import { setBoardModel, useDragState } from './dnd/dragStore';
+import { neighboursAt } from './dnd/placement';
+import { CardOverlay, ColumnMarker, ColumnOverlay, DragAnnouncer } from './DragOverlays';
 import { useDoneColumnCollapsed } from './useDoneColumnCollapsed';
 
 /** A message about the last change that didn't go through, with Reload when the board is out of date. */
@@ -48,6 +52,13 @@ export interface BoardViewProps {
   onNewTask: (column: BoardColumn) => void;
   /** Opens a task's detail dialog. */
   onOpenTask: (task: BoardTask) => void;
+  /** Moves a task that was dropped somewhere else (UpdateTask, requirements §8.4). */
+  onMoveTask: (move: TaskMove) => void;
+  /** Moves a column that was dragged by its header (ManageColumns, requirements §8.2). */
+  onMoveColumn: (
+    column: BoardColumn,
+    neighbours: { after: string | undefined; before: string | undefined },
+  ) => void;
 }
 
 /**
@@ -57,9 +68,10 @@ export interface BoardViewProps {
  * are swiped, and tabs above them show which one is in view (requirements §13.5).
  *
  * Each column lists its tasks' cards in manual order (requirements §8.4) below "New task", which
- * every column but the done column has. Dragging, filters, members, favorites and the options
- * menu join the board with the parts and steps that bring them; until then their controls are
- * hidden, or disabled like the star.
+ * every column but the done column has. With UpdateTask, cards are dragged within and between
+ * columns (requirements §8.5); with ManageColumns, columns are dragged by their header
+ * (requirements §8.2). Filters, members, favorites and the options menu join the board with the
+ * steps that bring them; until then their controls are hidden, or disabled like the star.
  */
 export function BoardView({
   board,
@@ -73,6 +85,8 @@ export function BoardView({
   revealColumnId,
   onNewTask,
   onOpenTask,
+  onMoveTask,
+  onMoveColumn,
 }: BoardViewProps) {
   const isPhone = useMediaQuery(phoneQuery);
   const [doneCollapsed, setDoneCollapsed] = useDoneColumnCollapsed();
@@ -83,8 +97,49 @@ export function BoardView({
 
   const canManage = board.permissions.includes('manageColumns');
   const canCreateTasks = board.permissions.includes('createTask');
+  const canMoveTasks = board.permissions.includes('updateTask');
   const tasksByColumn = byColumn(board.tasks);
+  const tasksById = new Map(board.tasks.map((task) => [task.id, task]));
   const open = board.columns.filter((column) => !column.isDone);
+  const dragging = useDragState((state) => state.drag !== null || state.columnDrag !== null);
+  const movingColumnId = useDragState((state) => state.columnDrag?.columnId);
+
+  // The drag controller works from the data the board shows, and hands drops back to be saved.
+  useLayoutEffect(() => {
+    setBoardModel({
+      columnOrder: board.columns.map((column) => column.id),
+      columns: new Map(
+        board.columns.map((column) => [
+          column.id,
+          {
+            name: column.name,
+            isDone: column.isDone,
+            taskIds: (tasksByColumn.get(column.id) ?? []).map((task) => task.id),
+          },
+        ]),
+      ),
+      taskKeys: new Map(board.tasks.map((task) => [task.id, task.key])),
+      onMoveTask: (taskId, columnId, index) => {
+        const rest = (tasksByColumn.get(columnId) ?? [])
+          .map((task) => task.id)
+          .filter((id) => id !== taskId);
+        onMoveTask({ taskId, columnId, ...neighboursAt(rest, index) });
+      },
+      onMoveColumn: (columnId, index) => {
+        const column = open.find((candidate) => candidate.id === columnId);
+        if (column !== undefined) {
+          const rest = open.filter((other) => other !== column).map((other) => other.id);
+          onMoveColumn(column, neighboursAt(rest, index));
+        }
+      },
+    });
+  });
+  useEffect(
+    () => () => {
+      setBoardModel(null);
+    },
+    [],
+  );
   const done = board.columns.find((column) => column.isDone);
   const last = open.at(-1);
   const settle = useBackFromDone(scrollerRef, last?.id);
@@ -110,6 +165,8 @@ export function BoardView({
       actions={actions}
       tasks={tasksByColumn.get(column.id) ?? []}
       now={now}
+      canMoveTasks={canMoveTasks}
+      isMoving={column.id === movingColumnId}
       onNewTask={canCreateTasks && !column.isDone ? onNewTask : undefined}
       onOpenTask={onOpenTask}
       collapse={
@@ -124,134 +181,141 @@ export function BoardView({
 
   return (
     // The board fills the window, so its columns never scroll out of view with the page (§8.1).
-    <div className={styles.page} data-fills-viewport>
-      <BoardHeader board={board} now={now} />
-      {notice !== undefined && (
-        <div className={styles.notice}>
-          <Alert>
-            <span className={styles.noticeText}>{notice.message}</span>
-            {notice.onReload !== undefined && (
-              <Button variant="secondary" onPress={notice.onReload}>
-                Reload
-              </Button>
-            )}
-            {onDismissNotice !== undefined && (
-              <Button variant="quiet" onPress={onDismissNotice}>
-                Dismiss
-              </Button>
-            )}
-          </Alert>
-        </div>
-      )}
-      {isPhone && (
-        <ColumnTabs
-          columns={board.columns}
-          inView={inView ?? board.columns[0]?.id}
-          onSelect={(column) => {
-            // Each column scrolls to where it snaps: the first to the start, the done column to
-            // the end, the others to the centre, between their neighbours.
-            const index = board.columns.indexOf(column);
-            document.getElementById(columnElementId(column.id))?.scrollIntoView({
-              block: 'nearest',
-              inline: index === 0 ? 'start' : column.isDone ? 'end' : 'center',
-              behavior: prefersReducedMotion() ? 'auto' : 'smooth',
-            });
-          }}
-          {...(canManage ? { onAddColumn, isAddingColumn } : {})}
-        />
-      )}
-      <div className={styles.board}>
-        <div
-          ref={scrollerRef}
-          className={clsx(styles.scroller, !isPhone && styles.fades)}
-          onScroll={() => {
-            updateFade();
-            if (isPhone) {
-              setInView(columnInView(scrollerRef.current, board.columns));
-              settle();
-            }
-          }}
-        >
-          {open.slice(0, -1).map(renderColumn)}
-          {/*
-           * The last column and "Add column" form one group. On phones it is one snap area, in
-           * which the board scrolls freely, and near the done column the button slides beneath
-           * the column (requirements §13.5); on desktops the group adds nothing.
-           */}
-          <div className={styles.lastGroup}>
-            {last !== undefined && renderColumn(last, open.length - 1)}
-            {canManage && (
-              <button
-                type="button"
-                className={styles.addColumn}
-                aria-label="Add column"
-                title="Add column"
-                disabled={isAddingColumn}
-                onClick={onAddColumn}
-              >
-                <PlusIcon size={20} aria-hidden />
-              </button>
-            )}
+    <DragAndDrop>
+      <div className={styles.page} data-fills-viewport>
+        <BoardHeader board={board} now={now} />
+        {notice !== undefined && (
+          <div className={styles.notice}>
+            <Alert>
+              <span className={styles.noticeText}>{notice.message}</span>
+              {notice.onReload !== undefined && (
+                <Button variant="secondary" onPress={notice.onReload}>
+                  Reload
+                </Button>
+              )}
+              {onDismissNotice !== undefined && (
+                <Button variant="quiet" onPress={onDismissNotice}>
+                  Dismiss
+                </Button>
+              )}
+            </Alert>
           </div>
-          {isPhone && done !== undefined && (
+        )}
+        {isPhone && (
+          <ColumnTabs
+            columns={board.columns}
+            inView={inView ?? board.columns[0]?.id}
+            onSelect={(column) => {
+              // Each column scrolls to where it snaps: the first to the start, the done column to
+              // the end, the others to the centre, between their neighbours.
+              const index = board.columns.indexOf(column);
+              document.getElementById(columnElementId(column.id))?.scrollIntoView({
+                block: 'nearest',
+                inline: index === 0 ? 'start' : column.isDone ? 'end' : 'center',
+                behavior: prefersReducedMotion() ? 'auto' : 'smooth',
+              });
+            }}
+            {...(canManage ? { onAddColumn, isAddingColumn } : {})}
+          />
+        )}
+        <div className={styles.board} data-dragging={dragging || undefined}>
+          <div
+            ref={scrollerRef}
+            data-board-scroller
+            className={clsx(styles.scroller, !isPhone && styles.fades)}
+            onScroll={() => {
+              updateFade();
+              if (isPhone) {
+                setInView(columnInView(scrollerRef.current, board.columns));
+                settle();
+              }
+            }}
+          >
+            {open.slice(0, -1).map(renderColumn)}
+            {/*
+             * The last column and "Add column" form one group. On phones it is one snap area, in
+             * which the board scrolls freely, and near the done column the button slides beneath
+             * the column (requirements §13.5); on desktops the group adds nothing.
+             */}
+            <div className={styles.lastGroup}>
+              {last !== undefined && renderColumn(last, open.length - 1)}
+              {canManage && (
+                <button
+                  type="button"
+                  className={styles.addColumn}
+                  aria-label="Add column"
+                  title="Add column"
+                  disabled={isAddingColumn}
+                  onClick={onAddColumn}
+                >
+                  <PlusIcon size={20} aria-hidden />
+                </button>
+              )}
+            </div>
+            {isPhone && done !== undefined && (
+              <>
+                <span className={styles.separator} />
+                {renderColumn(done, open.length)}
+              </>
+            )}
+            <ColumnMarker />
+          </div>
+          {!isPhone && done !== undefined && (
             <>
               <span className={styles.separator} />
-              {renderColumn(done, open.length)}
+              {doneCollapsed ? (
+                <CollapsedDoneColumn
+                  column={done}
+                  onExpand={() => {
+                    setDoneCollapsed(false);
+                  }}
+                />
+              ) : (
+                renderColumn(done, open.length)
+              )}
             </>
           )}
         </div>
-        {!isPhone && done !== undefined && (
-          <>
-            <span className={styles.separator} />
-            {doneCollapsed ? (
-              <CollapsedDoneColumn
-                column={done}
-                onExpand={() => {
-                  setDoneCollapsed(false);
+        <Dialog
+          title="Delete column?"
+          isOpen={deleting !== undefined}
+          onClose={() => {
+            setDeleting(undefined);
+          }}
+          footer={
+            <DialogButtons>
+              <Button
+                variant="secondary"
+                onPress={() => {
+                  setDeleting(undefined);
                 }}
-              />
-            ) : (
-              renderColumn(done, open.length)
-            )}
-          </>
-        )}
+              >
+                Cancel
+              </Button>
+              <Button
+                variant="danger"
+                onPress={() => {
+                  if (deleting !== undefined) {
+                    onDeleteColumn(deleting);
+                  }
+                  setDeleting(undefined);
+                }}
+              >
+                Delete column
+              </Button>
+            </DialogButtons>
+          }
+        >
+          <p className={styles.dialogText}>
+            “<bdi>{deleting?.name}</bdi>” and its {count(deleting?.taskCount ?? 0, 'task')} will be
+            deleted for good. This can’t be undone.
+          </p>
+        </Dialog>
+        <CardOverlay tasks={tasksById} now={now} />
+        <ColumnOverlay columns={board.columns} />
+        <DragAnnouncer />
       </div>
-      <Dialog
-        title="Delete column?"
-        isOpen={deleting !== undefined}
-        onClose={() => {
-          setDeleting(undefined);
-        }}
-        footer={
-          <DialogButtons>
-            <Button
-              variant="secondary"
-              onPress={() => {
-                setDeleting(undefined);
-              }}
-            >
-              Cancel
-            </Button>
-            <Button
-              variant="danger"
-              onPress={() => {
-                if (deleting !== undefined) {
-                  onDeleteColumn(deleting);
-                }
-                setDeleting(undefined);
-              }}
-            >
-              Delete column
-            </Button>
-          </DialogButtons>
-        }
-      >
-        <p className={styles.dialogText}>
-          “<bdi>{deleting?.name}</bdi>” and its {count(deleting?.taskCount ?? 0, 'task')} will be
-          deleted for good. This can’t be undone.
-        </p>
-      </Dialog>
-    </div>
+    </DragAndDrop>
   );
 }
 
@@ -293,6 +357,8 @@ function BoardColumnView({
   actions,
   tasks,
   now,
+  canMoveTasks,
+  isMoving,
   onNewTask,
   onOpenTask,
   collapse,
@@ -304,6 +370,9 @@ function BoardColumnView({
   actions: ColumnActions;
   tasks: readonly BoardTask[];
   now: Date;
+  canMoveTasks: boolean;
+  /** Being dragged by its header. */
+  isMoving: boolean;
   onNewTask: ((column: BoardColumn) => void) | undefined;
   onOpenTask: (task: BoardTask) => void;
   collapse?: (() => void) | undefined;
@@ -312,6 +381,8 @@ function BoardColumnView({
     <section
       id={columnElementId(column.id)}
       aria-label={column.isDone ? `${column.name}, the done column` : column.name}
+      data-column-id={column.id}
+      data-moving={isMoving || undefined}
       className={clsx(styles.column, column.isDone && styles.doneColumn)}
     >
       <ColumnHeader
@@ -320,6 +391,8 @@ function BoardColumnView({
         canMoveLeft={canMoveLeft}
         canMoveRight={canMoveRight}
         actions={actions}
+        // The done column's header can't be dragged: it stays the last column (requirements §8.2).
+        isMovable={canManage && !column.isDone}
         extra={
           collapse !== undefined && (
             <IconButton aria-label={`Collapse ${column.name}`} onPress={collapse}>
@@ -341,15 +414,13 @@ function BoardColumnView({
           New task
         </button>
       )}
-      {tasks.length > 0 && (
-        <ol className={styles.cards} aria-label={`Tasks in ${column.name}`}>
-          {tasks.map((task) => (
-            <li key={task.id} className={styles.cardItem}>
-              <TaskCard task={task} isInDoneColumn={column.isDone} now={now} onOpen={onOpenTask} />
-            </li>
-          ))}
-        </ol>
-      )}
+      <ColumnCards
+        column={column}
+        tasks={tasks}
+        now={now}
+        canMove={canMoveTasks}
+        onOpenTask={onOpenTask}
+      />
     </section>
   );
 }

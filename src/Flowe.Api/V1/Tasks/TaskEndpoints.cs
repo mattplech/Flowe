@@ -7,6 +7,7 @@ using Flowe.Application.Tasks;
 using Flowe.Application.Tasks.CreateTask;
 using Flowe.Application.Tasks.DeleteTask;
 using Flowe.Application.Tasks.GetTask;
+using Flowe.Application.Tasks.MoveTask;
 using Flowe.Application.Tasks.UpdateTask;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
@@ -42,6 +43,13 @@ internal static class TaskEndpoints
             .Produces<TaskDetail>()
             .ProducesErrors(400, 401, 403, 404, 409, 429, 503);
 
+        group.MapPost("/tasks/{task}/move", MoveAsync)
+            .WithName("MoveTask")
+            .WithSummary("Moves a task right after another task of a column, or right before another, or to the bottom of the column.")
+            .WithDescription("The column may be the task's own. A neighbour that isn't in the column is ignored. Moving into or out of the done column sets or clears completedAt. Moves never conflict with edits.")
+            .Produces<TaskSummary>()
+            .ProducesErrors(400, 401, 403, 404, 429, 503);
+
         group.MapDelete("/tasks/{task}", DeleteAsync)
             .WithName("DeleteTask")
             .WithSummary("Deletes a task for good.")
@@ -73,6 +81,14 @@ internal static class TaskEndpoints
         HttpContext http,
         CancellationToken cancellationToken) =>
         (await handler.HandleAsync(new UpdateTask(task, changes), cancellationToken)).ToHttpResult(http, Results.Ok);
+
+    private static async Task<IResult> MoveAsync(
+        string task,
+        TaskMoveTarget target,
+        ICommandHandler<MoveTask, TaskSummary> handler,
+        HttpContext http,
+        CancellationToken cancellationToken) =>
+        (await handler.HandleAsync(new MoveTask(task, target), cancellationToken)).ToHttpResult(http, Results.Ok);
 
     private static async Task<IResult> DeleteAsync(
         string task,

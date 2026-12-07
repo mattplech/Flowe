@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import clsx from 'clsx';
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
 import {
   Dialog as AriaDialog,
   Menu,
@@ -31,6 +31,7 @@ import {
 const mouseQuery = '(hover: hover) and (pointer: fine)';
 import type { BoardColumn } from './api';
 import styles from './Board.module.css';
+import { useColumnDrag } from './dnd/DragAndDrop';
 
 /** What the column menu can do with a column (requirements §8.2). */
 export interface ColumnActions {
@@ -44,7 +45,8 @@ export interface ColumnActions {
 /**
  * A column's header: its color (a check for the done column), name and task count, and the column
  * menu for users with ManageColumns (requirements §8.1, §8.2). "Rename column" turns the name into
- * a field; Enter or leaving the field saves, Esc cancels.
+ * a field; Enter or leaving the field saves, Esc cancels. With ManageColumns, dragging the header
+ * moves the column; the keyboard uses "Move left" and "Move right" in the menu instead.
  */
 export function ColumnHeader({
   column,
@@ -52,6 +54,7 @@ export function ColumnHeader({
   canMoveLeft,
   canMoveRight,
   actions,
+  isMovable = false,
   extra,
 }: {
   column: BoardColumn;
@@ -59,6 +62,8 @@ export function ColumnHeader({
   canMoveLeft: boolean;
   canMoveRight: boolean;
   actions: ColumnActions;
+  /** Dragging the header moves the column, with ManageColumns (requirements §8.2). */
+  isMovable?: boolean;
   /** Buttons before the menu, such as the done column's collapse button. */
   extra?: ReactNode;
 }) {
@@ -86,7 +91,7 @@ export function ColumnHeader({
   };
 
   return (
-    <header ref={headerRef} className={styles.columnHeader}>
+    <DraggableHeader columnId={column.id} isMovable={isMovable} headerRef={headerRef}>
       {column.isDone ? (
         <CircleCheckIcon size={16} className={styles.doneIcon} aria-hidden />
       ) : (
@@ -197,6 +202,36 @@ export function ColumnHeader({
           />
         </AriaDialog>
       </Popover>
+    </DraggableHeader>
+  );
+}
+
+/**
+ * The header element, which reads dnd-kit's state when the column can be dragged by it. Its content
+ * is passed in, so when dnd-kit's state changes during a drag only this shell re-renders.
+ */
+function DraggableHeader({
+  columnId,
+  isMovable,
+  headerRef,
+  children,
+}: {
+  columnId: string;
+  isMovable: boolean;
+  headerRef: RefObject<HTMLElement | null>;
+  children: ReactNode;
+}) {
+  const { setNode, props } = useColumnDrag(columnId, !isMovable);
+  return (
+    <header
+      ref={(element) => {
+        headerRef.current = element;
+        setNode(element);
+      }}
+      {...(isMovable ? props : {})}
+      className={clsx(styles.columnHeader, isMovable && styles.movableHeader)}
+    >
+      {children}
     </header>
   );
 }
