@@ -1,26 +1,27 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import { render, screen, within } from '@testing-library/react';
+import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
+import { renderWithRouter } from '../../shared/testing/withRouter';
 import { HomeView, type HomeViewProps } from './HomeView';
-import { placeholderInvitations, placeholderProjects } from './placeholders';
+import { sampleInvitations, sampleProjects } from './fixtures';
 
 const alex = { id: 'user-alex', displayName: 'Alex Morgan' };
 
 const now = new Date('2026-11-28T12:00:00Z');
 
-function renderHome(props: Partial<HomeViewProps> = {}) {
-  const projects = placeholderProjects(now, alex);
+async function renderHome(props: Partial<HomeViewProps> = {}) {
+  const projects = sampleProjects(now, alex);
   const handlers = {
     onFavoriteChange: vi.fn(),
     onAcceptInvitation: vi.fn(),
     onDeclineInvitation: vi.fn(),
   };
-  render(
+  await renderWithRouter(
     <HomeView
       user={alex}
-      invitations={placeholderInvitations()}
+      invitations={sampleInvitations()}
       recentProjects={projects.slice(0, 4)}
       projects={projects}
       tasksDueThisWeek={7}
@@ -38,8 +39,8 @@ function grid() {
 }
 
 describe('the home page', () => {
-  it('greets the user and says what is waiting', () => {
-    renderHome();
+  it('greets the user and says what is waiting', async () => {
+    await renderHome();
 
     expect(
       screen.getByRole('heading', { level: 1, name: 'Welcome back, Alex Morgan.' }),
@@ -49,8 +50,8 @@ describe('the home page', () => {
     ).toBeDefined();
   });
 
-  it('shows invitations, recent projects and all projects', () => {
-    renderHome();
+  it('shows invitations, recent projects and all projects', async () => {
+    await renderHome();
 
     const invitations = screen.getByRole('region', { name: 'Project invitations' });
     expect(within(invitations).getAllByRole('article')).toHaveLength(5);
@@ -60,8 +61,8 @@ describe('the home page', () => {
     expect(grid()).toHaveLength(12);
   });
 
-  it('hides the invitation and recent rows while they are empty', () => {
-    renderHome({ invitations: [], recentProjects: [], projects: [] });
+  it('hides the invitation and recent rows while they are empty', async () => {
+    await renderHome({ invitations: [], recentProjects: [], projects: [] });
 
     expect(screen.queryByRole('region', { name: 'Project invitations' })).toBeNull();
     expect(screen.queryByRole('region', { name: 'Recent projects' })).toBeNull();
@@ -71,21 +72,21 @@ describe('the home page', () => {
 
   it('offers "New project" only when it can be created', async () => {
     const onNewProject = vi.fn();
-    renderHome({ onNewProject });
+    await renderHome({ onNewProject });
 
     await userEvent.click(screen.getByRole('button', { name: 'New project' }));
 
     expect(onNewProject).toHaveBeenCalledOnce();
   });
 
-  it('has no "New project" without the dialog behind it', () => {
-    renderHome();
+  it('has no "New project" without the dialog behind it', async () => {
+    await renderHome();
 
     expect(screen.queryByRole('button', { name: 'New project' })).toBeNull();
   });
 
-  it('shows the owner as "You" and the number of tasks', () => {
-    renderHome();
+  it('shows the owner as "You" and the number of tasks', async () => {
+    await renderHome();
 
     const card = grid().find((article) => within(article).queryByText('Mobile App 2.0'));
     expect(card?.textContent).toContain('You · 48 tasks');
@@ -95,7 +96,7 @@ describe('the home page', () => {
 
   it('filters by tab and text, and says when nothing matches', async () => {
     const user = userEvent.setup();
-    renderHome();
+    await renderHome();
 
     await user.click(screen.getByRole('radio', { name: 'Favorites' }));
     expect(grid()).toHaveLength(3);
@@ -112,7 +113,7 @@ describe('the home page', () => {
   });
 
   it('marks a project as a favorite', async () => {
-    const handlers = renderHome();
+    const handlers = await renderHome();
 
     await userEvent.click(
       within(screen.getByRole('region', { name: 'All projects' })).getByRole('button', {
@@ -123,8 +124,23 @@ describe('the home page', () => {
     expect(handlers.onFavoriteChange).toHaveBeenCalledWith('project-API', true);
   });
 
+  it('disables stars and leaves out the Favorites tab until favorites exist', async () => {
+    await renderHome({ onFavoriteChange: undefined, tasksDueThisWeek: undefined, invitations: [] });
+
+    const section = screen.getByRole('region', { name: 'All projects' });
+    expect(within(section).queryByRole('radio', { name: 'Favorites' })).toBeNull();
+    expect(
+      within(section)
+        .getByRole('button', { name: 'Favorite Website Redesign' })
+        .hasAttribute('disabled'),
+    ).toBe(true);
+    expect(
+      screen.getByText('A little focus. A fresh idea. Let’s make something great.'),
+    ).toBeDefined();
+  });
+
   it('accepts and declines invitations', async () => {
-    const handlers = renderHome();
+    const handlers = await renderHome();
 
     await userEvent.click(screen.getByRole('button', { name: 'Accept Brand Refresh 2027' }));
     await userEvent.click(screen.getByRole('button', { name: 'Decline Partner Portal' }));
@@ -133,8 +149,8 @@ describe('the home page', () => {
     expect(handlers.onDeclineInvitation).toHaveBeenCalledWith('invitation-PR');
   });
 
-  it('links each project card to its board', () => {
-    renderHome();
+  it('links each project card to its board', async () => {
+    await renderHome();
 
     const link = within(screen.getByRole('region', { name: 'All projects' })).getByRole('link', {
       name: 'Website Redesign',

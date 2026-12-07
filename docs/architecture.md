@@ -310,7 +310,7 @@ Authorization runs before validation. A caller who can't see a project gets 404,
   | `Conflict`, `ConcurrencyConflict` | 409 |
   | `RateLimited` | 429 |
   | `Busy` | 503, with `Retry-After` |
-- Codes are stable, dotted and lower-case: `task.not_found`, `project.key_unavailable`, `project.limit_reached`, `project.task_limit_reached`, `column.name_in_trash`, `file.quota_exceeded`, `concurrency.conflict`, `access.channel_not_allowed`, `access.outside_credential_scope`, `access.read_only_credential`, `auth.two_factor_enrolment_required`, `auth.reauthentication_required`, `auth.sign_in_failed`, `csrf.token_invalid`, `csrf.cross_origin`, `setup.required`, `request.malformed`, `rate_limit.exceeded`, `server.busy`, `server.error`. They are defined in one catalog in Application (`Errors`) and published in the OpenAPI document, as the values of the `code` field of every error response. Domain rules that refuse an operation return their own code, which must be in the catalog; the catalog decides its kind.
+- Codes are stable, dotted and lower-case: `task.not_found`, `project.not_found`, `project.key_unavailable`, `project.limit_reached`, `column.name_taken`, `project.task_limit_reached`, `column.name_in_trash`, `file.quota_exceeded`, `concurrency.conflict`, `access.forbidden`, `access.channel_not_allowed`, `access.outside_credential_scope`, `access.read_only_credential`, `auth.two_factor_enrolment_required`, `auth.reauthentication_required`, `auth.sign_in_failed`, `csrf.token_invalid`, `csrf.cross_origin`, `setup.required`, `request.malformed`, `rate_limit.exceeded`, `server.busy`, `server.error`. They are defined in one catalog in Application (`Errors`) and published in the OpenAPI document, as the values of the `code` field of every error response. Domain rules that refuse an operation return their own code, which must be in the catalog; the catalog decides its kind.
 - REST turns errors into Problem Details (see [REST API](#15-rest-api)); MCP turns them into tool results that tell the agent what to do differently (see [MCP server](#17-mcp-server)).
 
 ### Actor and request context
@@ -412,6 +412,8 @@ Finer rules sit in domain methods and handlers, using the effective permissions 
 3. Otherwise, the actor is a Super Admin on the browser channel whose `AccessProjectContent` is effective → all permissions, flagged as **system access**, provided the session re-authenticated within the last 15 minutes (see Re-authentication below). Each HTTP request under system access writes one audit entry ("project accessed"), and so does each `JoinProject` call on the live connection; messages pushed over that connection afterwards write nothing (§6.7). The user stays out of members, presence and the assignee picker.
 4. Otherwise → `project.not_found` (404, §11).
 
+The authorization step resolves this through `IProjectAccessReader` for every `IProjectRequest`, whose `ProjectLocator` names the project by key or ID, and hands the result to the handler through the scoped `ProjectAccessContext`. Handlers work only within its project ID.
+
 ### Everything a request references stays inside the authorized project
 
 A request authorized for project WEB may only touch things that belong to WEB. Repositories and read services take the authorized project's ID and look up every referenced entity within it:
@@ -502,7 +504,7 @@ Disabling 2FA, regenerating recovery codes, changing the password and deleting o
 |---|---|---|
 | `User` | Username, display name, avatar, status, system role, per-user 2FA requirement, preferences (appearance, regional), device stamp, counters of wrong 2FA codes | Username format; status transitions; anonymization. "At least one active Super Admin" spans several users and is enforced by the use case under a lock (see [Authentication](#13-authentication)). |
 | `Project` | Name, description, key, color, icon, project tags, members, pending invitations | Project tag names unique (case-insensitive); colors from the tag palette; exactly one Owner; rank rules for invitations, removals and role changes (§7.3); one pending invitation per user; members can't be invited; the Owner can't leave |
-| `Column` | Project, name, ordering key, done flag, WIP limit, auto-archive days | Changing the done flag updates its tasks' "Completed at" (see Hot paths and bulk changes below) |
+| `Column` | Project, name, color, ordering key, done marker, WIP limit, auto-archive days | Names unique in the project (case-insensitive); at most 100 per project. Exactly one done column per project, created with the project and marked for good: it can't be deleted, stays the last column and is always green (§8.2). `ProjectColumns`, a domain service over all of a project's columns, decides names ("Column N"), the limit and placement. The marker never changes, so no change of it can alter the tasks' "Completed at". Placing columns is checked under the project lock (see [Concurrency](#9-concurrency)); a partial unique index allows one done column per project. |
 | `TaskItem` | Project, number, column, ordering key, title, description and its preview, priority, due date, assignees, tags, checklist items (each with its own `version`), attachments; created, updated, completed and archived metadata | "Completed at" rules (§8.2); archived tasks can't be edited or moved; assignees must hold UpdateTask; checklist and attachment counters |
 | `Tag` | Project, name, color | Color from the palette |
 | `ProjectRole` | Name, rank, permissions | Built-in roles can't change |
@@ -510,6 +512,7 @@ Disabling 2FA, regenerating recovery codes, changing the password and deleting o
 | `SystemSettings` | Registration mode, global 2FA requirement, audit and activity log retention (copied from the configuration at startup), setup completion time | Setup completes only once; retention periods within their range |
 | Records | `ActivityLogEntry`, `AuditLogEntry`. They live in Application, next to the recorders that write them from the actor context, because their channel is the actor's. | Append-only |
 | `ColumnSortPreference` | User, column, sort mode | |
+| `ProjectLastChange` | Project, time of the last change (§13.8) | Moves only forwards. Set by the activity log writer, not by use cases ([ADR 0042](adr/0042-project-last-change-time-in-its-own-row.md)). |
 | `ProjectUserState` | User, project, favorite flag, last opened at (§13.8) | Exists only for members; removed with the membership. Kept outside `Project`, so opening a board or starring a project never locks the project row. |
 
 The C# type for tasks is `TaskItem`, because `Task` would clash with `System.Threading.Tasks.Task` in nearly every async signature. Everywhere else — tables, API, events, UI — it is "task", as in the glossary.
@@ -520,12 +523,11 @@ Aggregates are the unit of consistency, but loading a whole aggregate isn't alwa
 
 - **A task's lists are loaded only when the use case needs them.** A move or a field edit loads the task row alone. Adding a tag loads the tags, adding a checklist item the checklist, and so on. The repository offers one load method per need (`GetForMoveAsync`, `GetWithTagsAsync`, …), and the aggregate refuses to change a list that wasn't loaded. That is a programming error, and unit tests catch it.
 - **Changes that affect many tasks are set-based.** These are:
-  - changing a column's done flag;
   - "Archive all" and the auto-archive job;
   - changing a member's role to one that can't be assigned, and removing a member, which both remove the member's assignments.
 
   Each runs as one SQL statement per table inside the use case's transaction, under the column or project lock (see [Concurrency](#9-concurrency)). Loading up to 5,000 aggregates would take seconds and send 5,000 live messages. The use case raises **one bulk domain event** listing the affected task IDs. From it, the activity log writer inserts one entry per task with a single `INSERT … SELECT`, and the live-update dispatcher sends one message (see [Real-time design](#14-real-time-design)).
-- **The rules stay in Domain.** A domain service computes what the set-based change must do, for example the new "Completed at" for a done-flag change (§8.2). Infrastructure only executes it. Unit tests compare the result with the per-task rules.
+- **The rules stay in Domain.** A domain service computes what the set-based change must do, for example which tasks the auto-archive job takes (§8.9). Infrastructure only executes it. Unit tests compare the result with the per-task rules.
 
 ### Task numbers and project keys
 
@@ -576,9 +578,10 @@ Every text field has a maximum length (§5.5). The limits are constants on Domai
 |---|---|
 | Columns per project | 100 |
 | Tags per project | 200 |
+| Tags per task | 20 |
 | Assignees per task | 20 |
-| Checklist items per task | 200 |
-| Attachments per task | 100 |
+| Checklist items per task | 100 |
+| Attachments per task | 20 |
 | Tasks per project, not counting archived tasks | 10,000 by default, configurable (§14.5) |
 
 | Number | Range |
@@ -642,6 +645,7 @@ The app uses two PostgreSQL roles (§14.3):
 - **Main indexes:**
   - tasks: `(column_id, order_key)` unique; `(project_id, number)` unique; `(project_id)` for the board;
   - activity log: `(project_id, occurred_at, id)` and `(task_id, occurred_at, id)`;
+  - project last changes: `(changed_at)` for the home page's "Last edited" sort;
   - audit log: `(occurred_at, id)`, plus indexes on actor and target user.
 
 ---
@@ -659,7 +663,7 @@ Tasks, columns, tags and projects carry two counters; checklist items carry a `v
 
 | Counter | Increases on | Used for |
 |---|---|---|
-| `version` | Field edits only: task title, description, priority, due date; column name, done flag, WIP limit; tag name, color; project name, description; a checklist item's text | Conflict detection (§9.1). Sent to clients and back. |
+| `version` | Field edits only: task title, description, priority, due date; column name, color, WIP limit; tag name, color; project name, description; a checklist item's text | Conflict detection (§9.1). Sent to clients and back. |
 | `revision` | Every change, including moves, list edits, archive, delete and restore | Ordering live updates: clients ignore anything older than what they already have (see [Real-time design](#14-real-time-design)). |
 
 - **Field edits:** a request may carry `version`. The web app always sends it; REST and MCP clients may (§11). The domain compares it with the current value of the locked row. On a mismatch the server returns 409 `concurrency.conflict` with the current state, so the UI can show the other change and offer **Reload** or **Overwrite** (§9.1). Without `version`, the last write wins.
@@ -670,17 +674,17 @@ Tasks, columns, tags and projects carry two counters; checklist items carry a `v
 ### Row locks
 
 - **Only the selected rows are locked.** `SELECT … FOR NO KEY UPDATE` locks exactly the rows it returns; the rest of the table stays free. Plain reads are never blocked, not even on a locked row: PostgreSQL shows them the last committed version. Only another request that wants to lock or change the *same* row waits, for the few milliseconds the first transaction takes. `FOR NO KEY UPDATE` rather than `FOR UPDATE` lets other transactions keep inserting rows that refer to the locked row, such as new tasks in a locked column.
-- **A fixed lock order** prevents deadlocks: user → project → task counter → column → tag → task. A request may skip levels, but never goes back up. Several rows of one level are locked in ID order.
+- **A fixed lock order** prevents deadlocks: user → project → task counter → column → tag → task → last change. A request may skip levels, but never goes back up. Several rows of one level are locked in ID order. The last change row is locked implicitly, by the activity log writer's `UPDATE` just before the commit ([ADR 0042](adr/0042-project-last-change-time-in-its-own-row.md)).
 - **What each kind of command locks:**
 
   | Command | Locks |
   |---|---|
   | Membership and role changes, accepting an invitation, leaving, ownership transfer and reassignment | The project row |
-  | Creating, renaming, reordering and restoring columns; creating, renaming and restoring tags | The project row, because column ordering keys, column and tag names, and the column and tag count limits (see [Domain model](#7-domain-model)) all apply to the whole project |
+  | Creating, renaming, recoloring, reordering and restoring columns; creating, renaming and restoring tags | The project row, because column ordering keys, column and tag names, and the column and tag count limits (see [Domain model](#7-domain-model)) all apply to the whole project; then the changed column's row, so it can't be deleted meanwhile |
   | Assigning a user to a task | The project row with `FOR SHARE`, so membership can't change meanwhile but other assignments can run in parallel; then the task |
   | Creating and unarchiving a task | The project's task counter row (for task numbers and the task limit), then the column, then the task |
   | Moving tasks into or out of a column, archiving, deleting and restoring tasks | The affected columns, then the task |
-  | Changing a column's done flag, deleting or restoring a column, archive all | The column |
+  | Deleting or restoring a column, archive all | The column |
   | Adding a tag to a task | The tag with `FOR SHARE`, so it can't be deleted meanwhile; then the task |
   | Field edits and other list edits on a task | The task |
   | Demoting, deactivating or deleting a Super Admin | The active Super Admin user rows (see [Authentication](#13-authentication)) |
@@ -703,7 +707,7 @@ Tasks, columns, tags and projects carry two counters; checklist items carry a `v
 
 The design is described in [ADR 0008](adr/0008-fractional-ordering-keys.md).
 
-- **Keys:** short base-62 strings that sort in the order of the cards, using the fractional-indexing algorithm (the one in the `fractional-indexing` npm package). A key can always be generated between any two others, so a move changes only the moved card (§8.4). The C# `OrderKey` value object implements the same algorithm, and both test suites run the shared vectors in `tests/shared/order-keys.json`.
+- **Keys:** short base-62 strings that sort in the order of the cards, using the fractional-indexing algorithm (the one in the `fractional-indexing` npm package). A key can always be generated between any two others, so a move changes only the moved card (§8.4). The C# `OrderKey` value object and the web app's `shared/lib/orderKeys.ts` implement the same algorithm, and both test suites run the shared vectors in `tests/shared/order-keys.json`; the Docker build copies them in, because the web build type-checks its tests. The web app computes a key only to show a move before the server answers.
 - **Comparison is byte-wise everywhere:** the database column uses `COLLATE "C"`, .NET uses ordinal comparison, and JavaScript compares code units. PostgreSQL's default collation would sort `a0` and `Zz` differently from the code and quietly scramble the board.
 - **Uniqueness:** one unique constraint on `(column_id, order_key)` for tasks and one on `(project_id, order_key)` for columns. They also cover archived and trashed rows, so old positions stay reserved and a restore can always return there.
 - **Move requests** look like `{ column, after?, before? }`. The server resolves them in this order:
@@ -720,7 +724,7 @@ The design is described in [ADR 0008](adr/0008-fractional-ordering-keys.md).
   | Unarchived (§8.9) | Bottom |
   | Restored to its original column (§8.8) | Its original position |
   | Restored to another column | Bottom |
-- **Safeguard:** keys grow by about one character per six inserts into the very same gap. If a new key would exceed 64 characters, the column is rebalanced in the same transaction and one `columnReordered` live event is sent. This is the only case in which a move updates more than one card; it takes dozens of inserts into a single gap to trigger.
+- **Safeguard:** keys grow by about one character per six inserts into the very same gap. If a new key would exceed 64 characters, the column is rebalanced in the same transaction: every task of it, those in the trash and the archive included, is locked in ID order and gets a short new key, consecutive from after the column's last key. No new key can then equal an old one, whatever order the rows are written in, so the unique constraint holds throughout ([ADR 0008](adr/0008-fractional-ordering-keys.md)). One `columnReordered` live event is sent (from step 6). The domain's `TaskPlacement` resolves the place and decides when to rebalance. This is the only case in which a move updates more than one card; it takes dozens of inserts into a single gap to trigger.
 - **Sorting** (§8.4): the server returns tasks in manual order. The client applies the user's sort mode and falls back to the manual order on ties, so the result is always deterministic.
 
 ---
@@ -734,7 +738,7 @@ The design is described in [ADR 0009](adr/0009-soft-delete-and-trash.md).
   - restoring a column brings back exactly the tasks that were deleted with it;
   - tasks deleted on their own earlier keep their own deletion info and stay in the trash (§8.8);
   - the trash shows the column's deletion info for tasks deleted with it, and their own info for the others.
-- **Filtering:** EF Core 10 named query filters. A filter called `SoftDelete` on tasks, columns and tags hides deleted rows everywhere; trash and restore queries switch it off explicitly.
+- **Filtering:** EF Core 10 named query filters. A filter called `SoftDelete` on tasks, columns and tags hides deleted rows everywhere; trash and restore queries switch it off explicitly, and so do the lookups that must see deleted rows: the count toward the task limit, and the lowest ordering key of a column, whose places stay reserved. Tasks and columns carry the marks and the filter from step 3 on; tags get them with the tags themselves.
 - **Deleted tags** keep their links to tasks. The filter hides them, and a restore brings them back (§8.6).
 - **Name uniqueness includes the trash:** there is one unique index on `(project_id, lower(name))` over all rows.
   - Creating or renaming a *column* to a name in the trash is refused with `column.name_in_trash`, and the UI offers to restore that column.
@@ -742,6 +746,7 @@ The design is described in [ADR 0009](adr/0009-soft-delete-and-trash.md).
 - **Purge:** an hourly job permanently deletes items deleted more than 30 days ago, cascading to their tasks, attachments and files (§8.8).
 - **Visibility:** who may see and restore what follows §8.8. It is applied in the trash query and the restore use cases.
 - **Undo** (§8.8) is the client calling the restore endpoint right after a delete.
+- **Removing a task's tags, assignees, checklist items and attachments** has an Undo of its own that never reaches the server: the client waits until the Undo popup runs out before it sends the removal ([ADR 0041](adr/0041-client-side-undo-for-removing-task-list-items.md)).
 - **Until the trash slice exists,** deleting is physical, needs confirmation, and works in the browser only (§8.11).
 - **Archive** (§8.9) is a separate mark, `archived_at`. The board query and column counts exclude archived tasks explicitly. It is *not* a global filter, because lookups by task key and the archive view must still find them.
 - **Projects** aren't soft-deleted: deletion is immediate and physical, the key is retired, and an audit entry is written (§7.1). **Users** are anonymized instead of deleted (§6.9).
@@ -769,6 +774,7 @@ The design is described in [ADR 0006](adr/0006-domain-events-and-transactional-l
   - target, with a label snapshot such as `WEB-42` or a column name;
   - changed fields with their old and new values, except task and project descriptions, which are recorded as "changed" without their text (§10.1). The domain event still carries the values; the activity log writer leaves them out.
 - **Bulk changes** (see [Domain model](#7-domain-model)) write one entry per affected task with a single `INSERT … SELECT`, so each task's history stays complete.
+- **The project's last change time** (§13.8) is set by the same writer, as its last statement before the commit: `project_last_changes.changed_at` moves to the time of the change, never backwards. Whatever the activity log records counts as a change in the project, and nothing else does ([ADR 0042](adr/0042-project-last-change-time-in-its-own-row.md)).
 - **Reading:** with `ViewActivityLog`, per project (filtered by user, action type and date range) or per task as its history. Paginated.
 - **Lifetime:** until the activity log retention period ends (default 365 days; see Retention below), or until its project is deleted.
 - **Delivery:** the table and its writer arrive with the skeleton, together with the audit log. Entries get their project reference with the first demo, when projects exist, and the viewer arrives with the full board (see [Delivery plan](#31-delivery-plan)).
@@ -1025,7 +1031,7 @@ A removed member must never stay in the project group. A check before joining is
   - `tasksChanged` — the summaries of many tasks changed by one bulk change; `boardChanged` — a bare notice instead, when a bulk change affected more than 200 tasks;
   - `trashChanged`, `invitationsChanged` — bare notices.
 - **Messages carry the current state, not instructions.** After the commit, the dispatcher reads the current summary of what changed. Clients put it straight into their cache without asking the server, so animations and bursts of changes need no extra loading (§14.5).
-- **Bulk changes** (a column's done flag, archive all, removing a member's assignments) send one message, not one per task. Above 200 tasks the summaries would make the message large, so a `boardChanged` notice tells clients to reload the board instead, after a random delay of up to 2 seconds.
+- **Bulk changes** (archive all, the auto-archive job, removing a member's assignments) send one message, not one per task. Above 200 tasks the summaries would make the message large, so a `boardChanged` notice tells clients to reload the board instead, after a random delay of up to 2 seconds.
 - **Each update carries the entity's `revision`.** Clients drop anything not newer than what they have, so messages arriving out of order are harmless.
 - **Messages only contain what everyone in the group may see.** Changes that only some members may see are sent as bare notices, and a client that shows the affected data reloads it through the normal, authorized API:
   - trash contents depend on permissions (§8.8) → `trashChanged`;
@@ -1112,13 +1118,14 @@ The design is described in [ADR 0015](adr/0015-rest-api-conventions-and-versioni
 | Tasks with full content, filtered and paginated | `GET /api/v1/projects/{project}/tasks?assignee=&tag=&priority=&due=&column=&text=&archived=&cursor=&limit=` |
 | Edit task fields | `PATCH /api/v1/tasks/{task}` |
 | Move a task | `POST /api/v1/tasks/{task}/move` with `{ columnId, after?, before? }` |
+| Rename or recolor a column; move it | `PATCH /api/v1/projects/{project}/columns/{columnId}`; `POST …/columns/{columnId}/move` with `{ after?, before? }` |
 | Add or remove a tag | `PUT/DELETE /api/v1/tasks/{task}/tags/{tagId}` |
 | Accept an invitation | `POST /api/v1/me/invitations/{id}/accept` |
 | Admin lists | `GET /api/v1/admin/users`, `GET /api/v1/admin/audit-log` |
 
 ### Partial updates
 
-- `PATCH` bodies distinguish "not sent" from "cleared": a field left out stays unchanged, and `null` clears it (only for fields that may be empty). In C# this is an `Optional<T>` type with its own JSON converter. In the generated TypeScript it reads naturally: `title?: string; dueAt?: string | null`.
+- `PATCH` bodies distinguish "not sent" from "cleared": a field left out stays unchanged, and `null` clears it (only for fields that may be empty). In C# this is a `PatchValue<T>` type with its own JSON converter (not `Optional<T>`, which is a reserved word in Visual Basic and so refused by the .NET naming rules). The OpenAPI document never marks such a field required, so the generated TypeScript reads naturally: `dueAt?: string | null`. Fields that can't be cleared, such as the title, are plain nullable fields, where `null` means "not sent".
 - Field edits accept an optional `version` (see [Concurrency](#9-concurrency)).
 
 ### Errors
@@ -1267,7 +1274,7 @@ The design is described in [ADR 0020](adr/0020-background-jobs.md).
 |---|---|---|
 | Trash purge | hourly | Permanently delete items deleted more than 30 days ago, with their tasks and files (§8.8) |
 | Credential cleanup | hourly | Expired sessions, pending sign-ins, tokens and reset links; expired unused invite links; expired OAuth data; never-used OAuth registrations; per-device 2FA failure counters idle for 30 days; expired username aliases |
-| Auto-archive **[Should]** | hourly | Archive tasks in done columns completed more than the configured number of days ago (§8.9) |
+| Auto-archive **[Should]** | hourly | Archive tasks in the done column completed more than the configured number of days ago (§8.9) |
 | Orphaned files | daily | Delete files that no record refers to and that are older than 24 hours |
 | Log retention | daily | Delete audit and activity log entries older than their retention periods, in batches (§10.3; see [Retention](#retention-103)) |
 
@@ -1339,7 +1346,7 @@ The design is described in [ADR 0021](adr/0021-time-and-time-zones.md).
 - **Input without an offset** is read in the user's zone, by the same helper, before the request reaches Application.
   - A time that doesn't exist because clocks jump forward moves to the first valid time after it.
   - A time that occurs twice because clocks fall back uses the earlier one.
-- **Due dates** are points in time. The date picker preselects 23:59 in the user's zone (§14.4). A task is overdue when its due time has passed and its column isn't a done column.
+- **Due dates** are points in time. The date picker preselects 23:59 in the user's zone (§14.4). A task is overdue when its due time has passed and it isn't in the done column.
 - **The web app** shows times in the user's *stored* zone, not the browser's, using `@internationalized/date` and the browser's built-in date formatting. It follows the user's settings for date format, 12/24-hour time and first day of the week.
 
 ---
@@ -1485,6 +1492,10 @@ web/src/
 - **The swing:** the dragged card is a separate overlay animated with Motion. Its horizontal speed over the board, auto-scrolling included, turns into a springy tilt around the point where it was grabbed, capped at ±10°; held in its bottom half, the card tilts the other way, and a card picked up with the keyboard swings from the centre of its top edge. The speed comes from the pointer's own events, smoothed, and touch reaches the full tilt at half a mouse's speed. When the movement slows or stops, the card settles upright with a spring (§8.5).
 - **Drop positions are computed from data:** from the task summaries and the measured card heights, not from the cards currently on screen. That is what makes long, virtualized columns behave exactly like short ones (§14.5).
 - **Columns position their cards absolutely**, at offsets computed from the measured heights, and cards make room with a CSS transition on their offset while a card is dragged. **Virtualization:** columns with more cards than a threshold mount only the visible ones (TanStack Virtual); otherwise they work the same. Screen readers still get each card's position and the total.
+  - **Where it lives:** `features/board/dnd/` holds what doesn't depend on React rendering: the pure placement functions (`placement.ts`), the Zustand store with the drag session, the overlay's Motion values and the measured slot heights (`dragStore.ts`), the controller that follows the pointer, works out the target, swings the card, handles the arrow keys and announces positions (`dragController.ts`), its counterpart for columns (`columnDragController.ts`), and the only code that knows `@dnd-kit/core` (`DragAndDrop.tsx`: sensors, the start and end of a drag, collision detection that names the target column, and the hooks that make cards, column headers and lists draggable or droppable). `ColumnCards.tsx` lays a column out and `DragOverlays.tsx` draws the dragged card, the dragged column's header, the drop marker and the live region.
+  - **The board view tells the controller what it shows:** on every render `BoardView` registers a model of the board (columns in order, each column's task IDs, task keys) with two callbacks, so the controller works from the data on screen and hands a drop back as "task T to column C at index i", which the view turns into neighbours (`after`, `before`).
+  - **Re-rendering during a drag:** dnd-kit re-renders every draggable when its context changes, so its hooks sit in thin shells (`DraggableCard` in `TaskCard.tsx`, `DraggableHeader` in `ColumnHeader.tsx`) whose content is passed in as an element that React reuses. The placeholder is always the last element of its list, positioned like the cards: moving it among them would change the list's children, after which dnd-kit measures the dragged card again and re-renders every draggable.
+  - **Plain columns lay their cards out themselves,** from the heights a slot measures as it mounts, before the browser paints; a `ResizeObserver` reports later changes. Only virtualized columns use TanStack Virtual, which computes no range without a laid-out scroll container, as in jsdom, so the board's unit tests see every card. The virtualized list is the one component the React Compiler skips, because the virtualizer changes without React knowing; lint reports that as a warning, and the cards in it are memoized explicitly.
 - **The threshold** is **50 cards**, measured with the drag-and-drop prototype ([ADR 0039](adr/0039-drag-and-drop-settled-by-the-prototype.md)): while a card moves, no frame takes over 50 ms and 95% of them keep the frame rate. Picking a card up costs one longer frame, which is measured but not held to that limit.
 - **Animations:** Motion animates the dragged card: its swing, settling on drop, and the glides of off-screen moves. Animations follow the board's content, so scrolling during an animation doesn't break it (§9.2).
 - **Off-screen targets** (§8.5): the card glides to the edge of the column, the column jumps to the target area, the card glides in, and keyboard focus follows. For other users' moves, the card glides towards its destination until it leaves the screen, and is then highlighted at its new place (§9.2).
@@ -1497,27 +1508,49 @@ The tokens follow the Figma design ([ADR 0037](adr/0037-design-tokens-follow-the
 - **Tokens** (colors, spacing, radii, typography, layout, motion, shadows) are defined once in TypeScript (`shared/tokens/tokens.ts`) and turned into CSS variables for the light and dark theme. A small Vite plugin writes them to `tokens.gen.css` whenever Vite starts, like the router plugin writes its route tree; the file is committed and compared in CI. A static file works under the Content Security Policy, which allows no styles injected at runtime.
 - **Semantic names, taken from the design's variables:** `--color-text`, `--color-text-muted`, `--color-surface`, `--color-surface-raised`, `--color-line`, `--color-border`, `--color-primary` (with hover, pressed, soft and on-primary), `--color-favorite` and so on. Components use only these variables, never a color of their own, so a theme is nothing but a second set of values.
 - **Themes:** the design's color variables have a Light and a Dark mode, and `tokens.ts` copies both ([ADR 0038](adr/0038-dark-theme-in-the-figma-design.md)); the dark values keep the light theme's contrast relationships. The dark theme applies when the system asks for it, unless the root element says `data-theme="light"`, and whenever it says `data-theme="dark"`; the Appearance setting (§13.3) overrides the system by setting that attribute.
-- **The accent palette** (blue, violet, teal, green, amber, rose, slate), each a soft fill and a strong text color of the same hue, solid per theme (§8.6). Project tags, task tags, project icons and initials avatars use it; a component picks an accent with one class (`shared/ui/accents.module.css`), which sets `--accent-soft` and `--accent-strong`. Priority colors will be a separate palette.
+- **The accent palette** (blue, violet, teal, green, amber, rose, slate), each a soft fill and a strong text color of the same hue, solid per theme (§8.6). Project tags, task tags, project icons and initials avatars use it; a component picks an accent with one class (`shared/ui/accents.module.css`), which sets `--accent-soft` and `--accent-strong`. Due dates use it too: amber when due within 24 hours, rose when overdue.
+- **The priority palette** is separate, so a priority never looks like a tag (§8.3): `--priority-low`, `-normal`, `-high` and `-critical`, plus `--priority-empty` for the bars a level leaves unfilled, with the design's light and dark values. `shared/ui/PriorityIcon.tsx` draws signal bars (one for Low, two for Normal, three for High) and a red badge with "!" for Critical, named by the level for screen readers and as its tooltip. The contrast test holds each level to 3:1 on every background a card or the task dialog puts it on.
 - **A contrast test** computes WCAG contrast in both themes and fails below 4.5:1 for text (on every background it is used on, and each accent's strong color on its soft fill) and below 3:1 for control borders, the focus ring and meaningful icons.
 - **Icons** are Lucide's outline icons, as in the design, from `lucide-react`. `shared/ui/icons.ts` re-exports the ones the app uses under its own names (`MoreIcon`, `SortIcon`, `ProjectIcon`…), so swapping an icon is a one-line change. The logo, a white F on a tile shading from the primary blue to the violet accent, is an SVG file, `shared/ui/logo.svg`, shown as an image by `shared/ui/Logo.tsx`, so its gradient and filter IDs can't clash with other SVGs on the page.
 - **Page width:** the design's desktop frame is 1440 px wide, with 80 px margins around 1280 px of content. Real desktop windows are often wider, so the side margin grows with the window (`clamp(2rem, 5.5vw, 6rem)`, 80 px at 1440 px) and the content with it, up to 110 rem (1760 px); only wider windows center the page. Tablets and phones use fixed margins of 2 rem and 1 rem.
 
 ### Home page and card layout
 
-- **The home page** (§13.8) is `features/projects/HomeView.tsx`, which gets all of its data as props, and `HomePage.tsx`, which supplies it. Until the endpoints exist, `HomePage` supplies placeholder projects and invitations (`features/projects/placeholders.ts`), kept in memory, so the page can be seen as designed; the first demo replaces them with real data.
+- **The home page** (§13.8) is `features/projects/HomeView.tsx`, which gets all of its data as props, and `HomePage.tsx`, which supplies it from the API: the user's projects, loaded before the page opens, and "New project", which opens the creation dialog (`CreateProjectDialog.tsx`). On phones its Cancel and Create are in the sheet's header, as in the task dialogs, through `Dialog`'s `sheetAction`, with an error below the header (`sheetNotice`). Parts whose features come later get no data and stay hidden or disabled: invitations, recent projects, favorites and the tasks due this week. The view's tests use the made-up projects and invitations of `fixtures.ts`.
+- **The creation dialog** generates the project key from the name while the user types, checking it after a pause of 400 ms so the checks stay within their limit, and sends no key unless the user typed one, so the server takes the next free key if the one shown was taken meanwhile (§7.1).
 - **Card widths** come from container queries on the page's content: one column below two minimum card widths, then two, three and at most four, each card between 16.25 rem and 27.5 rem wide, so four cards fill the widest content. The rows that scroll sideways use the same width, so their cards line up with the grid; on phones, a row's card leaves room for the next one to peek in.
 - **Sideways rows** (`features/projects/CardRow.tsx`, the pattern for every row of cards that scrolls sideways, §13.1) reach into the page margin and pad themselves by the same amount, so their cards scroll to the window's edge while the first one lines up with the page. They snap cards to the start and contain their overscroll, so a sideways swipe never moves the page.
   - **Showing that a row scrolls:** a scroll listener and a `ResizeObserver` track whether cards are hidden on either side. While they are, the row's heading shows back and forward arrows, each scrolling by one card (instantly with reduced motion) and disabled at its end, and a CSS mask fades the row over the page margin on that side. Devices without hover (`@media (hover: none)`) get no arrows: they swipe, and the next card peeks in.
   - **The scroll bar** is styled as a control: a rounded thumb in the border color on a faint track, through the `::-webkit-scrollbar` pseudo-elements in Chromium and Safari and `scrollbar-color` in Firefox. Systems with overlay scroll bars still hide it until scrolling, which is why the arrows and the fade exist.
 - **Tags that don't fit** (`shared/ui/TagList.tsx`): every tag is also drawn once in an invisible line that never wraps. A `ResizeObserver` on the visible line and on the measuring line (whose width changes when the font loads) re-runs a pure fitting function, `visibleTagCount`, which keeps as many tags as fit beside a "+N" chip.
 
+### Board page
+
+- **The board** (§8.1) is `features/board`: `BoardView.tsx` gets the board as props, and `BoardPage.tsx` supplies it from the board query and runs the column changes. The route `/p/{key}` loads the board before it opens; a project that doesn't exist or can't be viewed shows "Project not found" (§11).
+- **Height:** the page's root carries `data-fills-viewport`, and the app shell (`features/shell`) then gives the header and the page exactly the window's height, with CSS `:has()`; the board takes what is left below the project's header, so its columns end above the window's bottom (§8.1). On desktops the footer is part of that height and stays in view; on phones it follows below the window's edge.
+- **Layout:** the columns scroll sideways and fade out where columns are hidden; each side's fade is as wide as what is hidden there, up to 72 px, written to CSS variables on every scroll, so it grows and shrinks with the scroll position instead of appearing at once. On desktops they end with "Add column", a narrow full-height button; the done column is pinned outside them, behind a separator, so it stays in view. Its collapsed state is kept in the browser's `localStorage`, one setting for all boards, because it is a preference of the device rather than of the user (§8.1). On phones the done column is the last column of the swipe instead; a column is the window less 72 px, so the next one peeks in by 44 px. Columns snap to the start (the first), the end (the done column) or the centre (the others), and a row of column tabs follows the column nearest the centre and ends with "Add column" as a "+" (§13.5). The last column and the board's "Add column" button share a wrapper (`display: contents` on desktops). On phones it is one snap area, with a scroll margin on the left as wide as the gap and the button, so it is centred on the column; Chromium scrolls freely from that centred position to the area's end, where the button is in view, and the button's own end snap gives WebKit the same stop. The column inside is `position: sticky` with a negative `left`: near the done column it stops where it peeks in, and the button, below it, slides underneath. Snap areas can't tell which way the board came from, so after a swipe back from the done column has settled (150 ms without scrolling), a script centres the column instead of leaving the button in view.
+- **Column changes:** renaming happens in the column's header, and a refused name keeps the field open with the reason. With a mouse (`(hover: hover) and (pointer: fine)`), the name of a column the user may manage is a control: double-clicking it, or Enter or Space while it has focus, starts renaming, so the shortcut is reachable from the keyboard too. Edits send the column's `version`; a `concurrency.conflict` shows a message with Reload (see [Delivery plan](#31-delivery-plan)). Move left and Move right are optimistic: the cached columns are reordered at once and restored with a message if the server refuses, then sorted by the returned ordering keys, compared code unit by code unit like the server. Deleting asks for confirmation every time, until the trash exists (§8.11).
+- **Tasks on the board:** the board query holds every task's summary (§14.5); each column lists its cards in manual order, sorted by ordering key like the columns, in a list that scrolls on its own below "New task" (every column but the done column, with CreateTask, §8.1). A card (`TaskCard.tsx`) is one control, a `role="button"` element opened by a click or Enter; its top part shows the priority, the task key and "Edited …", or "Completed …" in the done column, whose cards are compact (§8.3). The board renews its idea of the current time every minute, so these times and the due-date highlights stay current.
+- **Moving tasks:** with UpdateTask, the whole card is the drag source (see [Board, dragging and animation](#board-dragging-and-animation)); without it, a card only opens, and isn't announced as draggable. A drop is saved with `POST /tasks/{task}/move` and shown at once: the cached task gets a key between its new neighbours', computed with the TypeScript port of the ordering keys in `shared/lib/orderKeys.ts`, and "Completed at" and "Updated at" as the server will set them. The moves of one board are one mutation scope, so they reach the server in the order they were made. An answer replaces the cached task only if no later move of the same task is waiting; if the server placed it elsewhere than shown, as after a rebalance, the board is loaded again. A refused move puts the task back and says why, with Reload when its column or the task is gone.
+- **Moving columns:** with ManageColumns, a column's header is dragged with the mouse or a long press; presses on the header's controls stay with them. The column stays in place, dimmed, while a copy of its header follows the pointer and a bar in the gap shows where it would land; the done column's header isn't draggable, and no place lies after it. The drop is saved like "Move left" and "Move right", which remain the keyboard's way (§13.6).
+- **Hidden until their steps:** members, Invite and the options menu (step 4), favorites and sorting (step 5, the star is disabled), presence and "Live" (step 6), and filters (step 10).
+
+### Task dialogs
+
+- **Where they live:** `features/task-detail` holds the task detail dialog, the create-task dialog and their form; the board imports them through the feature's `index.ts`. The dialogs know nothing of the board's cache: they report the task the server returned (`onChanged`, `onCreated`, `onDeleted`), and `BoardPage` puts its summary into the board query.
+- **The address:** the route `/p/{key}` takes `?task=WEB-42` as a search parameter, and `BoardPage` opens the task detail dialog for it; a card adds the parameter, and closing removes it (§8.3). The dialog loads the full task with its own query, `['task', key]`.
+- **Unsaved changes:** closing the dialog removes the parameter, so every way of leaving it, its close button, Esc, a click beside it and the browser's back button, is a navigation. TanStack Router's `useBlocker` holds it while the form differs from the task it was opened on, and the "Discard" or "Keep editing" dialog then lets it go on or cancels it; the browser's own prompt covers closing the tab. The create-task dialog, which has no parameter, asks the same way when closed or when the board is left with anything entered.
+- **Saving:** edit mode sends only the fields that changed, with the `version` the form was opened on. A `concurrency.conflict` keeps the form and offers Reload, which loads the task again and drops the edits; until step 5 offers Overwrite, the user's changes are never sent over someone else's (§9.1).
+- **Times:** the server writes timestamps in the user's stored time zone with its offset (see [Time and time zones](#21-time-and-time-zones)), so the part before the offset is the user's clock, whatever zone the browser is in. The web app reads that part with `@internationalized/date` for display and for the date picker, and sends a due date back without an offset, which the server reads in the user's zone. Picking a date preselects 23:59 (§14.4).
+- **Phones:** both dialogs are full-screen sheets. The properties form a card between the title and the description, and in edit mode Cancel and Save, or Cancel and Create, move into the sheet's header (§8.3). The "Discard changes?" question is a sheet at the bottom of the screen (`Dialog`'s `phoneSheet="bottom"`), which takes focus from the field typed in so that the keyboard closes (§13.5).
+
 ### Accessibility and phones
 
 - **React Aria Components** provide accessible dialogs, menus, comboboxes, the date picker and popups, with correct focus handling, keyboard support and touch behaviour (§13.6).
-- **Keyboard moves:** focus a card, pick it up with Space, move it with the arrow keys, drop it with Space. Each move is announced (§13.6).
+- **Keyboard moves:** focus a card, pick it up with Space, move it with the arrow keys, drop it with Space or Enter, cancel with Escape. Each place is announced by the board's own live region, e.g. "WEB-42, position 2 of 5 in In Progress"; dnd-kit's announcements are silenced, since it knows only the column. Focus stays on the card, which keeps its place in the tab order wherever it lands. Columns move with "Move left" and "Move right" in their menu.
 - **Phones** (§13.5):
   - one column per screen, swiped with CSS scroll snapping;
-  - dialogs become full-screen sheets;
+  - dialogs become full-screen sheets, and questions over them short sheets at the bottom;
   - no hover-only controls; touch targets at least 44 px.
 - **Forms:** react-hook-form tracks unsaved changes. If someone else changes a task that is open, the dialog shows a notice instead of overwriting the user's edits (§9.1).
 
@@ -1647,14 +1680,16 @@ The design is described in [ADR 0024](adr/0024-testing-strategy.md).
 
 ## 26. Continuous integration
 
-The design is described in [ADR 0025](adr/0025-ci-on-github-actions.md). GitHub Actions runs on every push and pull request (§14.2).
+The design is described in [ADR 0025](adr/0025-ci-on-github-actions.md) and [ADR 0043](adr/0043-ci-on-pull-requests-with-end-to-end-tests-split-by-browser.md). GitHub Actions runs on every pull request and every push to `main` (§14.2).
 
 | Job | Steps |
 |---|---|
 | `backend` | Restore from lock files → check formatting → build (warnings are errors, vulnerable packages fail the build) → unit, architecture and integration tests → coverage report |
 | `frontend` | `npm ci` → ESLint → Prettier check → type check → Vitest → production build → `npm audit` (fails on a vulnerability of any severity, §14.3) |
 | `contract` | Build the backend → regenerate the OpenAPI document and TypeScript files → fail on any difference |
-| `e2e` | `docker compose up --build` on a clean machine (which also proves §2.3) → Playwright on Chromium, Firefox and WebKit plus phone sizes → traces uploaded on failure |
+| `e2e-image` | Build the Docker image once, with the layers of earlier runs from the Actions cache → pass it on as an artifact |
+| `e2e-browsers` | Three groups in parallel (Chromium with the dark theme and the Android phone; Firefox; WebKit with the iPhone), each: load the image → `docker compose up` on a clean machine (which also proves §2.3) → browsers from the cache → setup, then the group's Playwright projects → traces uploaded on failure |
+| `e2e` | Passes when every browser group passed: the one end-to-end check branch protection requires |
 
 - **Other workflows:** CodeQL for C# and TypeScript; Dependabot for NuGet, npm, GitHub Actions and Docker base images, grouped and weekly.
 - **Branch protection:** turned on for `main` in the repository settings, requiring all jobs to pass.
@@ -1729,7 +1764,7 @@ Environment variables, documented in `.env.example`:
 | Compose and network | HTTP bind address (`FLOWE_HTTP_BIND`) and port (`FLOWE_HTTP_PORT`); the Compose files (`COMPOSE_FILE`, which adds `docker-compose.https.yml` for HTTPS); domain for Caddy (`FLOWE_DOMAIN`); trusted proxies (`FLOWE_TRUSTED_PROXIES`: addresses or networks, separated by commas, empty by default) |
 | Database | host (`FLOWE_DB_HOST`, default `db`), port (`FLOWE_DB_PORT`, default 5432), database name (`FLOWE_DB_NAME`, default `flowe`), owner role and its password (`FLOWE_DB_USER`, default `flowe`, and `FLOWE_DB_PASSWORD`, given to the app and to the database container's first initialization); superuser password (`FLOWE_DB_SUPERUSER_PASSWORD`, given only to the database container). The defaults point at Compose's `db` service; the others let Flowe use a PostgreSQL server of its operator's. |
 | OAuth | allowed redirect hosts (`FLOWE_OAUTH_ALLOWED_REDIRECT_HOSTS`, empty by default) |
-| Limits and logging | upload size limits; storage quota per user (`FLOWE_STORAGE_QUOTA_PER_USER_MB`, default 2048); projects owned per user (`FLOWE_MAX_OWNED_PROJECTS_PER_USER`, default 100); tasks per project (`FLOWE_MAX_TASKS_PER_PROJECT`, default 10,000); rate-limit overrides (`FLOWE_RATE_LIMIT_ANONYMOUS_PER_MINUTE`, default 10; `FLOWE_RATE_LIMIT_WRITES_BURST`, default 120; `FLOWE_RATE_LIMIT_WRITES_PER_SECOND`, default 3; the others join with their operations); work-limiter overrides (`FLOWE_WORK_LIMIT_PASSWORD_HASHING`, default the number of CPU cores; `FLOWE_WORK_QUEUE_PASSWORD_HASHING`, default 50); audit and activity log retention; log level (`FLOWE_LOG_LEVEL`, default `Information`); log format (`FLOWE_LOG_FORMAT`, `json` or `text`, default `json`) |
+| Limits and logging | upload size limits; storage quota per user (`FLOWE_STORAGE_QUOTA_PER_USER_MB`, default 2048); projects owned per user (`FLOWE_MAX_OWNED_PROJECTS_PER_USER`, default 100); tasks per project (`FLOWE_MAX_TASKS_PER_PROJECT`, default 10,000); rate-limit overrides (`FLOWE_RATE_LIMIT_ANONYMOUS_PER_MINUTE`, default 10; `FLOWE_RATE_LIMIT_WRITES_BURST`, default 120; `FLOWE_RATE_LIMIT_WRITES_PER_SECOND`, default 3; `FLOWE_RATE_LIMIT_BOARD_LOADS_PER_MINUTE`, default 60; `FLOWE_RATE_LIMIT_PROJECT_KEY_CHECKS_PER_MINUTE`, default 30; `FLOWE_RATE_LIMIT_PROJECT_KEY_CHECKS_PER_DAY`, default 300; the others join with their operations); work-limiter overrides (`FLOWE_WORK_LIMIT_PASSWORD_HASHING`, default the number of CPU cores; `FLOWE_WORK_QUEUE_PASSWORD_HASHING`, default 50); audit and activity log retention; log level (`FLOWE_LOG_LEVEL`, default `Information`); log format (`FLOWE_LOG_FORMAT`, `json` or `text`, default `json`) |
 | Passwords | the zxcvbn score a new password needs (`FLOWE_PASSWORD_MIN_STRENGTH`: 2, 3 or 4, default 3; [ADR 0036](adr/0036-password-strength-estimated-with-zxcvbn.md)) |
 | AGPL | the source code URL (`FLOWE_SOURCE_URL`, see below) |
 
@@ -1838,7 +1873,7 @@ The plan follows §16.3, with two additions marked ➕.
 |---|---|---|
 | 1 | Architecture | This document and the ADRs, reviewed and accepted |
 | 2 | Skeleton | See the list below |
-| 3 | First demo | §16.2, including the home page with all projects and the project color (§13.8). Columns and tasks with ordering keys, versions and revisions from the start. Deleting is physical (§8.11). |
+| 3 | First demo | §16.2, including the home page with all projects and the project color (§13.8). Columns and tasks with ordering keys, versions and revisions from the start. The server checks `version` and answers a stale edit with `concurrency.conflict`; until step 5 adds the choice between Reload and Overwrite (§9.1), the web app says the item was changed by someone else and offers Reload. Deleting is physical (§8.11). |
 | 4 | Teams | As in §16.3, including the authorization pieces it needs: system roles with ManageInvites and ManageSettings, and re-authentication with the password (§6.4), which creating invite links, transferring ownership and deleting projects require. Step 8 adds 2FA codes as a way to re-authenticate and the remaining system permissions. File storage arrives with avatars in the profile settings, which member lists need. |
 | 5 | Full board | As in §16.3, including the trash (soft delete becomes visible) and the activity log viewer |
 | 6 | Live | Hub, messages, cache updates, glide animations, popups, presence |

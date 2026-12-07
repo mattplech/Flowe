@@ -1,14 +1,21 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+using System.Text.Json;
 using System.Text.Json.Serialization;
 using Flowe.Api.Authentication;
 using Flowe.Api.Http;
 using Flowe.Api.OpenApi;
 using Flowe.Api.Transport;
+using Flowe.Api.V1.Boards;
+using Flowe.Api.V1.Columns;
+using Flowe.Api.V1.Projects;
 using Flowe.Api.V1.Setup;
+using Flowe.Api.V1.Tasks;
 using Flowe.Application.Common.Actors;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Http.Json;
 using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.Configuration;
@@ -44,8 +51,15 @@ public static class ApiServiceCollectionExtensions
         });
 
         // Numbers are numbers: no strings that happen to contain digits, in requests or in the contract.
-        services.ConfigureHttpJsonOptions(options => options.SerializerOptions.NumberHandling = JsonNumberHandling.Strict);
+        // Enums are camelCase strings, and timestamps are in the user's time zone (architecture: REST API).
         services.AddHttpContextAccessor();
+        services.AddOptions<JsonOptions>().Configure<IHttpContextAccessor>((options, httpContextAccessor) =>
+        {
+            options.SerializerOptions.NumberHandling = JsonNumberHandling.Strict;
+            options.SerializerOptions.Converters.Add(new JsonStringEnumConverter(JsonNamingPolicy.CamelCase, allowIntegerValues: false));
+            options.SerializerOptions.Converters.Add(new UserTimeJsonConverter(httpContextAccessor));
+            options.SerializerOptions.Converters.Add(new PatchValueJsonConverterFactory());
+        });
         services.AddScoped<IRequestContext, HttpRequestContext>();
         services.AddScoped<SessionCookie>();
 
@@ -98,6 +112,10 @@ public static class ApiServiceCollectionExtensions
     {
         var version1 = endpoints.MapGroup(ApiPaths.Version1);
         version1.MapSetupEndpoints();
+        version1.MapProjectEndpoints();
+        version1.MapBoardEndpoints();
+        version1.MapColumnEndpoints();
+        version1.MapTaskEndpoints();
         version1.MapSessionEndpoints();
 
         // Requires a signed-in user like the rest of the API (requirements §4.3).

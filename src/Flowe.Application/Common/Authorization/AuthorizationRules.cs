@@ -2,6 +2,7 @@
 
 using Flowe.Application.Common.Actors;
 using Flowe.Application.Common.Results;
+using Flowe.Domain.Projects;
 
 namespace Flowe.Application.Common.Authorization;
 
@@ -27,7 +28,7 @@ public static class AuthorizationRules
             return Errors.SetupRequired;
         }
 
-        if (kind == AuthorizationKind.User && actor?.UserId is null)
+        if ((kind == AuthorizationKind.User || kind == AuthorizationKind.Project) && actor?.UserId is null)
         {
             return Errors.Unauthenticated;
         }
@@ -35,5 +36,20 @@ public static class AuthorizationRules
         // Anonymous requests arrive without a credential, which only the web app sends.
         var channel = actor?.Channel ?? AccessChannel.Browser;
         return ChannelRules.Allows(policy.Category, channel) ? null : Errors.ChannelNotAllowed;
+    }
+
+    /// <summary>
+    /// The second half of a project request's check, once its project is resolved: a project the
+    /// actor can't view doesn't exist for them (404); then the policy's permission applies (403).
+    /// </summary>
+    /// <param name="policy">The operation's policy, which names the permission it needs.</param>
+    /// <param name="access">The actor's access to the project, or none when they can't view it.</param>
+    public static Error? CheckProject(OperationPolicy policy, ProjectAccess? access)
+    {
+        var permission = policy.Permission
+            ?? throw new ArgumentException("Only policies of project requests name a project permission.", nameof(policy));
+        return access is null || !access.Has(ProjectPermission.View) ? Errors.ProjectNotFound
+            : access.Has(permission) ? null
+            : Errors.Forbidden;
     }
 }

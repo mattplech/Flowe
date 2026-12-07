@@ -1,0 +1,787 @@
+/* SPDX-License-Identifier: AGPL-3.0-or-later */
+
+/*
+ * The board's page: the same margins as the home page. It fills the main area, which the app
+ * shell sizes to the window (data-fills-viewport), and the board takes whatever height is left
+ * below the project's header, so its columns end above the window's bottom (requirements §8.1).
+ */
+.page {
+  --page-margin: var(--layout-page-margin);
+  --column-width: 17.5rem;
+  --column-gap: 0.75rem;
+
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--space-5);
+  width: 100%;
+  min-height: 0;
+  max-width: calc(var(--layout-content-width) + 2 * var(--page-margin));
+  margin: 0 auto;
+  padding: var(--space-6) var(--page-margin) var(--space-7);
+}
+
+@media (max-width: 64rem) {
+  .page {
+    --page-margin: var(--layout-page-margin-tablet);
+  }
+}
+
+/*
+ * Project header: the icon beside the name and the line about the project. On desktops the text is
+ * a block beside the icon; on phones the line takes the full width below the icon and the name.
+ */
+
+.projectHeader {
+  display: grid;
+  flex: none;
+  grid-template-areas:
+    'icon title'
+    'icon meta';
+  grid-template-columns: 3rem minmax(0, 1fr);
+  gap: var(--space-1) var(--space-4);
+  align-items: start;
+  min-width: 0;
+}
+
+.projectIcon {
+  display: inline-flex;
+  grid-area: icon;
+  align-items: center;
+  justify-content: center;
+  width: 3rem;
+  height: 3rem;
+  border-radius: var(--radius-card);
+  background: var(--accent-soft);
+  color: var(--accent-strong);
+}
+
+.titleRow {
+  display: flex;
+  grid-area: title;
+  gap: var(--space-2);
+  align-items: center;
+  min-width: 0;
+}
+
+.projectName {
+  min-width: 0;
+  margin: 0;
+  overflow: hidden;
+  font-size: 1.875rem;
+  font-weight: var(--font-weight-semibold);
+  line-height: 2.375rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.projectKey {
+  flex: none;
+  padding: 0.125rem var(--space-2);
+  border-radius: var(--radius-chip);
+  background: var(--color-surface-raised);
+  color: var(--color-text-muted);
+  font-size: var(--font-size-caption);
+  font-weight: var(--font-weight-semibold);
+  line-height: 1rem;
+}
+
+.meta {
+  grid-area: meta;
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-small);
+  line-height: 1rem;
+}
+
+/* A change that didn't go through */
+
+.notice > [role='alert'] {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-3);
+  align-items: center;
+}
+
+.noticeText {
+  flex: 1;
+  min-width: 12rem;
+}
+
+/* Columns */
+
+.board {
+  display: flex;
+  flex: 1;
+  gap: var(--space-4);
+  min-width: 0;
+  min-height: 16rem;
+}
+
+/* The columns that scroll sideways; the pinned done column stays outside. */
+.scroller {
+  position: relative;
+  display: flex;
+  flex: 1;
+  gap: var(--column-gap);
+  min-width: 0;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-color: var(--color-border) transparent;
+}
+
+/*
+ * Where columns are hidden, the board fades out. Each side's fade is as wide as what is hidden
+ * there, up to 72 px (the design's scroll fade), so it follows the scroll position smoothly.
+ */
+.fades {
+  --fade-start: 0px;
+  --fade-end: 0px;
+
+  mask-image: linear-gradient(
+    to right,
+    transparent,
+    #000 var(--fade-start),
+    #000 calc(100% - var(--fade-end)),
+    transparent
+  );
+}
+
+.column {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  width: var(--column-width);
+  min-height: 0;
+  padding: var(--space-1) var(--space-2) var(--space-2);
+  border-radius: var(--radius-card);
+  background: var(--color-surface-raised);
+}
+
+.doneColumn {
+  background: var(--accent-green-soft);
+}
+
+/* "New task", under the header so it stays in view however long the column gets. */
+.newTask {
+  display: flex;
+  flex: none;
+  gap: 0.375rem;
+  align-items: center;
+  justify-content: center;
+  min-height: 2.5rem;
+  margin: var(--space-2) var(--space-1) 0;
+  border: 1px dashed var(--color-border);
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--color-text-muted);
+  font: inherit;
+  font-size: var(--font-size-small);
+  font-weight: var(--font-weight-medium);
+  cursor: pointer;
+}
+
+.newTask:hover {
+  border-color: var(--color-primary);
+  color: var(--color-link);
+}
+
+.newTask:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+/* The cards scroll within their column (requirements §8.1). */
+.cards {
+  flex: 1;
+  min-height: 0;
+  margin: var(--space-2) 0 0;
+  /* Room around the cards for their outlines and shadows, which the scroll container would clip. */
+  padding: var(--space-1);
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+  scrollbar-color: var(--color-border) transparent;
+}
+
+/* The cards' content, as tall as their slots; each slot is positioned at its offset (ADR 0039). */
+.list {
+  position: relative;
+}
+
+/* A slot is a card plus the gap below it, so slot heights add up to card offsets exactly. */
+.slot {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  padding-bottom: var(--space-2);
+}
+
+/*
+ * Cards make room only during a drag. Otherwise the correction from estimated to measured heights,
+ * as cards scroll into view, would animate too (ADR 0039).
+ */
+[data-dragging] .slot {
+  transition: transform var(--motion-duration-medium) var(--motion-easing);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-dragging] .slot {
+    transition: none;
+  }
+}
+
+/* The dragged card's own slot: collapsed but still mounted and focusable. */
+.collapsed {
+  height: 0;
+  padding: 0;
+  overflow: hidden;
+  opacity: 0;
+}
+
+.placeholderSlot {
+  pointer-events: none;
+}
+
+/* The design's drop placeholder, as tall as the dragged card so nothing jumps on drop. */
+.placeholder {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: center;
+  border: 2px dashed var(--color-primary);
+  border-radius: var(--radius-control);
+  background: var(--color-primary-soft);
+  color: var(--color-link);
+  font-size: var(--font-size-small);
+  font-weight: var(--font-weight-medium);
+}
+
+/*
+ * While anything is dragged, nothing on the board can be selected and no context menu opens: on
+ * Chrome for Android a long press over another card would start a text selection, which takes the
+ * touch over and ends the drag (ADR 0039).
+ */
+.board[data-dragging] {
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+
+/* The dragged card, above everything, following the pointer (requirements §8.5). */
+.overlay {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 20;
+  pointer-events: none;
+}
+
+.overlay > * {
+  display: flex;
+  flex-direction: column;
+}
+
+/* A column dragged by its header: it stays dimmed in place, and its header follows the pointer. */
+.column[data-moving] {
+  opacity: 0.45;
+}
+
+.columnOverlay {
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--radius-card);
+  background: var(--color-surface-raised);
+  box-shadow: 0 0.5rem 1.5rem var(--color-shadow-strong);
+  outline: 2px solid var(--color-primary);
+  outline-offset: -1px;
+  cursor: grabbing;
+}
+
+/* Where the dragged column would land: a bar in the gap between two columns. */
+.columnMarker {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  z-index: 2;
+  width: 3px;
+  margin-left: -1.5px;
+  border-radius: 2px;
+  background: var(--color-primary);
+  pointer-events: none;
+}
+
+.separator {
+  flex: none;
+  width: 1px;
+  background: var(--color-line);
+}
+
+/* The last column and "Add column": nothing of their own on desktops. */
+.lastGroup {
+  display: contents;
+}
+
+.addColumn {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 3rem;
+  padding: 0;
+  border: 1px dashed var(--color-border);
+  border-radius: var(--radius-card);
+  background: transparent;
+  color: var(--color-text-muted);
+  cursor: pointer;
+}
+
+.addColumn:hover:not(:disabled) {
+  background: var(--color-surface-raised);
+  color: var(--color-text);
+}
+
+.addColumn:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+.addColumn:disabled {
+  cursor: default;
+  opacity: 0.6;
+}
+
+/* Column header */
+
+.columnHeader {
+  display: flex;
+  gap: var(--space-2);
+  align-items: center;
+  min-height: 2.25rem;
+  padding: var(--space-1) var(--space-1) 0;
+}
+
+/* The header sits on the column's tint, so its buttons light up with the plain surface. */
+.columnHeader button[data-hovered] {
+  background: var(--color-surface);
+}
+
+.dot {
+  flex: none;
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: var(--radius-round);
+  background: var(--accent-strong);
+}
+
+.doneIcon {
+  flex: none;
+  color: var(--color-success);
+}
+
+.columnName {
+  min-width: 0;
+  margin: 0;
+  overflow: hidden;
+  font-size: var(--font-size-control);
+  font-weight: var(--font-weight-semibold);
+  line-height: 1.25rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.count {
+  flex: none;
+  padding: 0.125rem 0.375rem;
+  border-radius: var(--radius-chip);
+  background: var(--color-surface);
+  color: var(--color-text-muted);
+  font-size: var(--font-size-caption);
+  font-weight: var(--font-weight-semibold);
+  line-height: 1rem;
+}
+
+.spacer {
+  flex: 1;
+}
+
+.nameField {
+  position: relative;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.nameInput {
+  width: 100%;
+  min-width: 0;
+  height: 1.75rem;
+  padding: 0 var(--space-2);
+  border: 1px solid var(--color-primary);
+  border-radius: var(--radius-chip);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font: inherit;
+  font-size: var(--font-size-control);
+  font-weight: var(--font-weight-semibold);
+}
+
+.nameInput:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 1px;
+}
+
+.nameInput[aria-invalid='true'] {
+  border-color: var(--color-danger);
+}
+
+.nameError {
+  position: absolute;
+  z-index: 1;
+  top: calc(100% + var(--space-1));
+  left: 0;
+  width: max-content;
+  max-width: 15rem;
+  padding: var(--space-1) var(--space-2);
+  border: 1px solid var(--color-danger);
+  border-radius: var(--radius-chip);
+  background: var(--color-danger-surface);
+  color: var(--color-text);
+  font-size: var(--font-size-caption);
+  line-height: 1rem;
+}
+
+/* Column menu and color popover */
+
+.menuPopover {
+  min-width: 15rem;
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-card);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-raised);
+}
+
+.menu {
+  display: flex;
+  flex-direction: column;
+  gap: 0.125rem;
+  padding: 0.375rem;
+  outline: none;
+}
+
+.menuItem {
+  display: flex;
+  gap: 0.625rem;
+  align-items: center;
+  min-height: 2.25rem;
+  padding: 0 0.625rem;
+  border-radius: var(--radius-chip);
+  color: var(--color-text);
+  font-size: var(--font-size-control);
+  font-weight: var(--font-weight-medium);
+  cursor: pointer;
+  outline: none;
+}
+
+.menuItem svg {
+  color: var(--color-text-muted);
+}
+
+.menuItem[data-focused] {
+  background: var(--color-surface-raised);
+}
+
+.danger,
+.danger svg {
+  color: var(--color-danger);
+}
+
+.menuSeparator {
+  height: 1px;
+  margin: var(--space-1) 0;
+  background: var(--color-line);
+}
+
+.colorDialog {
+  padding: var(--space-4);
+  outline: none;
+}
+
+/* The done column, collapsed into a strip at the right edge */
+
+.collapsedDone {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: var(--space-2);
+  align-items: center;
+  width: 3rem;
+  padding: var(--space-2) 0;
+  border-radius: var(--radius-card);
+  background: var(--accent-green-soft);
+}
+
+.collapsedDone button[data-hovered] {
+  background: var(--color-surface);
+}
+
+.collapsedName {
+  overflow: hidden;
+  font-size: var(--font-size-control);
+  font-weight: var(--font-weight-semibold);
+  line-height: 1.25rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  writing-mode: vertical-rl;
+}
+
+/* Delete confirmation */
+
+.dialogText {
+  margin: 0;
+}
+
+/*
+ * Phones: one column per screen, swiped, with the next one peeking in at the edge, and tabs that
+ * show which one is in view (requirements §13.5). The page ends at the window's bottom; the
+ * footer follows below it.
+ */
+
+.tabs {
+  display: none;
+}
+
+@media (max-width: 48rem) {
+  .page {
+    --page-margin: var(--layout-page-margin-phone);
+
+    gap: var(--space-3);
+    padding-block: var(--space-5) var(--space-6);
+  }
+
+  .projectHeader {
+    grid-template-areas:
+      'icon title'
+      'meta meta';
+    grid-template-columns: 2.5rem minmax(0, 1fr);
+    gap: var(--space-2) var(--space-3);
+    align-items: center;
+  }
+
+  .projectIcon {
+    width: 2.5rem;
+    height: 2.5rem;
+  }
+
+  .projectName {
+    font-size: var(--font-size-heading);
+    line-height: 1.75rem;
+  }
+
+  /* The tabs sit in a tinted tray that scrolls sideways when they don't fit. */
+  .tabs {
+    display: flex;
+    flex: none;
+    gap: 0.125rem;
+    align-items: center;
+    margin-block-end: var(--space-1);
+    padding: var(--space-1);
+    overflow-x: auto;
+    border-radius: var(--radius-control);
+    background: var(--color-surface-raised);
+    scrollbar-width: none;
+  }
+
+  .tab {
+    position: relative;
+    display: inline-flex;
+    flex: none;
+    gap: 0.375rem;
+    align-items: center;
+    height: 2.25rem;
+    padding: 0 0.625rem 0 var(--space-3);
+    border: none;
+    border-radius: var(--radius-control);
+    background: transparent;
+    color: var(--color-text-muted);
+    font: inherit;
+    font-size: var(--font-size-control);
+    font-weight: var(--font-weight-medium);
+    cursor: pointer;
+  }
+
+  /* The tray's padding is part of each tab's target, which reaches 44 px (§13.5). */
+  .tab::after {
+    position: absolute;
+    inset: -0.25rem 0;
+    content: '';
+  }
+
+  .tab[aria-current='true'] {
+    background: var(--color-surface);
+    box-shadow: var(--shadow-card);
+    color: var(--color-text);
+  }
+
+  .tab[aria-current='true'] .count {
+    background: var(--color-surface-raised);
+  }
+
+  .tab:focus-visible {
+    outline: 2px solid var(--color-focus);
+    outline-offset: -2px;
+  }
+
+  .tabDivider {
+    flex: none;
+    width: 1px;
+    height: 1.25rem;
+    background: var(--color-line);
+  }
+
+  .doneTab,
+  .doneTab[aria-current='true'] {
+    color: var(--color-success);
+  }
+
+  /* As far from the divider as "Add column" is on its other side. */
+  .doneTab {
+    margin-left: 0.25rem;
+  }
+
+  .doneTab[aria-current='true'] {
+    background: var(--accent-green-soft);
+  }
+
+  .board {
+    min-height: 12rem;
+  }
+
+  /*
+   * The scroller reaches into the page margin, so columns scroll to the window's edge. A column
+   * is the window less the margin, the gap and 44 px, so the next one peeks in by that much.
+   */
+  .scroller {
+    --column-width: calc(100vw - 2 * var(--page-margin) - var(--column-gap) - 2.75rem);
+
+    margin-inline: calc(-1 * var(--page-margin));
+    padding-inline: var(--page-margin);
+    scroll-padding-inline: var(--page-margin);
+    scroll-snap-type: x mandatory;
+  }
+
+  /* Snapping would fight auto-scrolling while a card or a column is dragged sideways (ADR 0039). */
+  .board[data-dragging] .scroller {
+    scroll-snap-type: none;
+  }
+
+  /*
+   * A column snaps between its neighbours: the first to the start, the done column to the end,
+   * and the others to the centre, so a column peeks in on each side.
+   */
+  .column {
+    scroll-snap-align: center;
+  }
+
+  .column:first-child {
+    scroll-snap-align: start;
+  }
+
+  .doneColumn {
+    scroll-snap-align: end;
+  }
+
+  /*
+   * The last column and "Add column" are one snap area, wider than the screen, so the board
+   * scrolls freely within it: from the centred column to where the button is fully in view.
+   */
+  .lastGroup {
+    position: relative;
+    display: flex;
+    flex: none;
+    gap: var(--column-gap);
+    /*
+     * As much on the left as the gap and the button take on the right, so the area is centred
+     * on the column: its centred position is the centred column, and from there the board
+     * scrolls freely until the button is in view.
+     */
+    scroll-margin-left: calc(var(--column-gap) + 3rem);
+    scroll-snap-align: center;
+  }
+
+  /*
+   * Near the done column, the last column stops where it peeks in beside it, and the button
+   * slides beneath it: the column sticks at the offset it has while the done column is in view,
+   * as if the button weren't there (two gaps and the separator lie between them).
+   */
+  .lastGroup > .column {
+    position: sticky;
+    z-index: 1;
+    left: calc(100vw - var(--page-margin) - 2 * var(--column-width) - 2 * var(--column-gap) - 1px);
+    scroll-snap-align: none;
+  }
+
+  /*
+   * The button's own snap point, where it is fully in view: the end of the free range above.
+   * Browsers that don't scroll freely within a snap area wider than the screen stop there too.
+   */
+  .lastGroup > .addColumn {
+    scroll-snap-align: end;
+  }
+
+  .addTab {
+    position: relative;
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    width: 2.25rem;
+    height: 2.25rem;
+    padding: 0;
+    border: 1px dashed var(--color-border);
+    border-radius: var(--radius-control);
+    background: transparent;
+    color: var(--color-text-muted);
+    cursor: pointer;
+  }
+
+  /* "Add column" keeps a little space from its neighbours. */
+  .addTab {
+    margin-inline: 0.25rem;
+  }
+
+  .addTab::after {
+    position: absolute;
+    inset: -0.25rem 0;
+    content: '';
+  }
+
+  .addTab:focus-visible {
+    outline: 2px solid var(--color-focus);
+    outline-offset: -2px;
+  }
+
+  .addTab:disabled {
+    cursor: default;
+    opacity: 0.6;
+  }
+}
+
+/* A header that moves its column when dragged (requirements §8.2). */
+.movableHeader {
+  cursor: grab;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+
+/* The column's name as the rename control, with a mouse. */
+.nameControl {
+  border-radius: var(--radius-chip);
+  cursor: text;
+}
+
+.nameControl:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}

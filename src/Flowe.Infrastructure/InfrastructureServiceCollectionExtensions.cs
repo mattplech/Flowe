@@ -2,23 +2,31 @@
 
 using Flowe.Application.Accounts;
 using Flowe.Application.Accounts.GetCurrentSession;
+using Flowe.Application.Boards;
+using Flowe.Application.Columns;
+using Flowe.Application.Common.Authorization;
 using Flowe.Application.Common.Persistence;
 using Flowe.Application.Common.RateLimiting;
 using Flowe.Application.Common.Security;
 using Flowe.Application.Common.Work;
 using Flowe.Application.Logs;
+using Flowe.Application.Projects;
 using Flowe.Application.Setup;
+using Flowe.Application.Tasks;
 using Flowe.Application.Users;
 using Flowe.Infrastructure.Accounts;
 using Flowe.Infrastructure.Jobs;
 using Flowe.Infrastructure.Persistence;
 using Flowe.Infrastructure.Persistence.Repositories;
+using Flowe.Infrastructure.Projects;
 using Flowe.Infrastructure.RateLimiting;
 using Flowe.Infrastructure.Security;
+using Flowe.Infrastructure.Tasks;
 using Flowe.Infrastructure.Work;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Options;
 
 namespace Flowe.Infrastructure;
 
@@ -36,6 +44,12 @@ public static class InfrastructureServiceCollectionExtensions
         services.AddOptions<RateLimitOptions>().Bind(configuration).ValidateDataAnnotations().ValidateOnStart();
         services.AddOptions<WorkLimitOptions>().Bind(configuration).ValidateDataAnnotations().ValidateOnStart();
         services.AddOptions<PasswordStrengthOptions>().Bind(configuration).ValidateDataAnnotations().ValidateOnStart();
+        services.AddOptions<ProjectLimitOptions>().Bind(configuration).ValidateDataAnnotations().ValidateOnStart();
+        services.AddSingleton(serviceProvider => new ProjectLimits(
+            serviceProvider.GetRequiredService<IOptions<ProjectLimitOptions>>().Value.MaxOwnedProjectsPerUser));
+        services.AddOptions<TaskLimitOptions>().Bind(configuration).ValidateDataAnnotations().ValidateOnStart();
+        services.AddSingleton(serviceProvider => new TaskLimits(
+            serviceProvider.GetRequiredService<IOptions<TaskLimitOptions>>().Value.MaxTasksPerProject));
 
         DataProtectionKeys.Add(services, configuration);
 
@@ -51,7 +65,15 @@ public static class InfrastructureServiceCollectionExtensions
         services.AddScoped<ISessionReader, SessionReader>();
         services.AddScoped<ISystemSettingsRepository, SystemSettingsRepository>();
         services.AddScoped<IAuditLog, AuditLog>();
-        services.AddScoped<IActivityLog, ActivityLog>();
+        services.AddScoped<ActivityLog>();
+        services.AddScoped<IActivityLog>(serviceProvider => serviceProvider.GetRequiredService<ActivityLog>());
+        services.AddScoped<IProjectRepository, ProjectRepository>();
+        services.AddScoped<IProjectReader, ProjectReader>();
+        services.AddScoped<IProjectAccessReader, ProjectAccessReader>();
+        services.AddScoped<IColumnRepository, ColumnRepository>();
+        services.AddScoped<IBoardReader, BoardReader>();
+        services.AddScoped<ITaskRepository, TaskRepository>();
+        services.AddScoped<ITaskReader, TaskReader>();
 
         services.AddScoped<IAccountCredentials, AccountCredentials>();
         services.AddSingleton<IPasswordHasher<Account>, PasswordHasher<Account>>();

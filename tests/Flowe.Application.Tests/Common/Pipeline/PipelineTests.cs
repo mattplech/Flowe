@@ -9,6 +9,7 @@ using Flowe.Application.Common.Requests;
 using Flowe.Application.Common.Results;
 using Flowe.Application.Setup;
 using Flowe.Application.Tests.Fakes;
+using Flowe.Domain.Projects;
 using FluentValidation;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Time.Testing;
@@ -88,13 +89,61 @@ public sealed class PipelineTests
     [Fact]
     public async Task Authorization_refuses_before_the_handler_runs()
     {
-        var decorator = new AuthorizationCommandDecorator<TestCommand, string>(
-            _inner, _policies, _actorContext, new SetupMode(new FakeSecrets()));
+        var decorator = new AuthorizationCommandDecorator<TestCommand, string>(_inner, Authorization(_policies));
 
         var result = await decorator.HandleAsync(ValidCommand, TestContext.Current.CancellationToken);
 
         result.Error.ShouldBe(Errors.Unauthenticated);
         await _inner.DidNotReceiveWithAnyArgs().HandleAsync(default!, Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task A_project_the_actor_isnt_a_member_of_doesnt_exist_for_them()
+    {
+        _actorContext.Set(TestData.BrowserActor(TestData.SuperAdmin()));
+
+        var error = await Authorization(ProjectPolicies, access: null).CheckAsync(ProjectCommand, TestContext.Current.CancellationToken);
+
+        error.ShouldBe(Errors.ProjectNotFound);
+    }
+
+    [Fact]
+    public async Task A_member_without_the_permission_is_forbidden()
+    {
+        _actorContext.Set(TestData.BrowserActor(TestData.SuperAdmin()));
+        var viewer = new ProjectAccess(Guid.NewGuid(), "WEB", ProjectRole.Viewer.Permissions.ToHashSet());
+
+        var error = await Authorization(ProjectPolicies, viewer).CheckAsync(ProjectCommand, TestContext.Current.CancellationToken);
+
+        error.ShouldBe(Errors.Forbidden);
+    }
+
+    [Fact]
+    public async Task A_member_with_the_permission_passes_their_access_to_the_handler()
+    {
+        _actorContext.Set(TestData.BrowserActor(TestData.SuperAdmin()));
+        var admin = new ProjectAccess(Guid.NewGuid(), "WEB", ProjectRole.Admin.Permissions.ToHashSet());
+        var context = new ProjectAccessContext();
+        var reader = Substitute.For<IProjectAccessReader>();
+        reader.FindAsync(ProjectCommand.Project, Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(admin);
+        var authorization = new RequestAuthorization(ProjectPolicies, _actorContext, new SetupMode(new FakeSecrets()), reader, context);
+
+        var error = await authorization.CheckAsync(ProjectCommand, TestContext.Current.CancellationToken);
+
+        error.ShouldBeNull();
+        context.Access.ShouldBe(admin);
+    }
+
+    [Fact]
+    public async Task A_project_isnt_looked_up_for_an_actor_who_isnt_signed_in()
+    {
+        var reader = Substitute.For<IProjectAccessReader>();
+        var authorization = new RequestAuthorization(ProjectPolicies, _actorContext, new SetupMode(new FakeSecrets()), reader, new ProjectAccessContext());
+
+        var error = await authorization.CheckAsync(ProjectCommand, TestContext.Current.CancellationToken);
+
+        error.ShouldBe(Errors.Unauthenticated);
+        await reader.DidNotReceiveWithAnyArgs().FindAsync(default!, default, TestContext.Current.CancellationToken);
     }
 
     [Fact]
@@ -147,6 +196,17 @@ public sealed class PipelineTests
 
         result.Error.Code.ShouldBe(Errors.ServerBusy.Code);
         result.Error.RetryAfter.ShouldBe(TimeSpan.FromSeconds(3));
+    }
+
+    private static readonly TestProjectCommand ProjectCommand = new("WEB");
+
+    private static readonly PolicyRegistry ProjectPolicies = PolicyRegistry.FromTypes([typeof(TestProjectCommandHandler)]);
+
+    private RequestAuthorization Authorization(PolicyRegistry policies, ProjectAccess? access = null)
+    {
+        var reader = Substitute.For<IProjectAccessReader>();
+        reader.FindAsync(Arg.Any<ProjectLocator>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(access);
+        return new RequestAuthorization(policies, _actorContext, new SetupMode(new FakeSecrets()), reader, new ProjectAccessContext());
     }
 
     private sealed class RecordingScope(List<string> calls) : IAsyncDisposable

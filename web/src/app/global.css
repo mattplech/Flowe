@@ -6,6 +6,11 @@
   box-sizing: border-box;
 }
 
+:root {
+  /* The Markdown editor's toolbar above the phone's on-screen keyboard: its buttons and border. */
+  --keyboard-toolbar-height: calc(2.75rem + 2 * var(--space-1) + 1px);
+}
+
 body {
   margin: 0;
   min-height: 100dvh;

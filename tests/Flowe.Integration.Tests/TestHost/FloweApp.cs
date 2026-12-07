@@ -103,6 +103,35 @@ public class FloweApp(PostgresServer postgres) : IAsyncLifetime
         }
     }
 
+    /// <summary>
+    /// Adds an ordinary user with <see cref="SuperAdmin"/>'s password, straight into the database,
+    /// until registration exists (requirements §6.3). Needs setup to be completed.
+    /// </summary>
+    public async Task<TestUser> CreateUserAsync(string username)
+    {
+        var user = new TestUser(username, $"Test {username}", SuperAdmin.Password);
+        var id = Guid.NewGuid();
+        await ExecuteAsAppAsync($"""
+            INSERT INTO users (id, created_at, display_name, status, system_role, time_zone, username)
+            SELECT {id}, created_at, {user.DisplayName}, status, 'user', time_zone, {username}
+            FROM users WHERE username = {SuperAdmin.Username}
+            """);
+        await ExecuteAsAppAsync($"""
+            INSERT INTO accounts (id, password_hash)
+            SELECT {id}, accounts.password_hash FROM accounts JOIN users ON users.id = accounts.id
+            WHERE users.username = {SuperAdmin.Username}
+            """);
+        await ExecuteAsAppAsync($"INSERT INTO username_claims (name, user_id) VALUES ({username}, {id})");
+        return user;
+    }
+
+    /// <summary>Makes a user a member of a project with a role, until invitations exist (requirements §7.4).</summary>
+    public Task<int> AddMemberAsync(Guid projectId, TestUser user, Guid roleId) =>
+        ExecuteAsAppAsync($"""
+            INSERT INTO project_members (project_id, user_id, role_id, joined_at)
+            SELECT {projectId}, id, {roleId}, now() FROM users WHERE username = {user.Username}
+            """);
+
     /// <summary>Runs a query on the app's own connection pool, as the role that serves requests.</summary>
     public async Task<T> QueryAsAppAsync<T>(Func<FloweDbContext, Task<T>> query)
     {

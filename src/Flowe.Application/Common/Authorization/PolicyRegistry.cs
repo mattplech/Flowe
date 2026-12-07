@@ -33,10 +33,10 @@ public sealed class PolicyRegistry
                 continue;
             }
 
-            if (AuthorizationKind.Of(requestType) is not { } kind || !kind.Fits(policy.Category))
+            if (AuthorizationKind.Of(requestType) is not { } kind || !kind.Fits(policy))
             {
                 throw new InvalidOperationException(
-                    $"{handler.Name} declares the {policy.Category} category, which doesn't fit the authorization kind of {requestType.Name}.");
+                    $"{handler.Name} declares the {policy.Category} category and the permission {policy.Permission?.ToString() ?? "none"}, which don't fit the authorization kind of {requestType.Name}.");
             }
 
             policies.Add(requestType, policy);

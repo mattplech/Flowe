@@ -1,8 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 using Flowe.Application.Logs;
+using Flowe.Domain.Columns;
+using Flowe.Domain.Projects;
 using Flowe.Domain.Sessions;
 using Flowe.Domain.Settings;
+using Flowe.Domain.Tasks;
 using Flowe.Domain.Users;
 using Flowe.Infrastructure.Accounts;
 using Flowe.Infrastructure.Persistence.Locking;
@@ -24,12 +27,26 @@ public sealed class FloweDbContext(DbContextOptions<FloweDbContext> options) : D
 
     public DbSet<ActivityLogEntry> ActivityLog => Set<ActivityLogEntry>();
 
+    public DbSet<Project> Projects => Set<Project>();
+
+    public DbSet<ProjectRole> ProjectRoles => Set<ProjectRole>();
+
+    public DbSet<Column> Columns => Set<Column>();
+
+    public DbSet<TaskItem> Tasks => Set<TaskItem>();
+
     /// <summary>The locks of the command this context serves: one context per request (ADR 0007).</summary>
     public LockOrder LockOrder { get; } = new();
 
     internal DbSet<Account> Accounts => Set<Account>();
 
     internal DbSet<UsernameClaim> UsernameClaims => Set<UsernameClaim>();
+
+    internal DbSet<ProjectKeyClaim> ProjectKeys => Set<ProjectKeyClaim>();
+
+    internal DbSet<ProjectTaskCounter> ProjectTaskCounters => Set<ProjectTaskCounter>();
+
+    internal DbSet<ProjectLastChange> ProjectLastChanges => Set<ProjectLastChange>();
 
     /// <summary>Options for a context on the given connection pool, configured like every other context.</summary>
     internal static DbContextOptions<FloweDbContext> CreateOptions(NpgsqlDataSource dataSource)

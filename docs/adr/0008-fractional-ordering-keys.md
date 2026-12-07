@@ -1,6 +1,7 @@
 # 0008. Fractional ordering keys
 
 - **Status:** Accepted (2026-11-22)
+- **Revised:** 2026-12-07 (safeguard: the rebalanced keys are taken from after the column's last key, so no new key can equal an old one whatever order the rows are written in, and the unique constraint needs no deferring; the decision to rebalance in the same transaction is unchanged)
 - **Date:** 2026-11-20
 - **Related:** requirements §5.4, §8.4, §8.7, §8.8, §8.9, §9.1 · architecture: [Ordering algorithm](../architecture.md#10-ordering-algorithm) · ADR 0007
 
@@ -19,7 +20,7 @@
 - **Uniqueness:** unique constraint on `(column_id, order_key)` for tasks and `(project_id, order_key)` for columns, covering archived and trashed rows, so restored items can always return to their old key.
 - **Move semantics:** `{ column, after?, before? }`. The server places the task immediately after `after` if it's still in the column, else immediately before `before`, else at the bottom. The new key is computed between the anchor and its actual neighbour among all rows of the column.
 - **Concurrency:** moves into one column are serialized by the column lock (ADR 0007), so the second move reads the neighbours after the first has committed and can't compute the same key. The unique constraint remains as a backstop.
-- **Safeguard:** if a generated key would exceed 64 characters, the column is rebalanced in the same transaction, with evenly spaced keys under a deferrable unique constraint, and one `columnReordered` event. It is documented as the only exception to "a move updates only the moved task".
+- **Safeguard:** if a generated key would exceed 64 characters, the column is rebalanced in the same transaction, with short consecutive keys taken from after the column's last key, so no new key equals an old one and the unique constraint holds after every row's update, and one `columnReordered` event. It is documented as the only exception to "a move updates only the moved task".
 - **Sorting** by personal mode happens on the client, with the order key as the tie-breaker (§8.4).
 
 ## Alternatives considered

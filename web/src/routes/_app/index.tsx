@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import { createFileRoute } from '@tanstack/react-router';
-import { HomePage } from '../../features/projects';
+import { HomePage, loadHomePage } from '../../features/projects';
 
-export const Route = createFileRoute('/_app/')({ component: HomePage });
+export const Route = createFileRoute('/_app/')({
+  loader: ({ context }) => loadHomePage(context.queryClient),
+  component: HomePage,
+});

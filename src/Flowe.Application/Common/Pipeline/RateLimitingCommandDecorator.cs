@@ -19,7 +19,7 @@ internal sealed class RateLimitingCommandDecorator<TCommand, TResult>(
     public async Task<Result<TResult>> HandleAsync(TCommand command, CancellationToken cancellationToken)
     {
         var policy = policies.For(typeof(TCommand));
-        return RequestRateLimits.Check(rateLimiter, actorContext.Actor, RateLimitClass.Writes, policy.RateLimit) is { } error
+        return RequestRateLimits.Check(rateLimiter, actorContext.Actor, [RateLimitClass.Writes, .. policy.RateLimits]) is { } error
             ? error
             : await inner.HandleAsync(command, cancellationToken);
     }

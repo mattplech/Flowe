@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import type { AccentName, AvatarUser, TagData } from '../../shared/ui';
+import type { ApiProjectSummary } from './api';
 
 /**
- * What the home page shows of a project (requirements §13.8). The API that returns it arrives with
- * projects in the first demo; until then this is the shape the page is built against.
+ * What the home page shows of a project (requirements §13.8). Project tags, favorites and the
+ * members viewing it come from the API with the steps that bring them; until then they are empty.
  */
 export interface ProjectSummary {
   id: string;
@@ -22,6 +23,21 @@ export interface ProjectSummary {
   lastEditedAt: string;
   /** The members viewing the project right now (requirements §9.4). */
   viewers: readonly AvatarUser[];
+}
+
+export function toProjectSummary(project: ApiProjectSummary): ProjectSummary {
+  return {
+    id: project.id,
+    key: project.key,
+    name: project.name,
+    color: project.color,
+    owner: { id: project.owner.id, displayName: project.owner.displayName },
+    taskCount: project.taskCount,
+    tags: [],
+    favorite: false,
+    lastEditedAt: project.lastChangedAt,
+    viewers: [],
+  };
 }
 
 export type ProjectRole = 'Admin' | 'Member' | 'Viewer';

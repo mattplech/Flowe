@@ -2,6 +2,7 @@
 
 - **Status:** Accepted (2026-11-22)
 - **Date:** 2026-11-20
+- **Revised:** 2026-12-03 (examples: a column's done flag no longer exists, since every project has exactly one done column, §8.2; the decision is unchanged)
 - **Related:** requirements §5.4, §9.2, §10.1, §10.2 · architecture: [Domain model](../architecture.md#7-domain-model), [Domain events, activity log and audit log](../architecture.md#12-domain-events-activity-log-and-audit-log)
 
 ## Context
@@ -10,7 +11,7 @@
 
 - **Logs must not be lost.** If log entries were written after the commit, a crash or failure between the two would lose them. The audit log is a security record (§10.2), and the activity log must record every change (§10.1).
 - **Live updates must only be sent for changes that were actually committed.**
-- **Some changes affect many tasks at once:** a column's done flag, "Archive all", removing a member's assignments. One event and one log write per task would mean up to 5,000 of each.
+- **Some changes affect many tasks at once:** "Archive all", the auto-archive job, removing a member's assignments. One event and one log write per task would mean up to 5,000 of each.
 - **Descriptions can be long** (up to 50,000 characters), and recording both versions of every edit would make descriptions the bulk of the activity log (§10.1).
 
 ## Decision

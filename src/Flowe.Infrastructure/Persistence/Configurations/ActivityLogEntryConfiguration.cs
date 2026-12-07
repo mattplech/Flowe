@@ -2,15 +2,13 @@
 
 using Flowe.Application.Common.Actors;
 using Flowe.Application.Logs;
+using Flowe.Domain.Projects;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
 namespace Flowe.Infrastructure.Persistence.Configurations;
 
-/// <summary>
-/// The project reference and its index, <c>(project_id, occurred_at, id)</c>, arrive with the first
-/// project data (architecture: Activity log).
-/// </summary>
+/// <summary>Entries are deleted together with their project (requirements §10.1).</summary>
 internal sealed class ActivityLogEntryConfiguration : IEntityTypeConfiguration<ActivityLogEntry>
 {
     private const int ClientNameMaxLength = 64;
@@ -29,6 +27,8 @@ internal sealed class ActivityLogEntryConfiguration : IEntityTypeConfiguration<A
         builder.Property(entry => entry.TargetLabel).HasMaxLength(ActivityLogEntry.TargetLabelMaxLength);
         builder.Property(entry => entry.Changes).HasColumnType("jsonb");
 
+        builder.HasOne<Project>().WithMany().HasForeignKey(entry => entry.ProjectId).OnDelete(DeleteBehavior.Cascade);
+        builder.HasIndex(entry => new { entry.ProjectId, entry.OccurredAt, entry.Id });
         builder.HasIndex(entry => new { entry.TaskId, entry.OccurredAt, entry.Id });
     }
 }

@@ -14,10 +14,12 @@ namespace Flowe.Api.Http;
 /// <param name="Code">The stable error code, from the catalog listed in this document.</param>
 /// <param name="Errors">Every invalid field, by its name in the request.</param>
 /// <param name="TraceId">Quoted in error reports; the application log has the same ID.</param>
+/// <param name="Current">For <c>concurrency.conflict</c>: the entity as it is now, in the shape the endpoint returns it.</param>
 public sealed record ApiProblem(
     string Type,
     string Title,
     int Status,
     string Code,
     IReadOnlyDictionary<string, IReadOnlyList<FieldError>>? Errors,
-    string TraceId);
+    string TraceId,
+    object? Current);

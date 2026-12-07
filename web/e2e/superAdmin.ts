@@ -14,7 +14,7 @@ export const superAdmin = {
 /** Signs in with that account, on the sign-in page the browser shows. */
 export async function signIn(page: Page) {
   await page.getByLabel('Username').fill(superAdmin.username);
-  await page.getByLabel('Password').fill(superAdmin.password);
+  await page.getByLabel('Password', { exact: true }).fill(superAdmin.password);
   await page.getByRole('button', { name: 'Sign in' }).click();
 }
 

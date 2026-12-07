@@ -14,7 +14,7 @@ namespace Flowe.Application.Common.Pipeline;
 /// </summary>
 internal static class RequestRateLimits
 {
-    public static Error? Check(IRateLimiter limiter, Actor? actor, params ReadOnlySpan<RateLimitClass?> limits)
+    public static Error? Check(IRateLimiter limiter, Actor? actor, IEnumerable<RateLimitClass> limits)
     {
         if (actor is not { UserId: { } userId })
         {
@@ -24,7 +24,7 @@ internal static class RequestRateLimits
         var key = userId.ToString("N", CultureInfo.InvariantCulture);
         foreach (var limit in limits)
         {
-            if (limit is { } rateLimit && limiter.TryAcquire(rateLimit, key) is { IsAllowed: false } decision)
+            if (limiter.TryAcquire(limit, key) is { IsAllowed: false } decision)
             {
                 return Errors.RateLimited(decision.RetryAfter);
             }

@@ -2,6 +2,7 @@
 
 - **Status:** Accepted (2026-11-22)
 - **Date:** 2026-11-20
+- **Revised:** 2026-12-07 (context: §14.2 now asks for the tests on every pull request and every push to `main`, rather than on every push, as [ADR 0043](0043-ci-on-pull-requests-with-end-to-end-tests-split-by-browser.md) records; the decision is unchanged)
 - **Related:** requirements §2.5, §5.1, §6.4, §6.5, §6.10, §6.11, §8.6, §9.1, §14.2 · architecture: [Testing strategy](../architecture.md#25-testing-strategy) · ADR 0003, ADR 0007
 
 ## Context
@@ -12,7 +13,7 @@
 - authorization tests for every operation across every project role, system role, access channel and credential scope, and for re-authentication, including the 2FA cases;
 - end-to-end tests for key flows;
 - architecture tests;
-- all of it in CI on every push.
+- all of it in CI on every pull request and every push to `main`.
 
 §8.6 adds an automated contrast test for the tag palette.
 

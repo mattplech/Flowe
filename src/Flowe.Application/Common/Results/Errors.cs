@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+using Flowe.Domain.Columns;
 using Flowe.Domain.Common;
 using Flowe.Domain.Settings;
 
@@ -31,6 +32,10 @@ public static class Errors
     public static Error ChannelNotAllowed { get; } =
         Define("access.channel_not_allowed", ErrorKind.ChannelNotAllowed, "This operation isn't available through this channel.");
 
+    /// <summary>The actor's project role lacks the permission the operation needs (requirements §7.2).</summary>
+    public static Error Forbidden { get; } =
+        Define("access.forbidden", ErrorKind.Forbidden, "Your role in this project doesn't allow this.");
+
     public static Error CsrfTokenInvalid { get; } =
         Define("csrf.token_invalid", ErrorKind.Forbidden, "The request's X-CSRF-Token header is missing or doesn't match the session.");
 
@@ -41,6 +46,47 @@ public static class Errors
         Define("setup.required", ErrorKind.Conflict, "Flowe hasn't been set up yet. Complete setup first.");
 
     public static Error SetupAlreadyCompleted { get; } = Define(SystemSettings.SetupAlreadyCompleted, ErrorKind.Conflict);
+
+    /// <summary>
+    /// The key is in use or was used by a project that has been deleted. It says nothing more, so
+    /// checking a key reveals no project (requirements §7.1).
+    /// </summary>
+    public static Error ProjectKeyUnavailable { get; } =
+        Define("project.key_unavailable", ErrorKind.Conflict, "This key isn't available.");
+
+    public static Error ProjectLimitReached { get; } =
+        Define("project.limit_reached", ErrorKind.Conflict, "You already own the most projects allowed. Delete one of them or transfer its ownership to create another.");
+
+    /// <summary>
+    /// The project doesn't exist, or the actor can't view it: the two look the same, so a request
+    /// reveals nothing about projects the actor can't see (requirements §11).
+    /// </summary>
+    public static Error ProjectNotFound { get; } =
+        Define("project.not_found", ErrorKind.NotFound, "There is no such project, or you can't view it.");
+
+    public static Error ColumnNotFound { get; } =
+        Define("column.not_found", ErrorKind.NotFound, "The project has no such column. It may have been deleted.");
+
+    public static Error ColumnLimitReached { get; } = Define(ProjectColumns.LimitReached, ErrorKind.Conflict);
+
+    public static Error ColumnNameTaken { get; } = Define(ProjectColumns.NameTaken, ErrorKind.Conflict);
+
+    public static Error DoneColumnNotDeletable { get; } = Define(Column.DoneColumnNotDeletable, ErrorKind.Conflict);
+
+    public static Error DoneColumnNotMovable { get; } = Define(Column.DoneColumnNotMovable, ErrorKind.Conflict);
+
+    public static Error DoneColumnColorFixed { get; } = Define(Column.DoneColumnColorFixed, ErrorKind.Conflict);
+
+    /// <summary>The project has no such task, or it has been deleted. A task key of another project names that project instead.</summary>
+    public static Error TaskNotFound { get; } =
+        Define("task.not_found", ErrorKind.NotFound, "The project has no such task. It may have been deleted.");
+
+    /// <summary>The project holds the most tasks allowed, trash included (requirements §14.5).</summary>
+    public static Error TaskLimitReached { get; } =
+        Define("project.task_limit_reached", ErrorKind.Conflict, "This project has the most tasks allowed. Delete some to add more.");
+
+    /// <summary>A field edit made on an older version (requirements §9.1). Answers carry the current state.</summary>
+    public static Error ConcurrencyConflict { get; } = Define(Versions.Conflict, ErrorKind.ConcurrencyConflict);
 
     public static Error RateLimitExceeded { get; } =
         Define("rate_limit.exceeded", ErrorKind.RateLimited, "Too many requests. Try again later.");
@@ -54,6 +100,12 @@ public static class Errors
     /// <summary>Every code in the catalog, for the OpenAPI document and the tests.</summary>
     public static IReadOnlyList<Error> All => Catalog;
 
+    /// <summary>The catalog's error with the given code.</summary>
+    /// <exception cref="InvalidOperationException">No error in the catalog has the code.</exception>
+    public static Error WithCode(string code) =>
+        Catalog.Find(known => known.Code == code)
+            ?? throw new InvalidOperationException($"The code {code} isn't in the error catalog.");
+
     public static Error Validation(IReadOnlyDictionary<string, IReadOnlyList<FieldError>> fieldErrors) =>
         ValidationFailed with { FieldErrors = fieldErrors };
 
@@ -63,6 +115,8 @@ public static class Errors
     public static Error RateLimited(TimeSpan retryAfter) => RateLimitExceeded with { RetryAfter = retryAfter };
 
     public static Error Busy(TimeSpan retryAfter) => ServerBusy with { RetryAfter = retryAfter };
+
+    public static Error Conflict(object current) => ConcurrencyConflict with { Current = current };
 
     /// <summary>A rule the domain refused. Its code must be in the catalog, which decides its kind.</summary>
     public static Error FromDomain(DomainError error) =>

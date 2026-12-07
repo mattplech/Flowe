@@ -5,8 +5,11 @@ import { Button as AriaButton, type ButtonProps as AriaButtonProps } from 'react
 import styles from './Button.module.css';
 
 export interface ButtonProps extends Omit<AriaButtonProps, 'className'> {
-  /** Primary for the main action, secondary (outlined) for its alternative, quiet for the rest. */
-  variant?: 'primary' | 'secondary' | 'quiet';
+  /**
+   * Primary for the main action, secondary (outlined) for its alternative, quiet for the rest,
+   * and danger for an action that destroys something, such as confirming a deletion.
+   */
+  variant?: 'primary' | 'secondary' | 'quiet' | 'danger';
   className?: string | undefined;
 }
 

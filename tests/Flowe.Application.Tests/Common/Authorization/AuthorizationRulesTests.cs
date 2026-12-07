@@ -3,6 +3,7 @@
 using Flowe.Application.Common.Actors;
 using Flowe.Application.Common.Authorization;
 using Flowe.Application.Common.Results;
+using Flowe.Domain.Projects;
 
 namespace Flowe.Application.Tests.Common.Authorization;
 
@@ -71,6 +72,61 @@ public sealed class AuthorizationRulesTests
         Check(AuthorizationKind.Anonymous, OperationPolicy.Anonymous(), actor: null).ShouldBeNull();
         Check(AuthorizationKind.Anonymous, OperationPolicy.Anonymous(), Browser).ShouldBeNull();
     }
+
+    /// <summary>The permission table of requirements §7.2, copied by hand: permission, then Owner, Admin, Member, Viewer.</summary>
+    public static TheoryData<ProjectPermission, bool, bool, bool, bool> PermissionTable { get; } = new()
+    {
+        { ProjectPermission.View, true, true, true, true },
+        { ProjectPermission.CreateTask, true, true, true, false },
+        { ProjectPermission.UpdateTask, true, true, true, false },
+        { ProjectPermission.DeleteTask, true, true, true, false },
+        { ProjectPermission.ManageTags, true, true, true, false },
+        { ProjectPermission.ManageColumns, true, true, false, false },
+        { ProjectPermission.ManageMembers, true, true, false, false },
+        { ProjectPermission.ViewActivityLog, true, true, false, false },
+        { ProjectPermission.PurgeTrash, true, true, false, false },
+        { ProjectPermission.ManageProject, true, false, false, false },
+    };
+
+    [Fact]
+    public void Project_operations_need_a_signed_in_actor()
+    {
+        var policy = OperationPolicy.Project(ProjectPermission.View, OperationCategory.ProjectWork);
+
+        Check(AuthorizationKind.Project, policy, actor: null).ShouldBe(Errors.Unauthenticated);
+        Check(AuthorizationKind.Project, policy, RestApi).ShouldBeNull();
+    }
+
+    [Fact]
+    public void Project_operations_are_refused_on_channels_their_category_excludes() =>
+        Check(AuthorizationKind.Project, OperationPolicy.Project(ProjectPermission.ManageColumns, OperationCategory.DestructiveAdministrative), RestApi)
+            .ShouldBe(Errors.ChannelNotAllowed);
+
+    [Theory]
+    [MemberData(nameof(PermissionTable))]
+    public void Each_project_role_has_the_permissions_of_the_requirements(
+        ProjectPermission permission,
+        bool owner,
+        bool admin,
+        bool member,
+        bool viewer)
+    {
+        var policy = OperationPolicy.Project(permission, OperationCategory.ProjectWork);
+        (ProjectRole Role, bool Allowed)[] expectations =
+            [(ProjectRole.Owner, owner), (ProjectRole.Admin, admin), (ProjectRole.Member, member), (ProjectRole.Viewer, viewer)];
+
+        foreach (var (role, allowed) in expectations)
+        {
+            AuthorizationRules.CheckProject(policy, AccessAs(role)).ShouldBe(allowed ? null : Errors.Forbidden, role.Name);
+        }
+    }
+
+    [Fact]
+    public void A_project_without_access_is_not_found_rather_than_forbidden() =>
+        AuthorizationRules.CheckProject(OperationPolicy.Project(ProjectPermission.ManageProject, OperationCategory.ProjectWork), access: null)
+            .ShouldBe(Errors.ProjectNotFound);
+
+    private static ProjectAccess AccessAs(ProjectRole role) => new(Guid.NewGuid(), "WEB", role.Permissions.ToHashSet());
 
     private static Error? Check(AuthorizationKind kind, OperationPolicy policy, Actor? actor, bool setupRequired = false) =>
         AuthorizationRules.Check(kind, policy, actor, setupRequired);

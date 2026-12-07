@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import { describe, expect, it } from 'vitest';
-import { accents, palettes, type Palette } from './tokens';
+import { accents, palettes, priorities, priorityNames, type Palette } from './tokens';
 
 /**
  * WCAG AA contrast in both themes (requirements §13.1, architecture: Design tokens and themes):
  * at least 4.5:1 for every text color on the backgrounds it appears on, and 3:1 for the borders
- * of controls, the focus ring and icons that carry meaning on their own. The priority palette
- * joins this test when it arrives.
+ * of controls, the focus ring and icons that carry meaning on their own, such as the priority
+ * bars on every background a card or the task dialog puts them on.
  */
 const textPairs: [foreground: keyof Palette, background: keyof Palette][] = [
   ['text', 'background'],
@@ -43,6 +43,21 @@ describe.each(Object.entries(palettes))('the %s theme', (theme, palette) => {
 
   it.each(interfacePairs)('%s on %s has a contrast of at least 3:1', (foreground, background) => {
     expect(contrast(palette[foreground], palette[background])).toBeGreaterThanOrEqual(3);
+  });
+
+  const priority = priorities[theme as keyof typeof priorities];
+  it.each(
+    priorityNames.flatMap((level) =>
+      (['background', 'surface', 'primarySoft'] as const).map(
+        (background) => [level, background] as const,
+      ),
+    ),
+  )('the %s priority on %s has a contrast of at least 3:1', (level, background) => {
+    expect(contrast(priority[level], palette[background])).toBeGreaterThanOrEqual(3);
+  });
+
+  it('the mark of the critical badge has a contrast of at least 3:1', () => {
+    expect(contrast(palette.surface, priority.critical)).toBeGreaterThanOrEqual(3);
   });
 
   it.each(Object.entries(accents[theme as keyof typeof accents]))(

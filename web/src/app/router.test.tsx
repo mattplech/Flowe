@@ -45,7 +45,7 @@ describe('the app', () => {
   });
 
   it('shows the signed-in user in the app shell', async () => {
-    server.use(handlers.status(false), handlers.signedIn());
+    server.use(handlers.status(false), handlers.signedIn(), handlers.projects());
 
     renderApp('/');
 
@@ -69,7 +69,10 @@ describe('the app', () => {
     const user = userEvent.setup();
 
     await user.type(await screen.findByLabelText('Username', { exact: false }), 'jana');
-    await user.type(screen.getByLabelText('Password', { exact: false }), 'not the password');
+    await user.type(
+      screen.getByLabelText('Password', { exact: false, selector: 'input' }),
+      'not the password',
+    );
     await user.click(screen.getByRole('button', { name: 'Sign in' }));
 
     expect((await screen.findByRole('alert')).textContent).toBe(
@@ -81,6 +84,7 @@ describe('the app', () => {
     let signedIn = false;
     server.use(
       handlers.status(false),
+      handlers.projects(),
       http.get('*/api/v1/session', () =>
         signedIn
           ? HttpResponse.json(signedInSession)
@@ -96,7 +100,7 @@ describe('the app', () => {
 
     await user.type(await screen.findByLabelText('Username', { exact: false }), 'jana');
     await user.type(
-      screen.getByLabelText('Password', { exact: false }),
+      screen.getByLabelText('Password', { exact: false, selector: 'input' }),
       'correct horse battery staple',
     );
     await user.click(screen.getByRole('button', { name: 'Sign in' }));
@@ -124,7 +128,7 @@ describe('the app', () => {
 
     await user.click(await screen.findByRole('button', { name: 'Complete setup' }));
 
-    const password = screen.getByLabelText('Password', { exact: false });
+    const password = screen.getByLabelText('Password', { exact: false, selector: 'input' });
     expect(
       await screen.findByText('This password is too easy to guess. Choose another.'),
     ).toBeDefined();
@@ -137,7 +141,7 @@ describe('the app', () => {
     server.use(handlers.status(true));
     renderApp('/setup');
     const user = userEvent.setup();
-    const password = await screen.findByLabelText('Password', { exact: false });
+    const password = await screen.findByLabelText('Password', { exact: false, selector: 'input' });
 
     await user.type(password, 'testpassword123');
 
@@ -162,11 +166,82 @@ describe('the app', () => {
     const user = userEvent.setup();
 
     // zxcvbn scores it 3: good, but this server needs strong.
-    await user.type(await screen.findByLabelText('Password', { exact: false }), 'floweboard12');
+    await user.type(
+      await screen.findByLabelText('Password', { exact: false, selector: 'input' }),
+      'floweboard12',
+    );
 
     const meter = await screen.findByRole('meter', { name: 'Password strength' });
     expect(meter.getAttribute('aria-valuetext')).toBe('Good');
     expect(screen.getByText('Flowe needs at least “Strong”.')).toBeDefined();
+  });
+
+  it('opens a project’s board at /p/{key}', async () => {
+    server.use(
+      handlers.status(false),
+      handlers.signedIn(),
+      http.get('*/api/v1/projects/WEB/board', () =>
+        HttpResponse.json({
+          project: {
+            id: 'project-web',
+            key: 'WEB',
+            name: 'Website relaunch',
+            description: '',
+            color: 'blue',
+            taskCount: 0,
+            memberCount: 1,
+            lastChangedAt: new Date().toISOString(),
+            version: 1,
+          },
+          columns: [
+            {
+              id: 'c1',
+              name: 'To Do',
+              color: 'blue',
+              isDone: false,
+              orderKey: 'a0',
+              taskCount: 0,
+              version: 1,
+              revision: 1,
+            },
+            {
+              id: 'c2',
+              name: 'Done',
+              color: 'green',
+              isDone: true,
+              orderKey: 'a1',
+              taskCount: 0,
+              version: 1,
+              revision: 1,
+            },
+          ],
+          tasks: [],
+          permissions: ['view'],
+        }),
+      ),
+    );
+
+    renderApp('/p/web');
+
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Website relaunch' }),
+    ).toBeDefined();
+    expect(screen.getByRole('region', { name: 'Done, the done column' })).toBeDefined();
+  });
+
+  it('says when a project doesn’t exist or can’t be viewed', async () => {
+    server.use(
+      handlers.status(false),
+      handlers.signedIn(),
+      http.get('*/api/v1/projects/NOPE/board', () =>
+        problem(404, 'project.not_found', 'There is no such project, or you can’t view it.'),
+      ),
+    );
+
+    renderApp('/p/NOPE');
+
+    expect(await screen.findByRole('heading', { name: 'Project not found' })).toBeDefined();
+    expect(screen.getByRole('link', { name: 'Back to all projects' })).toBeDefined();
   });
 });
 

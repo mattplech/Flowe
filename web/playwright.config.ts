@@ -7,13 +7,17 @@ import { defineConfig, devices } from '@playwright/test';
 /**
  * End-to-end tests against the Compose stack built from source (ADR 0024), on desktop browsers,
  * phone sizes and both color schemes. Start the stack first: `docker compose up -d --build --wait`.
- * The tests use the port Compose publishes the app on, FLOWE_HTTP_PORT.
+ * The tests open the app at its public URL, with the same default as docker-compose.yml: the app
+ * answers only at that URL's host name (ADR 0040), and its CSRF check refuses changes from any
+ * other origin, a different port included (ADR 0010).
  */
-const port = composeSetting('FLOWE_HTTP_PORT') ?? '8080';
+const publicUrl =
+  composeSetting('FLOWE_PUBLIC_BASE_URL') ??
+  `http://localhost:${composeSetting('FLOWE_HTTP_PORT') ?? '8080'}`;
 
 /**
  * A setting as Compose resolves it: the environment first, then the `.env` file in the repository
- * root, so the tests reach the port the stack is published on however it was set.
+ * root, so the tests reach the stack however it was set up.
  */
 function composeSetting(name: string): string | undefined {
   const fromEnvironment = process.env[name];
@@ -39,7 +43,7 @@ export default defineConfig({
   retries: process.env.CI === undefined ? 0 : 1,
   reporter: process.env.CI === undefined ? 'list' : [['github'], ['html', { open: 'never' }]],
   use: {
-    baseURL: `http://localhost:${port}`,
+    baseURL: publicUrl,
     trace: 'retain-on-failure',
   },
   projects: [

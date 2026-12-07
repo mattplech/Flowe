@@ -26,10 +26,15 @@ test('first-run setup creates the Super Admin with the code from the log', async
   await page.getByLabel('Setup code').fill(setupCodeFromLog());
   await page.getByLabel('Username').fill(superAdmin.username);
   await page.getByLabel('Display name').fill(superAdmin.displayName);
-  await page.getByLabel('Password').fill(superAdmin.password);
+  await page.getByLabel('Password', { exact: true }).fill(superAdmin.password);
   await page.getByRole('button', { name: 'Complete setup' }).click();
 
-  await expect(page.getByRole('heading', { name: 'Sign in' })).toBeVisible();
+  const error = page.getByRole('alert');
+  const signInPage = page.getByRole('heading', { name: 'Sign in' });
+  await expect(error.or(signInPage)).toBeVisible();
+  if (await error.isVisible()) {
+    throw new Error(`Setup failed: "${(await error.textContent()) ?? ''}"`);
+  }
   await expect(page.getByLabel('Username')).toHaveValue(superAdmin.username);
 });
 

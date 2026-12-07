@@ -37,6 +37,11 @@
   --accent-rose-strong: #b0193f;
   --accent-slate-soft: #eef1fb;
   --accent-slate-strong: #4c5578;
+  --priority-low: #64748b;
+  --priority-normal: #2563eb;
+  --priority-high: #c2410c;
+  --priority-critical: #dc2626;
+  --priority-empty: #a8b1cc;
   --space-1: 0.25rem;
   --space-2: 0.5rem;
   --space-3: 0.75rem;
@@ -116,6 +121,11 @@
     --accent-rose-strong: #ffa3ba;
     --accent-slate-soft: #1f2439;
     --accent-slate-strong: #b8c0de;
+    --priority-low: #94a3b8;
+    --priority-normal: #6b9bff;
+    --priority-high: #fb923c;
+    --priority-critical: #f87171;
+    --priority-empty: #3d4566;
   }
 }
 
@@ -156,4 +166,9 @@
   --accent-rose-strong: #ffa3ba;
   --accent-slate-soft: #1f2439;
   --accent-slate-strong: #b8c0de;
+  --priority-low: #94a3b8;
+  --priority-normal: #6b9bff;
+  --priority-high: #fb923c;
+  --priority-critical: #f87171;
+  --priority-empty: #3d4566;
 }

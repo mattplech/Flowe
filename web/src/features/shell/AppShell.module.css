@@ -8,7 +8,7 @@
 
 .skipLink {
   position: absolute;
-  z-index: 1;
+  z-index: 11;
   top: var(--space-2);
   left: var(--space-2);
   padding: var(--space-2) var(--space-3);
@@ -21,9 +21,22 @@
   transform: none;
 }
 
+/*
+ * The header stays at the top of the window while the page scrolls, above the page's content but
+ * below dialogs and popovers (requirements §13.2).
+ */
 .header {
+  position: sticky;
+  z-index: 10;
+  top: 0;
   border-bottom: 1px solid var(--color-line);
   background: var(--color-surface);
+  transition: transform 0.2s ease;
+}
+
+/* Focused elements and link targets scroll into view below the header, not beneath it. */
+:global(html):has(.header) {
+  scroll-padding-top: 4.5rem;
 }
 
 .headerContent {
@@ -70,10 +83,32 @@
   min-width: 0;
 }
 
+.frame {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+}
+
 .main {
   flex: 1;
   width: 100%;
   min-width: 0;
+}
+
+/*
+ * Pages that fill the window, such as a board, get its exact height (never less than a usable
+ * minimum), and lay themselves out inside the main area with flex. On desktops the footer is part
+ * of that height; on phones only the header and the page are, and the footer follows below.
+ */
+.shell:has([data-fills-viewport]) {
+  height: max(100dvh, 36rem);
+}
+
+.shell:has([data-fills-viewport]) .frame,
+.shell:has([data-fills-viewport]) .main {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
 }
 
 .main:focus {
@@ -86,8 +121,19 @@
   }
 }
 
-/* Phones: a narrower header, without the divider. */
+/*
+ * Phones: a narrower header, without the divider, which moves out of view while the page scrolls
+ * down, unless something in it has focus.
+ */
 @media (max-width: 48rem) {
+  .header[data-hidden]:not(:focus-within) {
+    transform: translateY(-100%);
+  }
+
+  :global(html):has(.header) {
+    scroll-padding-top: 3.5rem;
+  }
+
   .headerContent {
     gap: var(--space-3);
     min-height: 3.5rem;
@@ -104,5 +150,14 @@
 
   .end {
     gap: var(--space-3);
+  }
+
+  .shell:has([data-fills-viewport]) {
+    height: auto;
+  }
+
+  .shell:has([data-fills-viewport]) .frame {
+    flex: none;
+    height: max(100dvh, 32rem);
   }
 }

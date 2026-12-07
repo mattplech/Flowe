@@ -1,0 +1,30 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+using Flowe.Domain.Common;
+
+namespace Flowe.Domain.Tasks;
+
+/// <summary>A task's title: required and single-line (requirements §8.3, architecture: Limits).</summary>
+public sealed record TaskTitle
+{
+    public const int MinLength = 1;
+    public const int MaxLength = 200;
+
+    private TaskTitle(string value) => Value = value;
+
+    public string Value { get; }
+
+    public static DomainError? Check(string? value)
+    {
+        var normalized = Text.Normalize(value ?? "");
+        return Text.CheckLength(normalized, MinLength, MaxLength) ?? Text.CheckSingleLine(normalized);
+    }
+
+    /// <summary>Creates a title from a value that has passed <see cref="Check"/>.</summary>
+    public static TaskTitle Create(string value) =>
+        Check(value) is { } error
+            ? throw new ArgumentException($"Not a valid task title: {error.Message}", nameof(value))
+            : new TaskTitle(Text.Normalize(value));
+
+    public override string ToString() => Value;
+}

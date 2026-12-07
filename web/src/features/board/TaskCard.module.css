@@ -1,0 +1,169 @@
+/* SPDX-License-Identifier: AGPL-3.0-or-later */
+
+.card {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  overflow: hidden;
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-control);
+  background: var(--color-surface);
+  color: var(--color-text);
+  text-align: start;
+  cursor: pointer;
+  outline: none;
+}
+
+/*
+ * The design's states draw a 2 px border. It is an outline over the 1 px border, so a state never
+ * changes the card's size, and with it the column's measured layout (ADR 0039).
+ */
+.card:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: -1px;
+}
+
+/*
+ * The whole card starts a drag (requirements §8.3), so none of it selects text or opens the
+ * context menu on a long press; a swipe still scrolls.
+ */
+.movable {
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+
+/* Hover: devices with a pointer only, and not while a card is dragged over the board. */
+@media (hover: hover) {
+  .card:not([data-dragging] *):hover {
+    border-color: var(--color-primary);
+    box-shadow: 0 0.5rem 1.5rem var(--color-shadow-strong);
+  }
+
+  .card:not([data-dragging] *):hover .top {
+    border-color: var(--color-primary-soft);
+    background: var(--color-primary-soft);
+  }
+
+  .card:not([data-dragging] *):hover .grip {
+    color: var(--color-primary);
+  }
+}
+
+/* The card in the hand: it swings above the board (requirements §8.5). */
+.dragging {
+  outline: 2px solid var(--color-primary);
+  outline-offset: -1px;
+  box-shadow: 0 0.5rem 1.5rem var(--color-shadow-strong);
+  cursor: grabbing;
+}
+
+.dragging .top,
+.highlighted .top {
+  border-color: var(--color-primary-soft);
+  background: var(--color-primary-soft);
+}
+
+.dragging .grip {
+  color: var(--color-primary);
+}
+
+/* A card that just landed where the user may not have looked, highlighted for a moment (§8.5). */
+.highlighted {
+  outline: 2px solid var(--color-primary);
+  outline-offset: -1px;
+  box-shadow: 0 0 0 4px var(--color-primary-soft);
+  animation: fade-highlight 0.6s var(--motion-easing) 2s forwards;
+}
+
+@keyframes fade-highlight {
+  to {
+    outline-color: transparent;
+    box-shadow: none;
+  }
+}
+
+/* The top part: priority, task key and the last change; no controls (requirements §8.3). */
+.top {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.125rem var(--space-2);
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.375rem var(--space-2) 0.375rem 0.375rem;
+  border-bottom: 1px solid var(--color-line);
+  background: var(--color-background);
+}
+
+.identity {
+  display: inline-flex;
+  gap: 0.375rem;
+  align-items: center;
+}
+
+.grip {
+  color: var(--color-text-muted);
+}
+
+.key {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-caption);
+  font-weight: var(--font-weight-semibold);
+  line-height: 1rem;
+}
+
+.stamp {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-caption);
+  line-height: 1rem;
+}
+
+.completed {
+  display: inline-flex;
+  gap: var(--space-1);
+  align-items: center;
+  color: var(--color-success);
+  font-weight: var(--font-weight-medium);
+}
+
+.body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: 0.625rem var(--space-3) var(--space-3);
+}
+
+.title {
+  display: -webkit-box;
+  margin: 0;
+  overflow: hidden;
+  font-size: var(--font-size-control);
+  font-weight: var(--font-weight-semibold);
+  line-height: 1.25rem;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.done .title {
+  color: var(--color-text-muted);
+}
+
+/* At most a few lines of the preview (requirements §8.3). */
+.preview {
+  display: -webkit-box;
+  margin: 0;
+  overflow: hidden;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-small);
+  line-height: 1.125rem;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.footer {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.375rem var(--space-2);
+  align-items: center;
+}

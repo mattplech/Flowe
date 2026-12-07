@@ -1,0 +1,457 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+import { useQuery } from '@tanstack/react-query';
+import { useBlocker } from '@tanstack/react-router';
+import clsx from 'clsx';
+import { useState } from 'react';
+import { ApiError, fieldErrorsOf } from '../../shared/api';
+import { formatDateTime, timeAgo } from '../../shared/lib';
+import {
+  ActionMenu,
+  Alert,
+  Button,
+  CloseIcon,
+  Dialog,
+  DialogButtons,
+  DueDate,
+  IconButton,
+  MarkdownPreview,
+  PencilIcon,
+  phoneQuery,
+  PriorityIcon,
+  priorityLabels,
+  TrashIcon,
+  useMediaQuery,
+  type Action,
+} from '../../shared/ui';
+import { taskQuery, useDeleteTask, useUpdateTask, type TaskChanges, type TaskDetail } from './api';
+import { ColumnLabel, type TaskColumn } from './ColumnLabel';
+import { DiscardChangesDialog } from './DiscardChangesDialog';
+import styles from './TaskDialog.module.css';
+import { TaskDialogFrame } from './TaskDialogFrame';
+import { differ, dueAtOf, TaskForm, valuesOf, type TaskFormValues } from './TaskForm';
+
+const formId = 'edit-task';
+
+export interface TaskDetailDialogProps {
+  /** The task key from the board's address, such as `WEB-42`. */
+  taskKey: string;
+  /** The board's columns, for the task's column. */
+  columns: readonly TaskColumn[];
+  canEdit: boolean;
+  canDelete: boolean;
+  now: Date;
+  /** Closes the dialog by removing the task from the address, which asks first while there are unsaved changes. */
+  onClose: () => void;
+  /** The task as the server returned it after a change, for the board's card. */
+  onChanged: (task: TaskDetail) => void;
+  onDeleted: (task: TaskDetail) => void;
+}
+
+/**
+ * The task detail dialog (requirements §8.3), opened over the board by `?task=WEB-42`. It opens in
+ * view mode; "Edit" in its options menu turns the title, description, priority and due date into
+ * a form saved with one "Save". Leaving with unsaved changes, by any way the address can change,
+ * asks first. Controls the user's permissions don't allow are hidden.
+ */
+export function TaskDetailDialog(props: TaskDetailDialogProps) {
+  const query = useQuery(taskQuery(props.taskKey));
+
+  if (query.data !== undefined) {
+    return <LoadedTaskDialog {...props} task={query.data} reload={() => query.refetch()} />;
+  }
+
+  const missing = query.error instanceof ApiError && query.error.status === 404;
+  return (
+    <TaskDialogFrame
+      label={`Task ${props.taskKey}`}
+      onDismiss={props.onClose}
+      header={
+        <>
+          <span className={styles.taskKey}>{props.taskKey.toUpperCase()}</span>
+          <span className={styles.spacer} />
+          <IconButton aria-label="Close" onPress={props.onClose}>
+            <CloseIcon size={16} />
+          </IconButton>
+        </>
+      }
+    >
+      <p className={clsx(styles.status)} role={query.isError ? 'alert' : 'status'}>
+        {missing
+          ? 'This task doesn’t exist, or it has been deleted.'
+          : query.isError
+            ? 'The task couldn’t be loaded. Check your connection and try again.'
+            : 'Loading…'}
+      </p>
+    </TaskDialogFrame>
+  );
+}
+
+type Notice = { message: string; onReload?: () => void } | undefined;
+
+function LoadedTaskDialog({
+  task,
+  reload,
+  columns,
+  canEdit,
+  canDelete,
+  now,
+  onClose,
+  onChanged,
+  onDeleted,
+}: TaskDetailDialogProps & {
+  task: TaskDetail;
+  reload: () => Promise<{ data?: TaskDetail | undefined }>;
+}) {
+  const isPhone = useMediaQuery(phoneQuery);
+  const [editing, setEditing] = useState<{ values: TaskFormValues; base: TaskDetail }>();
+  const [deleting, setDeleting] = useState(false);
+  const [notice, setNotice] = useState<Notice>();
+  const update = useUpdateTask();
+  const remove = useDeleteTask();
+  const column = columns.find((candidate) => candidate.id === task.columnId);
+  const isDirty = editing !== undefined && differ(editing.values, valuesOf(editing.base));
+
+  // Closing by any way the address changes asks first (requirements §8.3).
+  const blocker = useBlocker({
+    shouldBlockFn: () => isDirty,
+    enableBeforeUnload: () => isDirty,
+    withResolver: true,
+  });
+
+  const startEditing = () => {
+    update.reset();
+    setNotice(undefined);
+    setEditing({ values: valuesOf(task), base: task });
+  };
+
+  const stopEditing = () => {
+    update.reset();
+    setEditing(undefined);
+  };
+
+  const reloadAfterConflict = async () => {
+    setNotice(undefined);
+    stopEditing();
+    const { data } = await reload();
+    if (data !== undefined) {
+      onChanged(data);
+    }
+  };
+
+  const save = () => {
+    if (editing === undefined) {
+      return;
+    }
+    const before = valuesOf(editing.base);
+    const after = editing.values;
+    if (!differ(after, before)) {
+      stopEditing();
+      return;
+    }
+    const changes: TaskChanges = { version: editing.base.version };
+    if (after.title !== before.title) changes.title = after.title;
+    if (after.description !== before.description) changes.description = after.description;
+    if (after.priority !== before.priority) changes.priority = after.priority;
+    if (dueAtOf(after) !== dueAtOf(before)) changes.dueAt = dueAtOf(after);
+    setNotice(undefined);
+    update.mutate(
+      { taskKey: task.key, changes },
+      {
+        onSuccess: (saved) => {
+          setEditing(undefined);
+          onChanged(saved);
+        },
+        onError: (error) => {
+          if (!(error instanceof ApiError)) {
+            setNotice({ message: 'Flowe can’t be reached. Check your connection and try again.' });
+          } else if (error.code === 'concurrency.conflict') {
+            // Unsaved edits are never replaced silently (requirements §9.1): the form stays.
+            setNotice({
+              message:
+                'Someone else changed this task in the meantime. Reload to see their change; yours will be lost.',
+              onReload: () => void reloadAfterConflict(),
+            });
+          } else if (error.code === 'task.not_found') {
+            setNotice({ message: 'This task has been deleted in the meantime.' });
+          } else if (error.code !== 'validation.failed') {
+            setNotice({ message: error.message });
+          }
+        },
+      },
+    );
+  };
+
+  const actions: Action[] = [
+    ...(canEdit && editing === undefined
+      ? [{ id: 'edit', label: 'Edit', icon: <PencilIcon size={16} aria-hidden /> }]
+      : []),
+    ...(canDelete
+      ? [
+          {
+            id: 'delete',
+            label: 'Delete task',
+            icon: <TrashIcon size={16} aria-hidden />,
+            isDanger: true,
+          },
+        ]
+      : []),
+  ];
+  const menu =
+    actions.length > 0 ? (
+      <ActionMenu
+        label="Task options"
+        actions={actions}
+        onAction={(action) => {
+          if (action === 'edit') {
+            startEditing();
+          } else {
+            setDeleting(true);
+          }
+        }}
+      />
+    ) : null;
+
+  const identity = (
+    <span className={clsx(styles.identity)}>
+      <PriorityIcon priority={task.priority} />
+      <span className={clsx(styles.taskKey)}>{task.key}</span>
+      <span className={clsx(styles.separatorDot)} aria-hidden>
+        ·
+      </span>
+      <ColumnLabel column={column} />
+    </span>
+  );
+
+  const header =
+    editing !== undefined && isPhone ? (
+      <>
+        <Button variant="quiet" onPress={stopEditing} className={styles.sheetAction}>
+          Cancel
+        </Button>
+        <h2 className={clsx(styles.sheetTitle)}>Edit {task.key}</h2>
+        <Button
+          type="submit"
+          form={formId}
+          isDisabled={update.isPending}
+          className={styles.sheetAction}
+        >
+          Save
+        </Button>
+      </>
+    ) : isPhone ? (
+      <>
+        <IconButton aria-label="Close" onPress={onClose}>
+          <CloseIcon size={16} />
+        </IconButton>
+        <span className={clsx(styles.sheetTitle)}>{identity}</span>
+        {menu ?? <span className={styles.menuPlaceholder} />}
+      </>
+    ) : (
+      <>
+        {identity}
+        <span className={styles.spacer} />
+        {menu}
+        <IconButton aria-label="Close" onPress={onClose}>
+          <CloseIcon size={16} />
+        </IconButton>
+      </>
+    );
+
+  const metadata = (
+    <dl className={clsx(styles.metadata)}>
+      <div className={clsx(styles.metadataRow)}>
+        <dt>Column</dt>
+        <dd>
+          <bdi>{column?.name}</bdi>
+        </dd>
+      </div>
+      <div className={clsx(styles.metadataRow)}>
+        <dt>Created</dt>
+        <dd>
+          {formatDateTime(task.createdAt, now)} by <bdi>{task.createdBy.displayName}</bdi>
+        </dd>
+      </div>
+      <div className={clsx(styles.metadataRow)}>
+        <dt>Updated</dt>
+        <dd>
+          <time
+            dateTime={task.updatedAt}
+            title={formatDateTime(task.updatedAt, now, { year: 'always' })}
+          >
+            {timeAgo(task.updatedAt, now)}
+          </time>
+        </dd>
+      </div>
+      {task.completedAt != null && (
+        <div className={clsx(styles.metadataRow)}>
+          <dt>Completed</dt>
+          <dd>{formatDateTime(task.completedAt, now)}</dd>
+        </div>
+      )}
+    </dl>
+  );
+
+  return (
+    <>
+      <TaskDialogFrame
+        label={`Task ${task.key}: ${task.title}`}
+        onDismiss={onClose}
+        header={header}
+        notice={
+          notice !== undefined && (
+            <div className={clsx(styles.notice)}>
+              <Alert>
+                <span className={clsx(styles.noticeText)}>{notice.message}</span>
+                {notice.onReload !== undefined && (
+                  <Button variant="secondary" onPress={notice.onReload}>
+                    Reload
+                  </Button>
+                )}
+              </Alert>
+            </div>
+          )
+        }
+        footer={
+          editing !== undefined && !isPhone ? (
+            <>
+              <span className={clsx(styles.unsaved)}>
+                {isDirty && (
+                  <>
+                    <span className={clsx(styles.unsavedDot)} aria-hidden />
+                    Unsaved changes
+                  </>
+                )}
+              </span>
+              <DialogButtons>
+                <Button variant="secondary" onPress={stopEditing}>
+                  Cancel
+                </Button>
+                <Button type="submit" form={formId} isDisabled={update.isPending}>
+                  Save
+                </Button>
+              </DialogButtons>
+            </>
+          ) : undefined
+        }
+      >
+        {editing !== undefined ? (
+          <TaskForm
+            id={formId}
+            values={editing.values}
+            onChange={(values) => {
+              setEditing({ ...editing, values });
+            }}
+            fieldErrors={fieldErrorsOf(update.error)}
+            onSubmit={save}
+            properties={
+              <>
+                <hr className={clsx(styles.divider)} />
+                {metadata}
+              </>
+            }
+          />
+        ) : (
+          <div className={clsx(styles.content)}>
+            <div className={clsx(styles.main)}>
+              <h2 className={clsx(styles.title, styles.titleArea)}>
+                <bdi>{task.title}</bdi>
+              </h2>
+              <section className={clsx(styles.descriptionArea)} aria-labelledby="task-description">
+                <h3 id="task-description" className={clsx(styles.sectionHeading)}>
+                  Description
+                </h3>
+                {task.description === '' ? (
+                  <p className={clsx(styles.empty)}>No description.</p>
+                ) : (
+                  <MarkdownPreview
+                    markdown={task.description}
+                    className={clsx(styles.description)}
+                  />
+                )}
+              </section>
+            </div>
+            <aside className={clsx(styles.properties)} aria-label="Properties">
+              <dl className={clsx(styles.metadata)}>
+                <div className={clsx(styles.metadataRow)}>
+                  <dt>Priority</dt>
+                  <dd className={clsx(styles.priority)}>
+                    <PriorityIcon priority={task.priority} />
+                    {priorityLabels[task.priority]}
+                  </dd>
+                </div>
+                <div className={clsx(styles.metadataRow)}>
+                  <dt>Due date</dt>
+                  <dd>
+                    {task.dueAt == null ? (
+                      <span className={clsx(styles.none)}>None</span>
+                    ) : (
+                      <DueDate dueAt={task.dueAt} now={now} isCompleted={column?.isDone ?? false} />
+                    )}
+                  </dd>
+                </div>
+              </dl>
+              <hr className={clsx(styles.divider)} />
+              {metadata}
+            </aside>
+          </div>
+        )}
+      </TaskDialogFrame>
+      <DiscardChangesDialog
+        isOpen={blocker.status === 'blocked'}
+        onDiscard={() => {
+          blocker.proceed?.();
+        }}
+        onKeepEditing={() => {
+          blocker.reset?.();
+        }}
+      />
+      <Dialog
+        title="Delete task?"
+        isOpen={deleting}
+        onClose={() => {
+          setDeleting(false);
+        }}
+        footer={
+          <DialogButtons>
+            <Button
+              variant="secondary"
+              onPress={() => {
+                setDeleting(false);
+              }}
+            >
+              Cancel
+            </Button>
+            <Button
+              variant="danger"
+              isDisabled={remove.isPending}
+              onPress={() => {
+                remove.mutate(task.key, {
+                  onSuccess: () => {
+                    setDeleting(false);
+                    onDeleted(task);
+                  },
+                  onError: (error) => {
+                    setDeleting(false);
+                    setNotice({
+                      message:
+                        error instanceof ApiError
+                          ? error.message
+                          : 'Flowe can’t be reached. Check your connection and try again.',
+                    });
+                  },
+                });
+              }}
+            >
+              Delete task
+            </Button>
+          </DialogButtons>
+        }
+      >
+        <p className={clsx(styles.dialogText)}>
+          {task.key} “<bdi>{task.title}</bdi>” will be deleted for good. This can’t be undone.
+        </p>
+      </Dialog>
+    </>
+  );
+}
