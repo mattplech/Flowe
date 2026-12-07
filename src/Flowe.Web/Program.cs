@@ -16,6 +16,11 @@ if (Subcommands.IsRequested(args))
     return await Subcommands.RunAsync(args);
 }
 
+if (OpenApiDocumentGenerator.IsRunning)
+{
+    OpenApiDocumentGenerator.UseInvariantCulture();
+}
+
 var builder = WebApplication.CreateBuilder(args);
 
 builder.AddFloweLogging();

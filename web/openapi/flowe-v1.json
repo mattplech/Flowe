@@ -2150,6 +2150,52 @@
           }
         }
       },
+      "TaskChanges": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "maxLength": 200,
+            "minLength": 1,
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The new title."
+          },
+          "description": {
+            "maxLength": 50000,
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The new description, as Markdown; empty clears it."
+          },
+          "priority": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "The new priority.",
+                "$ref": "#/components/schemas/Priority"
+              }
+            ]
+          },
+          "dueAt": {
+            "description": "The new due date, or `null` to clear it. Without an offset, the time is read in the user's time zone.",
+            "$ref": "#/components/schemas/PatchValueOfDateTimeOffset"
+          },
+          "version": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "description": "The task's version the edit was made on, for conflict detection (requirements §9.1).",
+            "format": "int32"
+          }
+        },
+        "description": "A task's new fields; a field left out stays as it is."
+      },
       "TaskDetail": {
         "required": [
           "id",
@@ -2244,52 +2290,6 @@
           }
         },
         "description": "A task with everything the task detail dialog shows (requirements §8.3)."
-      },
-      "TaskChanges": {
-        "type": "object",
-        "properties": {
-          "title": {
-            "maxLength": 200,
-            "minLength": 1,
-            "type": [
-              "null",
-              "string"
-            ],
-            "description": "The new title."
-          },
-          "description": {
-            "maxLength": 50000,
-            "type": [
-              "null",
-              "string"
-            ],
-            "description": "The new description, as Markdown; empty clears it."
-          },
-          "priority": {
-            "oneOf": [
-              {
-                "type": "null"
-              },
-              {
-                "description": "The new priority.",
-                "$ref": "#/components/schemas/Priority"
-              }
-            ]
-          },
-          "dueAt": {
-            "description": "The new due date, or `null` to clear it. Without an offset, the time is read in the user's time zone.",
-            "$ref": "#/components/schemas/PatchValueOfDateTimeOffset"
-          },
-          "version": {
-            "type": [
-              "null",
-              "integer"
-            ],
-            "description": "The task's version the edit was made on, for conflict detection (requirements §9.1).",
-            "format": "int32"
-          }
-        },
-        "description": "A task's new fields; a field left out stays as it is."
       },
       "TaskMoveTarget": {
         "required": [

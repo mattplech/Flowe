@@ -554,6 +554,21 @@ export interface components {
              */
             documentationUrl: string;
         };
+        /** @description A task's new fields; a field left out stays as it is. */
+        TaskChanges: {
+            /** @description The new title. */
+            title?: null | string;
+            /** @description The new description, as Markdown; empty clears it. */
+            description?: null | string;
+            priority?: null | components["schemas"]["Priority"];
+            /** @description The new due date, or `null` to clear it. Without an offset, the time is read in the user's time zone. */
+            dueAt?: components["schemas"]["PatchValueOfDateTimeOffset"];
+            /**
+             * Format: int32
+             * @description The task's version the edit was made on, for conflict detection (requirements §9.1).
+             */
+            version?: null | number;
+        };
         /** @description A task with everything the task detail dialog shows (requirements §8.3). */
         TaskDetail: {
             /**
@@ -610,21 +625,6 @@ export interface components {
              * @description Increases with every change, moves included.
              */
             revision: number;
-        };
-        /** @description A task's new fields; a field left out stays as it is. */
-        TaskChanges: {
-            /** @description The new title. */
-            title?: null | string;
-            /** @description The new description, as Markdown; empty clears it. */
-            description?: null | string;
-            priority?: null | components["schemas"]["Priority"];
-            /** @description The new due date, or `null` to clear it. Without an offset, the time is read in the user's time zone. */
-            dueAt?: components["schemas"]["PatchValueOfDateTimeOffset"];
-            /**
-             * Format: int32
-             * @description The task's version the edit was made on, for conflict detection (requirements §9.1).
-             */
-            version?: null | number;
         };
         /** @description Where a task goes: a column, and the tasks it goes between (architecture: Ordering algorithm). */
         TaskMoveTarget: {
