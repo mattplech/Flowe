@@ -1680,14 +1680,16 @@ The design is described in [ADR 0024](adr/0024-testing-strategy.md).
 
 ## 26. Continuous integration
 
-The design is described in [ADR 0025](adr/0025-ci-on-github-actions.md). GitHub Actions runs on every push and pull request (§14.2).
+The design is described in [ADR 0025](adr/0025-ci-on-github-actions.md) and [ADR 0043](adr/0043-ci-on-pull-requests-with-end-to-end-tests-split-by-browser.md). GitHub Actions runs on every pull request and every push to `main` (§14.2).
 
 | Job | Steps |
 |---|---|
 | `backend` | Restore from lock files → check formatting → build (warnings are errors, vulnerable packages fail the build) → unit, architecture and integration tests → coverage report |
 | `frontend` | `npm ci` → ESLint → Prettier check → type check → Vitest → production build → `npm audit` (fails on a vulnerability of any severity, §14.3) |
 | `contract` | Build the backend → regenerate the OpenAPI document and TypeScript files → fail on any difference |
-| `e2e` | `docker compose up --build` on a clean machine (which also proves §2.3) → Playwright on Chromium, Firefox and WebKit plus phone sizes → traces uploaded on failure |
+| `e2e-image` | Build the Docker image once, with the layers of earlier runs from the Actions cache → pass it on as an artifact |
+| `e2e-browsers` | Three groups in parallel (Chromium with the dark theme and the Android phone; Firefox; WebKit with the iPhone), each: load the image → `docker compose up` on a clean machine (which also proves §2.3) → browsers from the cache → setup, then the group's Playwright projects → traces uploaded on failure |
+| `e2e` | Passes when every browser group passed: the one end-to-end check branch protection requires |
 
 - **Other workflows:** CodeQL for C# and TypeScript; Dependabot for NuGet, npm, GitHub Actions and Docker base images, grouped and weekly.
 - **Branch protection:** turned on for `main` in the repository settings, requiring all jobs to pass.

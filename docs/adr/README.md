@@ -78,6 +78,7 @@ ADRs 0001–0031 were accepted together with the architecture document on 2026-1
 | [0040](0040-transport-protections-behind-a-trusted-proxy.md) | Transport protections behind a trusted proxy | Accepted |
 | [0041](0041-client-side-undo-for-removing-task-list-items.md) | Client-side undo for removing task list items | Accepted |
 | [0042](0042-project-last-change-time-in-its-own-row.md) | A project's last change time in a row of its own | Accepted |
+| [0043](0043-ci-on-pull-requests-with-end-to-end-tests-split-by-browser.md) | CI on pull requests, with the end-to-end tests split by browser | Accepted |
 
 ## Changing an accepted ADR
 

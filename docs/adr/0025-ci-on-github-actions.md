@@ -2,6 +2,7 @@
 
 - **Status:** Accepted (2026-11-22)
 - **Date:** 2026-11-20
+- **Revised:** 2026-12-07 (triggers and the `e2e` job: CI runs on pull requests and on pushes to `main` only, and the end-to-end tests run in three browser groups against an image built once with a layer cache; [ADR 0043](0043-ci-on-pull-requests-with-end-to-end-tests-split-by-browser.md) records that decision)
 - **Related:** requirements §2.3, §2.5, §5.5, §14.1, §14.2, §14.3 · architecture: [Continuous integration](../architecture.md#26-continuous-integration)
 
 ## Context

@@ -988,7 +988,7 @@ The page at `/` after signing in. From top to bottom:
 - **Authorization tests:** for every operation, allowed and denied cases for every project role, system role, access channel (§6.10) and credential scope (§6.11), and the re-authentication rule (§6.4). Including: System Admins and Super Admins without 2FA enrolled are refused every system permission on every channel, and the tokens of any user who must have 2FA but hasn't enrolled are refused (§6.5). The expected outcomes come from rules written independently of the production code; the architecture document describes how the cases are generated rather than written one by one.
 - **End-to-end tests** (e.g. Playwright) for key flows: setup, sign-in with 2FA, creating a project, creating and dragging a task, a live update between two browsers **[Should]**.
 - **Architecture tests** for the layer rules (§5.1).
-- All tests run in CI on every push.
+- All tests run in CI on every pull request and on every push to `main`.
 
 ### 14.3 Security
 
