@@ -25,16 +25,34 @@ export function listProjects(
   projects: readonly ProjectSummary[],
   { filter, text, sort, userId }: ProjectListOptions,
 ): ProjectSummary[] {
-  const needle = normalize(text.trim());
+  const matches = textMatcher(text);
   return projects
-    .filter((project) => matchesFilter(project, filter, userId))
-    .filter(
-      (project) =>
-        needle === '' ||
-        normalize(project.name).includes(needle) ||
-        normalize(project.key).includes(needle),
-    )
+    .filter((project) => matchesFilter(project, filter, userId) && matches(project))
     .toSorted(sort === 'name' ? byName : byLastEdited);
+}
+
+/**
+ * The projects of the navigation menu (requirements §13.2): those whose name or key contains the
+ * filter text, like the home page's filter field, with favorites first, each group by name.
+ */
+export function listMenuProjects(
+  projects: readonly ProjectSummary[],
+  text: string,
+): ProjectSummary[] {
+  return projects
+    .filter(textMatcher(text))
+    .toSorted(
+      (first, second) => Number(second.favorite) - Number(first.favorite) || byName(first, second),
+    );
+}
+
+/** Whether the name or the project key contains the text; case and accents don't matter. */
+function textMatcher(text: string): (project: ProjectSummary) => boolean {
+  const needle = normalize(text.trim());
+  return (project) =>
+    needle === '' ||
+    normalize(project.name).includes(needle) ||
+    normalize(project.key).includes(needle);
 }
 
 function matchesFilter(project: ProjectSummary, filter: ProjectFilter, userId: string): boolean {

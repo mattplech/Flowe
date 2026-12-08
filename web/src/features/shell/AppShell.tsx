@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import { Link } from '@tanstack/react-router';
-import type { ReactNode } from 'react';
+import { useCallback, useId, useRef, useState, type ReactNode } from 'react';
 import { SiteFooter } from '../auth';
+import { NavigationMenu } from '../projects';
 import { IconButton, Logo, MenuIcon, phoneQuery, useMediaQuery } from '../../shared/ui';
 import styles from './AppShell.module.css';
 import { UserMenu } from './UserMenu';
@@ -17,25 +18,47 @@ import { useHiddenWhileScrollingDown } from './useHiddenWhileScrollingDown';
  * while the page scrolls down, and comes back as soon as it scrolls up, or when something in it
  * gets keyboard focus.
  *
- * The navigation menu arrives with the Teams step; until then its button is shown, but disabled.
- * The command palette's search field joins the user menu with the palette (§13.7), and is hidden
- * until then (§13.2).
+ * The menu button opens and closes the navigation menu, a panel below the header. While it is open
+ * the page and the footer beside it are inert, and the header stays in view; the panel is made on
+ * first use, so pages that never open it don't load its projects. The command palette's search
+ * field joins the user menu with the palette (§13.7), and is hidden until then (§13.2).
  *
  * A page whose root carries `data-fills-viewport`, such as a board, gets exactly the window's
  * height: on desktops with the footer in view, on phones with the footer below the window's edge.
  */
 export function AppShell({ children }: { children: ReactNode }) {
   const isHeaderHidden = useHiddenWhileScrollingDown(useMediaQuery(phoneQuery));
+  const [isMenuOpen, setMenuOpen] = useState(false);
+  const [isMenuMade, setMenuMade] = useState(false);
+  const menuButtonRef = useRef<HTMLButtonElement>(null);
+  const menuId = useId();
+  const closeMenu = useCallback(() => {
+    setMenuOpen(false);
+  }, []);
+
   return (
     <div className={styles.shell}>
-      <a href="#main" className={styles.skipLink}>
+      <a href="#main" className={styles.skipLink} inert={isMenuOpen}>
         Skip to content
       </a>
       <div className={styles.frame}>
-        <header className={styles.header} data-hidden={isHeaderHidden || undefined}>
+        <header
+          className={styles.header}
+          data-hidden={(isHeaderHidden && !isMenuOpen) || undefined}
+        >
           <div className={styles.headerContent}>
             <div className={styles.start}>
-              <IconButton aria-label="Navigation menu" className={styles.menuButton} isDisabled>
+              <IconButton
+                ref={menuButtonRef}
+                aria-label="Navigation menu"
+                aria-expanded={isMenuOpen}
+                {...(isMenuMade ? { 'aria-controls': menuId } : {})}
+                className={styles.menuButton}
+                onPress={() => {
+                  setMenuMade(true);
+                  setMenuOpen((open) => !open);
+                }}
+              >
                 <MenuIcon size={20} />
               </IconButton>
               <span className={styles.divider} />
@@ -47,12 +70,22 @@ export function AppShell({ children }: { children: ReactNode }) {
               <UserMenu />
             </div>
           </div>
+          {isMenuMade && (
+            <NavigationMenu
+              id={menuId}
+              isOpen={isMenuOpen}
+              onClose={closeMenu}
+              menuButtonRef={menuButtonRef}
+            />
+          )}
         </header>
-        <main id="main" className={styles.main} tabIndex={-1}>
+        <main id="main" className={styles.main} tabIndex={-1} inert={isMenuOpen}>
           {children}
         </main>
       </div>
-      <SiteFooter />
+      <div className={styles.footer} inert={isMenuOpen}>
+        <SiteFooter />
+      </div>
     </div>
   );
 }

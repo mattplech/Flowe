@@ -40,6 +40,9 @@ async function taskOption(page: Page, item: string) {
 test('tasks are created, opened by their address, edited with care and deleted', async ({
   page,
 }, testInfo) => {
+  // A long test, with two accessibility scans: desktop WebKit takes about 30 s for it, twice as
+  // long as the other browsers. It stays one test, since each test would need a project of its own.
+  test.slow();
   // One project per browser: every browser signs in as the same user, whose key checks are limited.
   await createProject(page, `Tasks ${testInfo.project.name} ${String(Date.now())}`);
 

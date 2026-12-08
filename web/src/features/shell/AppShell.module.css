@@ -115,6 +115,11 @@
   outline: none;
 }
 
+/* Only there to make the footer inert while the navigation menu is open; it adds no box. */
+.footer {
+  display: contents;
+}
+
 @media (max-width: 64rem) {
   .headerContent {
     padding-inline: var(--layout-page-margin-tablet);

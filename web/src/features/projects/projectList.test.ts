@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { sampleProjects } from './fixtures';
 
 const alex = { id: 'user-alex', displayName: 'Alex Morgan' };
-import { listProjects, type ProjectListOptions } from './projectList';
+import { listMenuProjects, listProjects, type ProjectListOptions } from './projectList';
 
 const now = new Date('2026-11-28T12:00:00Z');
 const projects = sampleProjects(now, alex);
@@ -73,5 +73,32 @@ describe('listProjects', () => {
 
   it('combines the filter tab and the text', () => {
     expect(keys({ filter: 'favorites', text: 'mobile' })).toEqual(['MOB']);
+  });
+});
+
+describe('listMenuProjects', () => {
+  const menuKeys = (text: string) => listMenuProjects(projects, text).map((project) => project.key);
+
+  it('lists favorites first, then the other projects, each group by name', () => {
+    expect(menuKeys('')).toEqual([
+      'DS',
+      'MOB',
+      'WEB',
+      'API',
+      'BUG',
+      'CO',
+      'DW',
+      'HP',
+      'OM',
+      'SEC',
+      'SHD',
+      'SPR',
+    ]);
+  });
+
+  it('matches the filter text in the name or the key, ignoring case and accents', () => {
+    expect(menuKeys('DÉSIGN')).toEqual(['DS', 'WEB']);
+    expect(menuKeys('sec')).toEqual(['SEC']);
+    expect(menuKeys('xyz')).toEqual([]);
   });
 });
