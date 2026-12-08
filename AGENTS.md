@@ -24,10 +24,10 @@ Delivery steps 2, the skeleton, and 3, the first demo ([Delivery plan](docs/arch
 
 Controls of the design whose features come later are shown but disabled, or hidden, until then:
 
-- **Step 4:** the navigation menu button (disabled now) and project invitations on the home page; on the board, the member avatars, Invite, the options menu with Project details and Project settings, and the project's icon and name as the button that opens Project details; assignees on task cards and in the task dialogs.
-- **Step 5:** project tags, favorites and recent projects; the card's options button (disabled now) with project settings; the board's star (disabled now) and the columns' sort menus; Reload and Overwrite for conflicts; tags on task cards and in the task dialogs, and the task's history.
+- **Step 4:** the navigation menu button (disabled now), project invitations and the project card's options button (disabled now, with the same items as the board's options menu) on the home page; on the board, the member avatars, Invite, the options menu with Project details and Project settings, and the project's icon and name as the button that opens Project details; assignees on task cards and in the task dialogs.
+- **Step 5:** project tags, favorites and recent projects; the board's star (disabled now) and the columns' sort menus; Reload and Overwrite for conflicts; tags on task cards and in the task dialogs, and the task's history.
 - **Step 6:** "N online" on project cards, and "Live" and presence on the board. **Step 8:** a Super Admin's access to projects they aren't a member of (`AccessProjectContent`). **Step 10:** "tasks due this week" in the greeting, with My tasks; board filters and WIP limits.
-- **Nice-to-haves:** the command palette behind the header's search field (disabled now), project icons, and the list view of "All projects" once it is designed; checklists and attachments on task cards and in the task dialogs.
+- **Nice-to-haves:** the command palette with the header's search field (hidden until then, §13.2), project icons, and the list view of "All projects" once it is designed; checklists and attachments on task cards and in the task dialogs.
 
 ## Where things are
 

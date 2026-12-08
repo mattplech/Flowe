@@ -274,15 +274,17 @@ These are expensive to add later. Each must exist from the first milestone that 
 
 ### 6.3 Registration
 
-A system setting (ManageSettings) controls the registration mode:
+The registration mode is a setting in the server configuration (an environment variable, §4.2), not in the admin area:
 
-- **Invite-only (default).** The sign-in page offers no registration. Registration works only through a valid invite link; without one, `/register` explains that registration is by invitation only.
-  - Invite links are created by users with ManageInvites. Each is single-use and expires after a period chosen when creating it (default 7 days, maximum 30 days).
+- **Invite-only (default).** The sign-in page offers no registration. Registration works only through a valid invite link; without one, `/register` explains that registration is by invitation only. A link that can't be used (expired, used or revoked) gets the same explanation, so the page never tells which it was.
+  - Invite links are created by users with ManageInvites. Each is single-use and expires after a period chosen when creating it: 1, 3, 7, 14 or 30 days, 7 by default.
   - When the user who created an invite link loses ManageInvites (through a role change), is deactivated or is deleted, their unused invite links are revoked. Each revocation is recorded in the audit log.
-  - The admin area lists active and used invites (who used them and when); unused invites can be revoked.
+  - The admin area lists active and used invites (who used them and when); unused invites can be revoked, after confirmation. A revoked invite is deleted.
 - **Open.** The sign-in page offers "Create account". Anyone who can reach the app can register, without approval.
-  - Switching to open registration shows a warning that anyone who can reach the server will be able to create an account, and requires confirmation.
+  - While registration is open, the app logs a warning at startup that anyone who can reach the server can create an account.
+  - Invite links keep working in open mode, and the admin area's Invites section stays available.
 - When 2FA is required for all users (§6.5), new users enrol in 2FA as part of registration.
+- After registering, the new user is taken to the sign-in page with their username filled in, as after setup (§6.2).
 
 ### 6.4 Sign-in and sessions
 
@@ -296,10 +298,10 @@ A system setting (ManageSettings) controls the registration mode:
 - **Sessions:** users see their active browser sessions (browser and device, IP address, sign-in time, last activity), with the current session marked. They can sign out any other session, one at a time, after re-authenticating (below), so someone who has only stolen a session can't sign the real user out. The current session ends with Sign out.
 - Users see their login history: successful and failed sign-ins, and changes an admin made to their account (username changes, 2FA resets).
 - Changing the password requires the current password, signs out all other sessions, and revokes all of the user's personal access tokens and OAuth grants. Flowe treats a password change as a sign that the account may have been compromised.
-- **Re-authentication.** Sensitive actions require the user to have confirmed their identity within the last 15 minutes: with a 2FA code, or with their password if they have no 2FA. Signing in counts as confirming. Otherwise the app asks for the code or password and then carries out the action. A stolen session alone therefore can't create lasting access or destroy data. The actions:
+- **Re-authentication.** Sensitive actions require the user to have confirmed their identity within the last 15 minutes: with a 2FA code, or with their password if they have no 2FA. Recovery codes don't count: they are only for account recovery (§6.5). Signing in counts as confirming. Otherwise the app asks for the code or password and then carries out the action. A stolen session alone therefore can't create lasting access or destroy data. The actions:
   - own credentials: creating a personal access token, approving an OAuth connection (§6.12), enabling 2FA, signing out another of one's own sessions;
   - other users: creating a reset link, resetting 2FA, changing a username, granting and revoking system roles, deactivating and deleting users;
-  - registration: creating an invite link, switching to open registration;
+  - registration: creating an invite link;
   - settings: turning off the global or a per-user 2FA requirement;
   - projects: deleting a project, transferring ownership, and reassigning ownership from the admin area;
   - system access: every request made under AccessProjectContent (§6.7). A Super Admin who works in a project they aren't a member of for longer than 15 minutes is asked again.
@@ -359,7 +361,7 @@ Every account has exactly one system role. Rank: Super Admin > System Admin > Us
 |---|---|---|---|
 | ManageUsers | List and search users; deactivate, reactivate and delete users (§6.9); create reset links; set the per-user 2FA requirement; change usernames; sign a user out everywhere and revoke their tokens | ✓ | ✓ |
 | ManageInvites | Create, list and revoke invite links | ✓ | ✓ |
-| ManageSettings | Registration mode; global 2FA requirement | ✓ | ✓ |
+| ManageSettings | Global 2FA requirement | ✓ | ✓ |
 | ViewAuditLog | Read the system audit log | ✓ | ✓ |
 | ManageAllProjects | List all projects with metadata (name, key, owner, member count, creation date); reassign ownership (works like an ownership transfer, §7.1: the new Owner must be a project member, and the previous Owner becomes Admin); delete projects. No access to project content. | ✓ | ✓ |
 | ResetTwoFactor | Remove a user's 2FA | ✓ | |
@@ -543,13 +545,13 @@ Rank: Owner > Admin > Member > Viewer.
   - Shown in the invited user's navigation menu with Accept and Decline buttons; the menu button shows how many are pending (§13.2).
   - Don't expire. An invitation stays pending until it's accepted, declined or revoked.
   - A user has at most one pending invitation per project. Members can't be invited.
-  - Users with ManageMembers see pending invitations in the Members dialog, where they can revoke them or change the offered role, within the rank rules (§7.3). Other members see only members.
+  - Users with ManageMembers see pending invitations in the Members dialog, where they can revoke them (after confirmation) or change the offered role, within the rank rules (§7.3). Other members see only members.
   - Declining removes the invitation. No notification is sent; the decline is visible in the activity log. The user can be invited again later.
   - Sending, changing and revoking invitations, accepting and declining them, changing roles, removing members and leaving a project are available in the browser only (§6.10). Listing members, pending invitations and one's own invitations works on every channel.
   - Sending, accepting, declining and revoking invitations are recorded in the activity log.
 - Changing a member's role to one without UpdateTask, such as Viewer, requires confirmation and removes their task assignments, because such members can't be assigned (§8.3).
 - Removing a member requires confirmation and also removes their task assignments. **[Should]** If they have the project open, they're taken off it with a message (needs live updates, §9.2).
-- Any member except the Owner can leave a project, after confirmation.
+- Any member except the Owner can leave a project with "Leave project" in the project's options menu, on the board (§8.1) and on the project card (§13.8), after confirmation. Leaving also removes their task assignments. The Members dialog has no Leave button.
 
 ### 7.5 Custom roles [Nice]
 
@@ -565,7 +567,7 @@ Rank: Owner > Admin > Member > Viewer.
 - Columns side by side, scrolling horizontally. Each column scrolls vertically.
 - The done column (§8.2) is pinned to the right edge of the board, outside the columns that scroll, so it stays in view. Its header has a button that collapses it into a narrow strip at the right edge, showing its name and task count, and expands it again. Each browser remembers whether it is collapsed; the setting isn't stored on the server. On phones, where one column fills the screen (§13.5), the done column is simply the last one, and isn't collapsed.
 - The board fills the window below the board header, and its columns end above the bottom of the window, so they never scroll out of view with the page. On desktops the footer stays in view below the board; on phones it follows below the window's bottom edge.
-- Board header: project name and key, presence avatars **[Should]**, filters **[Should]**, buttons for Members, Trash **[Should]**, Archive **[Should]** and Activity, and an options menu ("…") at the top right with "Project details" and "Project settings" (§7.1). Each button and menu item is shown only with the required permission.
+- Board header: project name and key, presence avatars **[Should]**, filters **[Should]**, buttons for Members, Trash **[Should]**, Archive **[Should]** and Activity, and an options menu ("…") at the top right with "Project details", "Project settings" (§7.1) and "Leave project" (every member but the Owner, §7.4). Each button and menu item is shown only with the required permission.
 - Column header: the column's color (§8.2), name, task count, WIP limit warning **[Should]**, personal sort menu, column menu (ManageColumns).
 - Each column except the done column has a "New task" control (CreateTask) below its header, which opens the create-task dialog (§8.3). Tasks reach the done column by being moved there. The columns that scroll end with "Add column" (ManageColumns), a narrow full-height button just before the pinned done column; on phones it is also a "+" at the end of the column tabs (§13.5), before the done column's tab.
 - The project's icon and name in the board header are one button that opens Project details (§7.1); a screen reader announces it as "Project details" with the project's name. The project key and the favorite star beside the name aren't part of it.
@@ -637,7 +639,7 @@ Rank: Owner > Admin > Member > Viewer.
   - Closing the dialog in edit mode with unsaved changes, in any way (its close button, Esc, the browser's back button), asks first: "Discard" closes it and drops the changes, "Keep editing" returns to the form with the changes intact.
 - **Options menu:** the dialog's header has an options menu ("⋯") with Edit, Archive or Unarchive (§8.9) and Delete, each shown only with its permission; the menu is hidden when it would be empty. Edit is left out in edit mode. The menu keeps Delete away from the dialog's close button, so a slip can't delete a task. It is the only place to delete a task: the task card has no options menu.
 - Changes to tags, assignees, checklist items and attachments are saved immediately in both modes, each as its own change, e.g. ticking a checklist item. Each tag, assignee, checklist item and attachment has a remove button (UpdateTask), and checklist items have a drag handle for reordering; §13.5 says when these controls are shown.
-- **Adding tags and assignees:** the "Add" button next to the task's tags or assignees opens a picker: a list of the project's tags, or of the members who can be assigned (§8.3, Assignees), with a search field. Entries the task already has are marked as added. On phones the picker is a sheet.
+- **Adding tags and assignees:** the "Add" button next to the task's tags or assignees opens a picker: a list of the project's tags, or of the members who can be assigned (§8.3, Assignees), with a search field. Entries the task already has are marked as added. The picker toggles: choosing an unmarked entry adds it, choosing a marked one removes it, with the same "Undo" popup as the remove buttons. On phones the picker is a sheet.
 - **Tags and assignees on phones:** the dialog shows each as one line, chips or avatars that don't fit collapse into a "+N" chip, so they never lengthen the dialog. Tapping the line opens a sheet that lists the task's tags or assignees, each with its remove button, and an "Add" button that opens the picker.
 - **Checklist and attachments on phones:** checklist items are ticked by tapping them, and attachments open when tapped. An "Edit" button on the heading of each list shows the remove buttons of all its items, and the drag handles of checklist items; "Done" hides them again.
 - **Undo for removals:** removing a tag, assignee, checklist item or attachment hides it at once and shows a popup with "Undo" and a line that shrinks to show the time left, 5 seconds. The countdown pauses while the popup is hovered or has keyboard focus. The removal is sent to the server only when the time runs out, so "Undo" just cancels it, and until then other users still see the item. Each removal gets its own popup; at most three are shown, and a fourth sends the oldest at once. Leaving the page or signing out sends pending removals immediately.
@@ -753,11 +755,10 @@ Archiving takes completed tasks off the board without deleting them, so the done
 | Close the task detail dialog with unsaved changes | Confirmation dialog: "Discard" or "Keep editing" (§8.3) |
 | Delete a column that contains tasks | Confirmation dialog (plus "Undo" **[Should]**) |
 | Permanently delete from trash, empty trash | Confirmation dialog. For a column, it states how many tasks will be deleted with it |
-| Remove a member, change a member's role to Viewer, transfer ownership, leave a project | Confirmation dialog |
+| Remove a member, change a member's role to Viewer, revoke a project invitation, transfer ownership, leave a project | Confirmation dialog |
 | Archive all tasks in a column | Confirmation dialog stating how many tasks will be archived |
 | Delete a project | Type the project name |
-| Admin area: deactivate or delete a user, reset 2FA | Confirmation dialog |
-| Admin area: switch to open registration | Warning and confirmation dialog |
+| Admin area: deactivate or delete a user, reset 2FA, revoke an invite link | Confirmation dialog |
 
 Until the trash exists (§8.8), deleting a task, column or tag is permanent and always asks for confirmation, even for an empty column. Until then, deletion counts as destructive and is available in the browser only (§6.10). Permanent means the rows are physically deleted: the soft-delete columns and query filters exist from the start (§5.4) but are first used by the trash.
 
@@ -901,12 +902,14 @@ Until the trash exists (§8.8), deleting a task, column or tag is permanent and 
 
 - **Position:** the header stays at the top of the window while the page scrolls. On phones it moves out of view while the page scrolls down, to leave the small screen to the page, and comes back as soon as the page scrolls up, at the top of the page, or when something in it gets keyboard focus.
 - **Left:** the navigation menu button and the Flowe logo, which leads to the home page (§13.8). The menu button opens a panel with:
-  - project search (by name or key),
-  - the projects the user is a member of, their favorites **[Should]** first (§13.8),
+  - a "Filter projects" field that narrows the menu's invitations and projects by name or key, like the home page's filter field (§13.8); finding anything else is the command palette's job,
   - pending project invitations, with Accept and Decline (§7.4); the menu button shows how many are pending,
+  - the projects the user is a member of, in alphabetical order with their favorites **[Should]** first (§13.8); each has a star that marks or unmarks it as a favorite,
   - "New project",
   - "My tasks" **[Should]** (§13.4).
-- **Right:** a search field that opens the command palette **[Nice]** (§13.7), on phones a search button; then the user's avatar. Until the command palette exists, the search field is shown disabled. The avatar opens a menu with the user's name, Settings, Admin area (only with a system permission), Source code and Sign out.
+
+  The panel slides in from the left below the header, on desktop and on phones alike, and fills the window's height, dimming the page beside it. The menu button opens and closes it; a click on the dimmed page or Escape also closes it. Invitations and projects scroll when they don't fit; "New project" and "My tasks" stay fixed at the bottom edge.
+- **Right:** a search field that opens the command palette **[Nice]** (§13.7), on phones a search button; then the user's avatar. The search field searches the whole app and shows the palette's keyboard shortcut, which sets it apart from the navigation menu's project filter. Until the command palette exists, the search field and the search button are hidden: a disabled field beside the menu's working filter would look like a fault. The avatar opens a menu with the user's name, Settings, Admin area (only with a system permission), Source code and Sign out.
 - **Footer:** every page, signed in or not, ends with a footer showing the running version and three links: "What's new" (the changelog), "Documentation" and "Source code". All three point into the source the Source code link points to, so an installation that links its own source also links its own changelog and documentation.
 - **Source code:** required by the AGPL license. A link to the source code of the running version, shown in the user menu and in the footer of every page, including those reachable without signing in: sign-in, registration, setup and password reset (§4.3). Operators who modify Flowe can point it to their own source through configuration.
 
@@ -918,8 +921,10 @@ Until the trash exists (§8.8), deleting a task, column or tag is permanent and 
 | Security | Change password; enable or disable 2FA; recovery codes (remaining count, regenerate); active browser sessions, each of the others can be signed out (§6.4); login history; passkeys **[Nice]** |
 | Access tokens | Personal access tokens (§6.11) and connected apps **[Should]** (§6.12), each with its scope; revoke one, or all at once |
 | Appearance | Theme (System, Light, Dark); card density (Comfortable, Compact); reduce motion (System, On, Off) |
-| Regional | Time zone (stored on the server; initially the zone the browser detects at registration or setup); date format; 12- or 24-hour time; first day of the week |
+| Regional | Time zone, chosen from a searchable list (stored on the server; initially the zone the browser detects at registration or setup); date format (Dec 8, 2026; 8 Dec 2026; 8. 12. 2026; 12/8/2026; 2026-12-08); 12- or 24-hour time; first day of the week |
 | Account | Delete account (§6.9); export my data **[Nice]** |
+
+- The display name is saved with a Save button, and a new avatar when its crop is confirmed. Appearance and Regional settings apply as soon as they're chosen, without a Save button.
 
 ### 13.4 My tasks [Should]
 
@@ -961,7 +966,7 @@ The page at `/` after signing in. From top to bottom:
   - **Sort:** Last edited (the default, most recent first) or Name.
   - An empty list says why it is empty: no projects yet, no favorites, or nothing matching.
   - A list view beside the grid is planned; it is added once it is designed.
-- **Project card:** the project's icon in its color, its name, its owner ("You" for the user's own) and number of tasks, its project tags **[Should]**, when anything in it last changed, and the members viewing it right now **[Should]** (avatars and "N online", §9.4). The card opens the board. Its star marks the project as a favorite **[Should]**; its options button opens the project's options menu.
+- **Project card:** the project's icon in its color, its name, its owner ("You" for the user's own) and number of tasks, its project tags **[Should]**, when anything in it last changed, and the members viewing it right now **[Should]** (avatars and "N online", §9.4). The card opens the board. Its star marks the project as a favorite **[Should]**; its options button opens the project's options menu, with the same items as the board's options menu (§8.1).
   - Tags that don't fit on one line collapse into a "+N" chip; screen readers and the chip's tooltip name the hidden tags. As the card narrows, fewer tags are shown; the first tag shortens with an ellipsis when even it doesn't fit.
 - **Favorites [Should]:** personal: each user stars their own. They make up the Favorites tab and come first in the navigation menu (§13.2). Leaving a project removes it from the user's favorites.
 - **Layout:** cards have a minimum and a maximum width, so a row never stretches them; at most four fit in a row. The invitation and recent rows stay one row and scroll sideways (touch, trackpad, Shift and the mouse wheel, or moving the keyboard focus). A row that scrolls shows it: back and forward arrows beside its heading on devices with a mouse, a fade on each side where cards are hidden, and a visible scroll bar; on phones the next card peeks in at the edge. The page itself never scrolls sideways.
@@ -1131,7 +1136,7 @@ This order is a suggestion. §15 defines the scope; the architecture document ma
 1. **Architecture:** architecture document and ADRs (§2.1), reviewed and accepted.
 2. **Skeleton:** solution structure, CI, Docker Compose, database and migrations, setup page with setup code, sign-in and sign-out, app shell with header and themes, OpenAPI client generation, test infrastructure, actor context, domain events, audit recording. (2FA arrives with step 8. Until then, setup has no 2FA enrolment, no 2FA requirement (§6.5) is enforced, and re-authentication (§6.4), from step 4 on, always asks for the password.)
 3. **First demo:** §16.2.
-4. **Teams:** invite links and registration modes (with a minimal admin area: only its Invites and Settings sections, and the system roles and the ManageInvites and ManageSettings permissions they need), re-authentication with the password (§6.4; invite links, ownership transfer and project deletion need it), project invitations and membership, project roles and rank rules, assignees, ownership transfer, project settings and deletion, navigation menu with search.
+4. **Teams:** invite links and registration modes (with a minimal admin area: only its Invites section, and the system roles and the ManageInvites permission it needs), re-authentication with the password (§6.4; invite links, ownership transfer and project deletion need it), project invitations and membership, project roles and rank rules, assignees, ownership transfer, project settings and deletion, navigation menu with search.
 5. **Full board:** tags, project tags, favorites and recent projects, personal sorting, complete task detail dialog with task history, project activity log, conflict detection, confirmations, trash and undo.
 6. **Live:** live updates, glide animations, change popups, presence.
 7. **Tokens and MCP:** personal access tokens with scopes, REST token authentication, channel restrictions, MCP server and tools.

@@ -443,7 +443,7 @@ Every personal access token and OAuth connection stores the scope its user chose
 
 ### Re-authentication (§6.4)
 
-- **The session row records `reauthenticated_at`.** Signing in sets it. So does `POST /api/v1/session/reauthenticate` with a 2FA code, or with the password for a user without 2FA.
+- **The session row records `reauthenticated_at`.** Signing in sets it. So does `POST /api/v1/session/reauthenticate` with a 2FA code, or with the password for a user without 2FA. Recovery codes are refused there: they are only for account recovery (§6.5).
 - **The window is 15 minutes.** A request whose policy says `WithReauthentication()` is refused with `auth.reauthentication_required` when the time is older. The web app then asks for the code or password and sends the request again.
 - **Wrong codes and passwords** go through the same throttles as at sign-in (see [Rate limiting](#20-rate-limiting)).
 - **Only browser operations** need it. Everything that needs it is browser-only anyway, so tokens and agents never meet it.
@@ -486,7 +486,7 @@ Every operation belongs to exactly one category. In the code, each handler's pol
 | Logs | Project activity log | Project and board work |
 | Personal settings | Get current user; display name; avatar upload and removal; appearance; regional settings; personal sort modes | Personal settings |
 | Administration (read) | List and search users; list invites; list all projects; read the audit log | Read-only administration |
-| Administration (write) | Create 🔒 and revoke invite links; registration mode (🔒 when opening registration); global and per-user 2FA requirement (🔒 when turning it off); deactivate 🔒, reactivate and delete 🔒 users; grant and revoke system roles 🔒; reassign project ownership 🔒; delete a project from the admin area 🔒 | Destructive and administrative |
+| Administration (write) | Create 🔒 and revoke invite links; global and per-user 2FA requirement (🔒 when turning it off); deactivate 🔒, reactivate and delete 🔒 users; grant and revoke system roles 🔒; reassign project ownership 🔒; delete a project from the admin area 🔒 | Destructive and administrative |
 | Own credentials | Sign out; re-authenticate; change password; enrol in 2FA 🔒 and disable 2FA; regenerate recovery codes; recovery code count; list sessions; sign out another session 🔒; login history; create 🔒, list and revoke tokens, revoke all tokens; list and revoke connected apps, revoke all connected apps; OAuth consent 🔒; delete own account | Sign-in and credentials |
 | Other users' credentials | Create a reset link 🔒 (optionally signing the user out everywhere at once); reset 2FA 🔒; change username 🔒; sign out everywhere; revoke their tokens | Sign-in and credentials |
 | No actor | System status; setup; sign-in (password and 2FA steps); registration and invite check; completing a password reset; OAuth token and client-registration endpoints | Anonymous |
@@ -509,7 +509,7 @@ Disabling 2FA, regenerating recovery codes, changing the password and deleting o
 | `Tag` | Project, name, color | Color from the palette |
 | `ProjectRole` | Name, rank, permissions | Built-in roles can't change |
 | Credentials | `Session`, `PendingSignIn`, `AccessToken`, `InviteLink`, `ResetLink`, `RecoveryCode`, `OAuthConnection`; tokens and connections with their `CredentialScope` | Single use, expiry, maximum lifetimes, failure counts |
-| `SystemSettings` | Registration mode, global 2FA requirement, audit and activity log retention (copied from the configuration at startup), setup completion time | Setup completes only once; retention periods within their range |
+| `SystemSettings` | Global 2FA requirement, audit and activity log retention (copied from the configuration at startup), setup completion time | Setup completes only once; retention periods within their range |
 | Records | `ActivityLogEntry`, `AuditLogEntry`. They live in Application, next to the recorders that write them from the actor context, because their channel is the actor's. | Append-only |
 | `ColumnSortPreference` | User, column, sort mode | |
 | `ProjectLastChange` | Project, time of the last change (§13.8) | Moves only forwards. Set by the activity log writer, not by use cases ([ADR 0042](adr/0042-project-last-change-time-in-its-own-row.md)). |
@@ -588,7 +588,7 @@ Every text field has a maximum length (§5.5). The limits are constants on Domai
 |---|---|
 | WIP limit | 1–999 |
 | Auto-archive after | 1–365 days |
-| Invite link expiry | 1–30 days, default 7 |
+| Invite link expiry | 1, 3, 7, 14 or 30 days, default 7 |
 | Token expiry | 1–365 days, default 90 |
 | Audit log retention | 30–3,650 days or keep forever, default 180 days |
 | Activity log retention | 30–3,650 days or keep forever, default 365 days |
@@ -624,7 +624,7 @@ The app uses two PostgreSQL roles (§14.3):
 |---|---|---|
 | Superuser (Compose's `POSTGRES_USER`, `postgres`) | Only the database container's first initialization, which creates the owner role and the database. The app never receives its password, and it can sign in only from inside the database container, never over the network ([ADR 0033](adr/0033-development-database-passwords-only-for-local-use.md)). | Everything, including running programs inside the database container |
 | Owner (`FLOWE_DB_USER`, `flowe` by default) | Startup only: migrations, setting up the runtime role, writing the log retention periods. Also the CLI subcommands. | Owns the database and its tables; `CREATEROLE`, so it can create and manage the runtime role. Not a superuser. `pg_trgm` is a trusted extension, so the database owner can install it. |
-| Runtime (`<database>_app`, so `flowe_app` by default) | Serving requests and running background jobs | Read and write data. No DDL, no `TRUNCATE`, no ownership of any table. On the audit log only `SELECT`, `INSERT` and `DELETE`, and the trigger still refuses deleting recent entries. On `system_settings` only `SELECT`, and `UPDATE` of the columns the admin area changes (registration mode, global 2FA requirement, setup completion); no `INSERT` or `DELETE`, and no `UPDATE` of the retention columns. |
+| Runtime (`<database>_app`, so `flowe_app` by default) | Serving requests and running background jobs | Read and write data. No DDL, no `TRUNCATE`, no ownership of any table. On the audit log only `SELECT`, `INSERT` and `DELETE`, and the trigger still refuses deleting recent entries. On `system_settings` only `SELECT`, and `UPDATE` of the columns the admin area changes (global 2FA requirement, setup completion); no `INSERT` or `DELETE`, and no `UPDATE` of the retention columns. |
 
 - **`system_settings` has exactly one row,** enforced by a primary key column with a check constraint that allows only the value 1. The owner creates the row in a migration. The audit trigger reads the retention period from that row, so the runtime role must not be able to delete it, add a second one, or change the period.
 
@@ -968,7 +968,7 @@ The design is described in [ADR 0013](adr/0013-oauth-authorization-server-for-mc
   - Only the code's hash is kept, in memory. It is compared regardless of letter case, spaces and hyphens. The code uses Crockford's Base32 alphabet, which leaves out letters that are easily confused.
   - After setup, the new Super Admin signs in on the normal sign-in page (§6.2).
 - **Registration** (§6.3): invite-only (the default) or open.
-  - Invite links look like `/register#invite=<token>`, with a 256-bit token stored as a hash. They are single-use and expire after 1–30 days.
+  - Invite links look like `/register#invite=<token>`, with a 256-bit token stored as a hash. They are single-use and expire after 1, 3, 7, 14 or 30 days. Revoking one deletes it.
   - When the page opens, it checks whether the invite is still valid (rate-limited per IP). The invite is consumed only when the account is created, in the same transaction.
   - New users start with the time zone their browser reports.
 - **Reset links** (§6.6): `/reset-password#token=<token>`, valid for 24 hours and single use. Creating a new link invalidates the previous one. The design is described in [ADR 0031](adr/0031-revoking-access-during-a-password-reset.md).
@@ -1419,6 +1419,7 @@ Supporting rules:
 
 - **The app refuses to start** when the database owner password is the development default from `docker-compose.yml` and the public URL isn't a loopback address. The default is published, so it is good only for trying Flowe on one's own machine ([ADR 0033](adr/0033-development-database-passwords-only-for-local-use.md)). The app doesn't know the superuser password; the superuser can't sign in over the network at all (see [Database roles](#database-roles)).
 - **The app logs a prominent warning** when the public URL is plain HTTP on anything other than `localhost` — cookies and passwords would travel unencrypted.
+- **The app logs a warning** when registration is open (`FLOWE_REGISTRATION=open`): anyone who can reach the server can create an account (§6.3).
 
 While running, it logs a warning, at most once an hour, when a request carries `X-Forwarded-For` but comes from an address outside `FLOWE_TRUSTED_PROXIES`. That almost always means a reverse proxy that isn't configured as trusted, so every user appears to come from the proxy's address and shares its rate limits.
 
@@ -1765,6 +1766,7 @@ Environment variables, documented in `.env.example`:
 | Database | host (`FLOWE_DB_HOST`, default `db`), port (`FLOWE_DB_PORT`, default 5432), database name (`FLOWE_DB_NAME`, default `flowe`), owner role and its password (`FLOWE_DB_USER`, default `flowe`, and `FLOWE_DB_PASSWORD`, given to the app and to the database container's first initialization); superuser password (`FLOWE_DB_SUPERUSER_PASSWORD`, given only to the database container). The defaults point at Compose's `db` service; the others let Flowe use a PostgreSQL server of its operator's. |
 | OAuth | allowed redirect hosts (`FLOWE_OAUTH_ALLOWED_REDIRECT_HOSTS`, empty by default) |
 | Limits and logging | upload size limits; storage quota per user (`FLOWE_STORAGE_QUOTA_PER_USER_MB`, default 2048); projects owned per user (`FLOWE_MAX_OWNED_PROJECTS_PER_USER`, default 100); tasks per project (`FLOWE_MAX_TASKS_PER_PROJECT`, default 10,000); rate-limit overrides (`FLOWE_RATE_LIMIT_ANONYMOUS_PER_MINUTE`, default 10; `FLOWE_RATE_LIMIT_WRITES_BURST`, default 120; `FLOWE_RATE_LIMIT_WRITES_PER_SECOND`, default 3; `FLOWE_RATE_LIMIT_BOARD_LOADS_PER_MINUTE`, default 60; `FLOWE_RATE_LIMIT_PROJECT_KEY_CHECKS_PER_MINUTE`, default 30; `FLOWE_RATE_LIMIT_PROJECT_KEY_CHECKS_PER_DAY`, default 300; the others join with their operations); work-limiter overrides (`FLOWE_WORK_LIMIT_PASSWORD_HASHING`, default the number of CPU cores; `FLOWE_WORK_QUEUE_PASSWORD_HASHING`, default 50); audit and activity log retention; log level (`FLOWE_LOG_LEVEL`, default `Information`); log format (`FLOWE_LOG_FORMAT`, `json` or `text`, default `json`) |
+| Registration | the registration mode (`FLOWE_REGISTRATION`: `invite-only` or `open`, default `invite-only`; §6.3); any other value stops the app at startup with an error that names the setting |
 | Passwords | the zxcvbn score a new password needs (`FLOWE_PASSWORD_MIN_STRENGTH`: 2, 3 or 4, default 3; [ADR 0036](adr/0036-password-strength-estimated-with-zxcvbn.md)) |
 | AGPL | the source code URL (`FLOWE_SOURCE_URL`, see below) |
 
@@ -1874,7 +1876,7 @@ The plan follows §16.3, with two additions marked ➕.
 | 1 | Architecture | This document and the ADRs, reviewed and accepted |
 | 2 | Skeleton | See the list below |
 | 3 | First demo | §16.2, including the home page with all projects and the project color (§13.8). Columns and tasks with ordering keys, versions and revisions from the start. The server checks `version` and answers a stale edit with `concurrency.conflict`; until step 5 adds the choice between Reload and Overwrite (§9.1), the web app says the item was changed by someone else and offers Reload. Deleting is physical (§8.11). |
-| 4 | Teams | As in §16.3, including the authorization pieces it needs: system roles with ManageInvites and ManageSettings, and re-authentication with the password (§6.4), which creating invite links, transferring ownership and deleting projects require. Step 8 adds 2FA codes as a way to re-authenticate and the remaining system permissions. File storage arrives with avatars in the profile settings, which member lists need. |
+| 4 | Teams | As in §16.3, including the authorization pieces it needs: system roles with ManageInvites, and re-authentication with the password (§6.4), which creating invite links, transferring ownership and deleting projects require. Step 8 adds 2FA codes as a way to re-authenticate and the remaining system permissions, ManageSettings and the admin area's Settings section with them. File storage arrives with avatars in the profile settings, which member lists need. The settings page (§13.3) starts with its Profile, Appearance and Regional sections; the other sections arrive with the features they hold. |
 | 5 | Full board | As in §16.3, including the trash (soft delete becomes visible) and the activity log viewer |
 | 6 | Live | Hub, messages, cache updates, glide animations, popups, presence |
 | 7 | Tokens and MCP | Tokens with scopes, channel rules, the MCP server and tools for every existing feature. From here on, every slice includes its MCP tools (§16.1). |

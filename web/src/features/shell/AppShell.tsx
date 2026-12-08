@@ -5,21 +5,21 @@ import type { ReactNode } from 'react';
 import { SiteFooter } from '../auth';
 import { IconButton, Logo, MenuIcon, phoneQuery, useMediaQuery } from '../../shared/ui';
 import styles from './AppShell.module.css';
-import { CommandPaletteTrigger } from './CommandPaletteTrigger';
 import { UserMenu } from './UserMenu';
 import { useHiddenWhileScrollingDown } from './useHiddenWhileScrollingDown';
 
 /**
  * The frame of every page of the signed-in app (requirements §13.2): the navigation menu button
- * and the logo on the left of the header, the command palette's search field and the user menu
- * on the right, and the footer below the page.
+ * and the logo on the left of the header, the user menu on the right, and the footer below the
+ * page.
  *
  * The header stays at the top of the window while the page scrolls. On phones it moves out of view
  * while the page scrolls down, and comes back as soon as it scrolls up, or when something in it
  * gets keyboard focus.
  *
- * The navigation menu arrives with the Teams step and the command palette later (§13.7); until
- * then their controls are shown, but disabled.
+ * The navigation menu arrives with the Teams step; until then its button is shown, but disabled.
+ * The command palette's search field joins the user menu with the palette (§13.7), and is hidden
+ * until then (§13.2).
  *
  * A page whose root carries `data-fills-viewport`, such as a board, gets exactly the window's
  * height: on desktops with the footer in view, on phones with the footer below the window's edge.
@@ -44,7 +44,6 @@ export function AppShell({ children }: { children: ReactNode }) {
               </Link>
             </div>
             <div className={styles.end}>
-              <CommandPaletteTrigger />
               <UserMenu />
             </div>
           </div>
