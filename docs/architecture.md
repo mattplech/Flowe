@@ -1789,7 +1789,7 @@ Environment variables, documented in `.env.example`:
 
 The AGPL license requires offering the source code to everyone who uses Flowe over the network.
 
-- **Where the link appears:** the user menu, and the footer of every page, signed in or not, show a **Source code** link (§13.2).
+- **Where the link appears:** the footer of every page, signed in or not, shows a **Source code** link (§13.2).
 - **The footer's other links** point into the same source: "What's new" to `CHANGELOG.md` and "Documentation" to `docs`, appended to the source code URL. The footer also shows the running version, without the commit. `GET /api/v1/system/status`, which needs no sign-in, returns all four (`ISourceCodeLink`). The version is no secret: the Source code link already names the exact commit.
 - **Default target:** the public repository (`RepositoryUrl` in `Directory.Build.props`), at the exact commit the image was built from. The .NET SDK reads the commit from the repository's `.git` directory and records it in the app's version information, as it does for every build with Source Link. The `.git` directory is copied into the backend build stage only, never into the runtime image. Without it (for example, a build from a source archive), the link points to the repository's release tag for the app's version, and the app logs a warning.
 - **Modified installations** must point the link to their own source through `FLOWE_SOURCE_URL`.

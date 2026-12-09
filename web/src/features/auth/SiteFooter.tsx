@@ -6,16 +6,9 @@ import { systemStatusQuery } from './api';
 import styles from './SiteFooter.module.css';
 
 /**
- * The AGPL requires offering the source code of the running version to everyone who uses Flowe
- * over the network (requirements §13.2).
- */
-export function useSourceCodeUrl(): string {
-  return useSuspenseQuery(systemStatusQuery).data.sourceCodeUrl;
-}
-
-/**
  * The footer of every page (requirements §13.2): the running version, and links to what's new in
- * it, to the documentation and to its source code. All three point into the linked source, so an
+ * it, to the documentation and to its source code, which the AGPL requires offering to everyone
+ * who uses Flowe over the network. All three point into the linked source, so an
  * installation that links its own source links its own changelog and documentation too.
  */
 export function SiteFooter({ className }: { className?: string }) {

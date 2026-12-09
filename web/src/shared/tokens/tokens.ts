@@ -196,12 +196,18 @@ export const font = {
  * The design's desktop frame is 1440 px wide: 80 px margins around 1280 px of content. Real
  * desktop windows are often wider, so the margin grows with the window (80 px at 1440 px) and
  * the content with it, up to `contentWidth`; only beyond that does the page center itself.
+ *
+ * The header and the footer span the whole window, with edge margins of their own, narrower than
+ * the page's and the same at every window width but a phone's, so their controls sit near the
+ * window's edges.
  */
 export const layout = {
   contentWidth: '110rem',
   pageMargin: 'clamp(2rem, 5.5vw, 6rem)',
   pageMarginTablet: '2rem',
   pageMarginPhone: '1rem',
+  edgeMargin: '1.25rem',
+  edgeMarginPhone: '1rem',
   /**
    * Project cards are never narrower or wider than this, so a row never stretches them. The
    * maximum lets four cards fill the widest content.

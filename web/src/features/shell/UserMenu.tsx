@@ -12,17 +12,17 @@ import {
   MenuTrigger,
   Popover,
 } from 'react-aria-components';
-import { sessionQuery, useSignOut, useSourceCodeUrl } from '../auth';
+import { sessionQuery, useSignOut } from '../auth';
 import { Avatar } from '../../shared/ui';
 import styles from './UserMenu.module.css';
 
 /**
- * The user's avatar, opening a menu with their name, Admin area (only with a system permission),
- * Source code and Sign out (requirements §13.2). Settings joins it with the settings page.
+ * The user's avatar, opening a menu with their name, Admin area (only with a system permission)
+ * and Sign out (requirements §13.2). Settings joins it with the settings page. The Source code
+ * link is in the footer of every page.
  */
 export function UserMenu() {
   const { user } = useSuspenseQuery(sessionQuery).data;
-  const sourceCodeUrl = useSourceCodeUrl();
   const signOut = useSignOut();
   const navigate = useNavigate();
 
@@ -54,15 +54,6 @@ export function UserMenu() {
                 Admin area
               </MenuItem>
             )}
-            <MenuItem
-              id="source-code"
-              className={clsx(styles.item)}
-              href={sourceCodeUrl}
-              target="_blank"
-              rel="noreferrer"
-            >
-              Source code
-            </MenuItem>
             <MenuItem id="sign-out" className={clsx(styles.item)}>
               Sign out
             </MenuItem>

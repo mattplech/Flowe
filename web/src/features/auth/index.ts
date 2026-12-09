@@ -24,4 +24,4 @@ export { RegisterPage } from './RegisterPage';
 export { safeReturnUrl } from './returnUrl';
 export { SetupPage } from './SetupPage';
 export { SignInPage, type SignInPageProps } from './SignInPage';
-export { SiteFooter, useSourceCodeUrl } from './SiteFooter';
+export { SiteFooter } from './SiteFooter';

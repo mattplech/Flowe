@@ -73,6 +73,8 @@
   --layout-page-margin: clamp(2rem, 5.5vw, 6rem);
   --layout-page-margin-tablet: 2rem;
   --layout-page-margin-phone: 1rem;
+  --layout-edge-margin: 1.25rem;
+  --layout-edge-margin-phone: 1rem;
   --layout-card-min-width: 16.25rem;
   --layout-card-max-width: 27.5rem;
   --layout-card-gap: 1.25rem;
