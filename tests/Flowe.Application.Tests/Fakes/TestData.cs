@@ -19,6 +19,15 @@ internal static class TestData
         TimeZoneId.Create("Europe/Prague"),
         Now);
 
+    /// <summary>A user who registered while registration was open, with the User role.</summary>
+    public static User RegisteredUser(string username = "lena") => User.Register(
+        Guid.CreateVersion7(Now),
+        Username.Create(username),
+        DisplayName.Create("Lena Fischer"),
+        TimeZoneId.Create("Europe/Berlin"),
+        inviteLink: null,
+        Now);
+
     public static Session SessionOf(User user, DateTimeOffset startedAt) =>
         Session.Start(Guid.CreateVersion7(startedAt), user, "hash(token-1)", "csrf-1", IPAddress.Loopback, "Firefox on Windows", startedAt);
 

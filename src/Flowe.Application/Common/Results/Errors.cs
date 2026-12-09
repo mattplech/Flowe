@@ -2,6 +2,7 @@
 
 using Flowe.Domain.Columns;
 using Flowe.Domain.Common;
+using Flowe.Domain.Invites;
 using Flowe.Domain.Settings;
 
 namespace Flowe.Application.Common.Results;
@@ -36,6 +37,16 @@ public static class Errors
     public static Error Forbidden { get; } =
         Define("access.forbidden", ErrorKind.Forbidden, "Your role in this project doesn't allow this.");
 
+    /// <summary>The actor's system role lacks the system permission the operation needs (requirements §6.7).</summary>
+    public static Error SystemPermissionMissing => Forbidden with { Message = "Your system role doesn't allow this." };
+
+    /// <summary>
+    /// The user last confirmed their identity more than 15 minutes ago (requirements §6.4). The web
+    /// app asks for the password and sends the request again.
+    /// </summary>
+    public static Error ReauthenticationRequired { get; } =
+        Define("auth.reauthentication_required", ErrorKind.Forbidden, "Confirm it's you: this needs your password.");
+
     public static Error CsrfTokenInvalid { get; } =
         Define("csrf.token_invalid", ErrorKind.Forbidden, "The request's X-CSRF-Token header is missing or doesn't match the session.");
 
@@ -46,6 +57,30 @@ public static class Errors
         Define("setup.required", ErrorKind.Conflict, "Flowe hasn't been set up yet. Complete setup first.");
 
     public static Error SetupAlreadyCompleted { get; } = Define(SystemSettings.SetupAlreadyCompleted, ErrorKind.Conflict);
+
+    /// <summary>
+    /// The username, or an old username that still works as a sign-in name, belongs to another
+    /// account (requirements §6.1). Reported on the field, like any other invalid value.
+    /// </summary>
+    public static Error UsernameTaken { get; } = DefineFieldError(
+        "user.username_taken",
+        "username",
+        new FieldError("taken", "This username is taken. Try another one."));
+
+    /// <summary>
+    /// Registration needs a usable invite link, and there is none. Missing, expired, used and
+    /// revoked links get this same answer, so it never tells which (requirements §6.3).
+    /// </summary>
+    public static Error RegistrationByInvitationOnly { get; } = Define(
+        "registration.invitation_only",
+        ErrorKind.Forbidden,
+        "Registration is by invitation only. To create an account, you need an invite link from someone who manages invites on this Flowe.");
+
+    /// <summary>The invite link doesn't exist: it never did, or it has been revoked.</summary>
+    public static Error InviteLinkNotFound { get; } =
+        Define("invite.not_found", ErrorKind.NotFound, "There is no such invite link. It may have been revoked.");
+
+    public static Error InviteLinkAlreadyUsed { get; } = Define(InviteLink.AlreadyUsed, ErrorKind.Conflict);
 
     /// <summary>
     /// The key is in use or was used by a project that has been deleted. It says nothing more, so
@@ -127,6 +162,17 @@ public static class Errors
     private static Error Define(string code, ErrorKind kind, string message)
     {
         var error = new Error(code, message, kind);
+        Catalog.Add(error);
+        return error;
+    }
+
+    /// <summary>A validation error of its own code, for a field rule a unique constraint is the final arbiter of.</summary>
+    private static Error DefineFieldError(string code, string field, FieldError fieldError)
+    {
+        var error = new Error(code, ValidationFailed.Message, ErrorKind.Validation)
+        {
+            FieldErrors = new Dictionary<string, IReadOnlyList<FieldError>> { [field] = [fieldError] },
+        };
         Catalog.Add(error);
         return error;
     }

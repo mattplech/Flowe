@@ -107,6 +107,37 @@ public sealed class Browser : IDisposable
     public Task<HttpResponseMessage> DeleteTaskAsync(string task) =>
         Http.DeleteAsync($"/api/v1/tasks/{task}", TestContext.Current.CancellationToken);
 
+    public Task<HttpResponseMessage> ReauthenticateAsync(string password) =>
+        Http.PostAsJsonAsync("/api/v1/session/reauthenticate", new { password }, TestContext.Current.CancellationToken);
+
+    public Task<HttpResponseMessage> TryCreateInviteLinkAsync(int expiresInDays = 7) =>
+        Http.PostAsJsonAsync("/api/v1/admin/invites", new { expiresInDays }, TestContext.Current.CancellationToken);
+
+    /// <summary>Creates an invite link and returns the token from its URL, as the person invited would get it.</summary>
+    public async Task<(Guid Id, string Token)> CreateInviteLinkAsync(int expiresInDays = 7)
+    {
+        using var response = await TryCreateInviteLinkAsync(expiresInDays);
+        response.StatusCode.ShouldBe(System.Net.HttpStatusCode.Created);
+        var link = await response.Content.ReadFromJsonAsync<JsonElement>(TestContext.Current.CancellationToken);
+        var url = link.GetProperty("url").GetString()!;
+        return (link.GetProperty("id").GetGuid(), url[(url.IndexOf("#invite=", StringComparison.Ordinal) + "#invite=".Length)..]);
+    }
+
+    public Task<HttpResponseMessage> ListInvitesAsync() =>
+        Http.GetAsync("/api/v1/admin/invites", TestContext.Current.CancellationToken);
+
+    public Task<HttpResponseMessage> RevokeInviteLinkAsync(Guid id) =>
+        Http.DeleteAsync($"/api/v1/admin/invites/{id}", TestContext.Current.CancellationToken);
+
+    public Task<HttpResponseMessage> CheckInviteLinkAsync(string token) =>
+        Http.PostAsJsonAsync("/api/v1/registration/invite-check", new { token }, TestContext.Current.CancellationToken);
+
+    public Task<HttpResponseMessage> RegisterAsync(TestUser user, string? inviteToken) =>
+        Http.PostAsJsonAsync(
+            "/api/v1/registration",
+            new { user.Username, user.DisplayName, user.Password, timeZone = "Europe/Berlin", inviteToken },
+            TestContext.Current.CancellationToken);
+
     public async Task<JsonElement> GetSessionAsync() =>
         await Http.GetFromJsonAsync<JsonElement>("/api/v1/session", TestContext.Current.CancellationToken);
 

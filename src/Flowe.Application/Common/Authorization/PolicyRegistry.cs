@@ -36,7 +36,17 @@ public sealed class PolicyRegistry
             if (AuthorizationKind.Of(requestType) is not { } kind || !kind.Fits(policy))
             {
                 throw new InvalidOperationException(
-                    $"{handler.Name} declares the {policy.Category} category and the permission {policy.Permission?.ToString() ?? "none"}, which don't fit the authorization kind of {requestType.Name}.");
+                    $"{handler.Name} declares the {policy.Category} category, the project permission {policy.Permission?.ToString() ?? "none"} "
+                    + $"and the system permission {policy.SystemPermission?.ToString() ?? "none"}, which don't fit the authorization kind of {requestType.Name}.");
+            }
+
+            // Every use of a system permission is audited: commands through their domain events,
+            // queries through the action their policy names (requirements §6.7).
+            var isSystemQuery = kind == AuthorizationKind.System && !IsCommand(requestType);
+            if (isSystemQuery != (policy.AuditAction is not null))
+            {
+                throw new InvalidOperationException(
+                    $"{handler.Name} must name an audit action if and only if {requestType.Name} is a system query.");
             }
 
             policies.Add(requestType, policy);
@@ -55,6 +65,9 @@ public sealed class PolicyRegistry
         .Where(type => type.IsGenericType && HandlerInterfaces.Contains(type.GetGenericTypeDefinition()))
         .Select(type => type.GetGenericArguments()[0])
         .FirstOrDefault();
+
+    private static bool IsCommand(Type requestType) => requestType.GetInterfaces()
+        .Any(type => type.IsGenericType && type.GetGenericTypeDefinition() == typeof(ICommand<>));
 
     private static OperationPolicy? PolicyOf(Type handler) =>
         typeof(IHasPolicy).IsAssignableFrom(handler)

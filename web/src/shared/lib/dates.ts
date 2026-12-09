@@ -51,6 +51,19 @@ export function formatDateTime(
   ).format(instant);
 }
 
+const dateOnly = new Intl.DateTimeFormat('en', {
+  year: 'numeric',
+  month: 'short',
+  day: 'numeric',
+  timeZone: 'UTC',
+});
+
+/** "Dec 7, 2026": the day on the user's clock, always with the year, as the admin area lists dates. */
+export function formatDate(timestamp: string): string {
+  const time = wallClockOf(timestamp);
+  return dateOnly.format(new Date(Date.UTC(time.year, time.month - 1, time.day)));
+}
+
 /** How a due date is highlighted (requirements §8.3): due within 24 hours, or overdue. */
 export type DueState = 'later' | 'soon' | 'overdue';
 

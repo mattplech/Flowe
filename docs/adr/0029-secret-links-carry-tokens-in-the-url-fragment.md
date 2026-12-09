@@ -2,6 +2,7 @@
 
 - **Status:** Accepted (2026-11-22)
 - **Date:** 2026-11-21
+- **Revised:** 2026-12-09 (step 3: invite links keep their token in the address bar, so a reload keeps the invitation; [ADR 0044](0044-invite-links-keep-their-token-in-the-address-bar.md) records that decision, and reset links still remove it)
 - **Related:** requirements §6.3, §6.6, §14.3 · architecture: [Authentication](../architecture.md#13-authentication), [Security](../architecture.md#22-security)
 
 ## Context

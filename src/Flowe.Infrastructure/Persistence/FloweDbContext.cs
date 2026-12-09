@@ -2,6 +2,7 @@
 
 using Flowe.Application.Logs;
 using Flowe.Domain.Columns;
+using Flowe.Domain.Invites;
 using Flowe.Domain.Projects;
 using Flowe.Domain.Sessions;
 using Flowe.Domain.Settings;
@@ -34,6 +35,8 @@ public sealed class FloweDbContext(DbContextOptions<FloweDbContext> options) : D
     public DbSet<Column> Columns => Set<Column>();
 
     public DbSet<TaskItem> Tasks => Set<TaskItem>();
+
+    public DbSet<InviteLink> InviteLinks => Set<InviteLink>();
 
     /// <summary>The locks of the command this context serves: one context per request (ADR 0007).</summary>
     public LockOrder LockOrder { get; } = new();

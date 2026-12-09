@@ -17,7 +17,7 @@ namespace Flowe.Architecture.Tests;
 public sealed class RequestTests
 {
     private static readonly Type[] HandlerInterfaces = [typeof(ICommandHandler<,>), typeof(IQueryHandler<,>)];
-    private static readonly Type[] KindMarkers = [typeof(IAnonymousRequest), typeof(IUserRequest), typeof(IProjectRequest), typeof(IInternalRequest)];
+    private static readonly Type[] KindMarkers = [typeof(IAnonymousRequest), typeof(IUserRequest), typeof(IProjectRequest), typeof(ISystemRequest), typeof(IInternalRequest)];
 
     private static readonly Type[] ApplicationTypes = Pipeline.Assembly.GetTypes();
 
@@ -34,7 +34,7 @@ public sealed class RequestTests
     [Fact]
     public void Every_request_declares_exactly_one_authorization_kind() =>
         Requests.Where(request => KindMarkers.Count(marker => marker.IsAssignableFrom(request)) != 1)
-            .ShouldBeEmpty("A request implements exactly one of IAnonymousRequest, IUserRequest, IProjectRequest and IInternalRequest.");
+            .ShouldBeEmpty("A request implements exactly one of IAnonymousRequest, IUserRequest, IProjectRequest, ISystemRequest and IInternalRequest.");
 
     [Fact]
     public void Every_request_has_exactly_one_handler() =>

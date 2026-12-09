@@ -40,4 +40,7 @@ public sealed class AuditLogEntry
     public string? TargetUsername { get; init; }
 
     public int? TargetRank { get; init; }
+
+    /// <summary>Old and new values where the action has any, as JSON, like the activity log's changes.</summary>
+    public string? Changes { get; init; }
 }

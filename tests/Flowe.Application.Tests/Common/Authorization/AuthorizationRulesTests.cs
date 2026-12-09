@@ -4,6 +4,8 @@ using Flowe.Application.Common.Actors;
 using Flowe.Application.Common.Authorization;
 using Flowe.Application.Common.Results;
 using Flowe.Domain.Projects;
+using Flowe.Domain.Users;
+using Flowe.Tests.Authorization;
 
 namespace Flowe.Application.Tests.Common.Authorization;
 
@@ -74,19 +76,66 @@ public sealed class AuthorizationRulesTests
     }
 
     /// <summary>The permission table of requirements §7.2, copied by hand: permission, then Owner, Admin, Member, Viewer.</summary>
-    public static TheoryData<ProjectPermission, bool, bool, bool, bool> PermissionTable { get; } = new()
+    public static TheoryData<ProjectPermission, bool, bool, bool, bool> PermissionTable { get; } =
+    [
+        .. AuthorizationRuleTables.ProjectPermissions.Select(row =>
+            new TheoryDataRow<ProjectPermission, bool, bool, bool, bool>(row.Permission, row.Owner, row.Admin, row.Member, row.Viewer)),
+    ];
+
+    /// <summary>The table of requirements §6.7: permission, then Super Admin, System Admin.</summary>
+    public static TheoryData<SystemPermission, bool, bool> SystemPermissionRows { get; } =
+        [.. SystemPermissionTable.Rows.Select(row => new TheoryDataRow<SystemPermission, bool, bool>(row.Permission, row.SuperAdmin, row.SystemAdmin))];
+
+    [Theory]
+    [MemberData(nameof(SystemPermissionRows))]
+    public void Each_system_role_may_use_the_system_permissions_of_the_requirements(SystemPermission permission, bool superAdmin, bool systemAdmin)
     {
-        { ProjectPermission.View, true, true, true, true },
-        { ProjectPermission.CreateTask, true, true, true, false },
-        { ProjectPermission.UpdateTask, true, true, true, false },
-        { ProjectPermission.DeleteTask, true, true, true, false },
-        { ProjectPermission.ManageTags, true, true, true, false },
-        { ProjectPermission.ManageColumns, true, true, false, false },
-        { ProjectPermission.ManageMembers, true, true, false, false },
-        { ProjectPermission.ViewActivityLog, true, true, false, false },
-        { ProjectPermission.PurgeTrash, true, true, false, false },
-        { ProjectPermission.ManageProject, true, false, false, false },
-    };
+        var policy = OperationPolicy.System(permission, OperationCategory.ReadOnlyAdministration);
+        (SystemRole Role, bool Allowed)[] expectations =
+            [(SystemRole.SuperAdmin, superAdmin), (SystemRole.SystemAdmin, systemAdmin), (SystemRole.User, false)];
+
+        foreach (var (role, allowed) in expectations)
+        {
+            AuthorizationRules.CheckSystem(policy, SystemRoles.PermissionsOf(role))
+                .ShouldBe(allowed ? null : Errors.SystemPermissionMissing, role.ToString());
+        }
+    }
+
+    [Fact]
+    public void System_operations_need_a_signed_in_actor() =>
+        Check(AuthorizationKind.System, OperationPolicy.System(SystemPermission.ManageInvites, OperationCategory.ReadOnlyAdministration), actor: null)
+            .ShouldBe(Errors.Unauthenticated);
+
+    [Fact]
+    public void Browser_only_system_operations_are_refused_on_other_channels() =>
+        Check(AuthorizationKind.System, OperationPolicy.System(SystemPermission.ManageInvites, OperationCategory.DestructiveAdministrative), RestApi)
+            .ShouldBe(Errors.ChannelNotAllowed);
+
+    [Theory]
+    [InlineData(0, true)]
+    [InlineData(14, true)]
+    [InlineData(15, false)]
+    [InlineData(60, false)]
+    public void Re_authentication_counts_for_15_minutes(int minutesAgo, bool allowed)
+    {
+        var policy = OperationPolicy.System(SystemPermission.ManageInvites, OperationCategory.DestructiveAdministrative).WithReauthentication();
+        var now = new DateTimeOffset(2026, 12, 9, 10, 0, 0, TimeSpan.Zero);
+        var actor = Browser with { ReauthenticatedAt = now - TimeSpan.FromMinutes(minutesAgo) };
+
+        AuthorizationRules.CheckReauthentication(policy, actor, now).ShouldBe(allowed ? null : Errors.ReauthenticationRequired);
+    }
+
+    [Fact]
+    public void Operations_without_re_authentication_never_ask_for_it() =>
+        AuthorizationRules.CheckReauthentication(
+                OperationPolicy.User(OperationCategory.SignInAndCredentials),
+                Browser with { ReauthenticatedAt = DateTimeOffset.MinValue },
+                DateTimeOffset.MaxValue)
+            .ShouldBeNull();
+
+    [Fact]
+    public void Only_browser_only_operations_can_ask_for_re_authentication() =>
+        Should.Throw<InvalidOperationException>(() => OperationPolicy.User(OperationCategory.ProjectWork).WithReauthentication());
 
     [Fact]
     public void Project_operations_need_a_signed_in_actor()

@@ -2,7 +2,7 @@
 
 import { Link } from '@tanstack/react-router';
 import { useCallback, useId, useRef, useState, type ReactNode } from 'react';
-import { SiteFooter } from '../auth';
+import { ReauthenticationProvider, SiteFooter } from '../auth';
 import { NavigationMenu } from '../projects';
 import { IconButton, Logo, MenuIcon, phoneQuery, useMediaQuery } from '../../shared/ui';
 import styles from './AppShell.module.css';
@@ -22,6 +22,9 @@ import { useHiddenWhileScrollingDown } from './useHiddenWhileScrollingDown';
  * the page and the footer beside it are inert, and the header stays in view; the panel is made on
  * first use, so pages that never open it don't load its projects. The command palette's search
  * field joins the user menu with the palette (§13.7), and is hidden until then (§13.2).
+ *
+ * Pages run sensitive actions through `useReauthentication`, which asks for the password when the
+ * last confirmation is older than 15 minutes (requirements §6.4).
  *
  * A page whose root carries `data-fills-viewport`, such as a board, gets exactly the window's
  * height: on desktops with the footer in view, on phones with the footer below the window's edge.
@@ -80,7 +83,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           )}
         </header>
         <main id="main" className={styles.main} tabIndex={-1} inert={isMenuOpen}>
-          {children}
+          <ReauthenticationProvider>{children}</ReauthenticationProvider>
         </main>
       </div>
       <div className={styles.footer} inert={isMenuOpen}>

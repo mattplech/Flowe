@@ -3,7 +3,7 @@
 import type { QueryClient } from '@tanstack/react-query';
 import { redirect } from '@tanstack/react-router';
 import { ApiError } from '../../shared/api';
-import { sessionQuery, systemStatusQuery } from './api';
+import { sessionQuery, systemStatusQuery, type SystemPermission } from './api';
 import { safeReturnUrl } from './returnUrl';
 
 /**
@@ -17,6 +17,24 @@ export async function requireSignedIn(queryClient: QueryClient, currentHref: str
   await requireSetupCompleted(queryClient);
   if (!(await isSignedIn(queryClient))) {
     throw redirect({ to: '/sign-in', search: { returnUrl: currentHref } });
+  }
+}
+
+/**
+ * Pages of the admin area, each for users with its system permission (requirements §6.8). Others
+ * go to the home page. Inside the signed-in app, so the session is loaded already.
+ */
+export async function requireSystemPermission(
+  queryClient: QueryClient,
+  permission: SystemPermission | 'any',
+) {
+  const { user } = await queryClient.query({ ...sessionQuery, staleTime: 'static' });
+  const allowed =
+    permission === 'any'
+      ? user.systemPermissions.length > 0
+      : user.systemPermissions.includes(permission);
+  if (!allowed) {
+    throw redirect({ to: '/' });
   }
 }
 

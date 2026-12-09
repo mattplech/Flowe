@@ -6,7 +6,7 @@ import styles from './AnonymousPage.module.css';
 import { SiteFooter } from './SiteFooter';
 
 /**
- * The frame of the pages reachable without signing in: setup and sign-in now, registration and
+ * The frame of the pages reachable without signing in: setup, sign-in and registration now,
  * password reset later. The logo sits above a card with the form; the footer shows the version
  * and the Source code link (requirements §13.2).
  */
@@ -18,7 +18,7 @@ export function AnonymousPage({
   title: string;
   /** A sentence under the title. */
   intro?: ReactNode;
-  children: ReactNode;
+  children?: ReactNode;
 }) {
   return (
     <div className={styles.page}>

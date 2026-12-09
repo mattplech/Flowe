@@ -7,6 +7,8 @@ export type SystemStatus = components['schemas']['SystemStatus'];
 export type CurrentSession = components['schemas']['CurrentSession'];
 export type CompleteSetupRequest = components['schemas']['CompleteSetup'];
 export type SignInRequest = components['schemas']['SignIn'];
+export type RegisterRequest = components['schemas']['Register'];
+export type SystemPermission = components['schemas']['SystemPermissionCode'];
 
 export const systemStatusQuery = queryOptions({
   queryKey: ['system-status'],
@@ -43,6 +45,32 @@ export function useSignIn() {
     onSuccess: () => {
       queryClient.removeQueries({ queryKey: sessionQuery.queryKey });
     },
+  });
+}
+
+/**
+ * Whether an invite link can still be used. The token goes in the body, never in an address
+ * (ADR 0029). Checking never uses the link up.
+ */
+export function useCheckInviteLink() {
+  return useMutation({
+    mutationFn: async (token: string) =>
+      (await unwrap(api.POST('/api/v1/registration/invite-check', { body: { token } }))).usable,
+  });
+}
+
+export function useRegister() {
+  return useMutation({
+    mutationFn: (request: RegisterRequest) =>
+      unwrap(api.POST('/api/v1/registration', { body: request })),
+  });
+}
+
+/** Confirms the user's identity with the password, for sensitive actions in the next 15 minutes. */
+export function useReauthenticate() {
+  return useMutation({
+    mutationFn: (password: string) =>
+      unwrap(api.POST('/api/v1/session/reauthenticate', { body: { password } })),
   });
 }
 

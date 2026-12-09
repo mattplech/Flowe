@@ -30,7 +30,11 @@ export function problem(
 }
 
 export const handlers = {
-  status: (setupRequired: boolean, passwordMinStrength = 3) =>
+  status: (
+    setupRequired: boolean,
+    passwordMinStrength = 3,
+    registration: 'inviteOnly' | 'open' = 'inviteOnly',
+  ) =>
     http.get('*/api/v1/system/status', () =>
       HttpResponse.json({
         setupRequired,
@@ -39,12 +43,19 @@ export const handlers = {
         version,
         changelogUrl: `${sourceCodeUrl}/CHANGELOG.md`,
         documentationUrl: `${sourceCodeUrl}/docs`,
+        registration,
       }),
     ),
-  signedIn: (displayName = 'Jana Nováková') =>
+  /** A signed-in user with the User role; `systemPermissions` makes them an admin. */
+  signedIn: (displayName = 'Jana Nováková', systemPermissions: string[] = []) =>
     http.get('*/api/v1/session', () =>
       HttpResponse.json({
-        user: { id: '0193a8a0-0000-7000-8000-000000000001', username: 'jana', displayName },
+        user: {
+          id: '0193a8a0-0000-7000-8000-000000000001',
+          username: 'jana',
+          displayName,
+          systemPermissions,
+        },
         csrfToken: 'csrf-token',
       }),
     ),

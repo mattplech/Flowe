@@ -48,6 +48,29 @@ export const limits = {
       "maxLength": 50000
     }
   },
+  "Reauthenticate": {
+    "password": {
+      "maxLength": 128
+    }
+  },
+  "Register": {
+    "username": {
+      "minLength": 3,
+      "maxLength": 32
+    },
+    "displayName": {
+      "minLength": 1,
+      "maxLength": 64
+    },
+    "password": {
+      "minLength": 12,
+      "maxLength": 128
+    },
+    "timeZone": {
+      "minLength": 1,
+      "maxLength": 64
+    }
+  },
   "SignIn": {
     "username": {
       "maxLength": 32

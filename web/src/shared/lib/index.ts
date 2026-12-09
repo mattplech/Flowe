@@ -2,6 +2,7 @@
 
 export {
   dueStateOf,
+  formatDate,
   formatDateTime,
   timestampOf,
   timeUntilDue,
@@ -9,4 +10,4 @@ export {
   type DueState,
 } from './dates';
 export { compareKeys, keyBetween } from './orderKeys';
-export { count, timeAgo } from './text';
+export { count, timeAgo, timeUntil } from './text';

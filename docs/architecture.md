@@ -289,7 +289,7 @@ Handlers are wrapped in decorators, registered once in the composition root. Fro
 |---|---|---|
 | 1 | Logging | Logs the request name, outcome and duration. Never payloads or secrets. |
 | 2 | Rate limiting | Applies per-user and per-credential limits by cost class (see [Rate limiting](#20-rate-limiting)). It comes before authorization so that failed probing counts too. |
-| 3 | Authorization | Checks the channel against the category, the credential's scope, re-authentication, then the project or system permission (see [Authorization](#6-authorization)). Gives the handler the effective access. For read operations that use a system permission, writes the audit entry before the handler runs, in its own short transaction, so a query that fails is still recorded. |
+| 3 | Authorization | Checks the channel against the category, the credential's scope, the project or system permission, and last re-authentication (see [Authorization](#6-authorization)). Gives the handler the effective access. For read operations that use a system permission, writes the audit entry before the handler runs, in its own short transaction, so a query that fails is still recorded. |
 | 4 | Validation | FluentValidation; reports **every** invalid field (§5.5). |
 | 5 | Transaction | Commands only. Opens the unit of work with a lock timeout. The database transaction starts only when the handler first uses the database, so work that comes before it, such as processing an uploaded image, holds no connection and no lock. Nothing is retried: row locks keep concurrent commands from interfering (see [Concurrency](#9-concurrency)). |
 | 6 | Handler | Locks and loads what it changes, calls domain behaviour, commits. |
@@ -448,6 +448,7 @@ Every personal access token and OAuth connection stores the scope its user chose
 - **Wrong codes and passwords** go through the same throttles as at sign-in (see [Rate limiting](#20-rate-limiting)).
 - **Only browser operations** need it. Everything that needs it is browser-only anyway, so tokens and agents never meet it.
 - **The operations** are those listed in §6.4. In the operation table below they are marked 🔒.
+- **In the web app,** sensitive actions go through `useReauthentication` (`features/auth`), which the app shell provides: on `auth.reauthentication_required` it shows the "Confirm it's you" dialog, naming the action and the signed-in user, sends the password, and repeats the request; Cancel ends the action without a message.
 - **System access** (`AccessProjectContent`, see Resolving project access below) needs it too, but per request, not per operation: whatever the operation's policy says, a request whose project access comes through system access is refused with `auth.reauthentication_required` when the window has passed. The same applies to `JoinProject` under system access. A live connection that has already joined isn't cut off when the window ends; the next HTTP request asks again.
 - **Why invite links:** with a stolen admin session, an invite link would give the attacker an account of their own, which outlives the session and every later password change of the victim.
 - **Why system access:** a stolen Super Admin session could otherwise read every project on the instance.
@@ -674,7 +675,7 @@ Tasks, columns, tags and projects carry two counters; checklist items carry a `v
 ### Row locks
 
 - **Only the selected rows are locked.** `SELECT … FOR NO KEY UPDATE` locks exactly the rows it returns; the rest of the table stays free. Plain reads are never blocked, not even on a locked row: PostgreSQL shows them the last committed version. Only another request that wants to lock or change the *same* row waits, for the few milliseconds the first transaction takes. `FOR NO KEY UPDATE` rather than `FOR UPDATE` lets other transactions keep inserting rows that refer to the locked row, such as new tasks in a locked column.
-- **A fixed lock order** prevents deadlocks: user → project → task counter → column → tag → task → last change. A request may skip levels, but never goes back up. Several rows of one level are locked in ID order. The last change row is locked implicitly, by the activity log writer's `UPDATE` just before the commit ([ADR 0042](adr/0042-project-last-change-time-in-its-own-row.md)).
+- **A fixed lock order** prevents deadlocks: user → invite link → project → task counter → column → tag → task → last change. A request may skip levels, but never goes back up. Several rows of one level are locked in ID order. The last change row is locked implicitly, by the activity log writer's `UPDATE` just before the commit ([ADR 0042](adr/0042-project-last-change-time-in-its-own-row.md)).
 - **What each kind of command locks:**
 
   | Command | Locks |
@@ -688,6 +689,7 @@ Tasks, columns, tags and projects carry two counters; checklist items carry a `v
   | Adding a tag to a task | The tag with `FOR SHARE`, so it can't be deleted meanwhile; then the task |
   | Field edits and other list edits on a task | The task |
   | Demoting, deactivating or deleting a Super Admin | The active Super Admin user rows (see [Authentication](#13-authentication)) |
+  | Registering with an invite link; revoking an invite link | The invite link row, so a link is used once even by two registrations at the same moment, and a revocation can't delete it meanwhile. Invite links come right after their creator's user row, which deactivation and role changes will lock before revoking them (step 8) |
   | Completing setup | A transaction-scoped advisory lock (`pg_advisory_xact_lock`), outside the row lock order: setup takes no other lock, and nothing else takes this one. The `system_settings` row has no level of its own. |
   | Creating a project, ownership changes, uploads | The user row of the owner or uploader, for the project limit and the storage quota (see [Domain model](#7-domain-model)) |
 
@@ -793,7 +795,8 @@ The design is described in [ADR 0006](adr/0006-domain-events-and-transactional-l
 - **Append-only:** the application has no way to edit entries, and a database trigger rejects every `UPDATE`. The trigger also rejects every `DELETE` except of entries older than the audit log retention period (see Retention below). Until retention arrives with step 8 of the [Delivery plan](#31-delivery-plan), it rejects every `DELETE`. The runtime database role has no `UPDATE` or `TRUNCATE` right on the table and can't disable the trigger (see [Database roles](#database-roles)). There are no foreign keys, so entries survive project deletion and account anonymization unchanged.
 - **What writes entries:**
   - changes, through their domain events;
-  - read operations that use a system permission (listing users, …), through the authorization decorator, before the operation runs and in their own transaction;
+  - read operations that use a system permission (listing users, …), through the authorization decorator, before the operation runs and in their own transaction. Their policy names the action (`AuditedAs`), and the policy registry refuses a system query without one;
+  - the values an action recorded, such as the invite link a registration used, go into the entry's `changes`, in the activity log's format;
   - each HTTP request and each `JoinProject` call under `AccessProjectContent` (one entry each);
   - reading the audit log itself writes nothing (§6.7).
 - **What doesn't:** sign-in attempts that the throttle refuses before checking the password (see [Rate limiting](#20-rate-limiting)). They are counted in the application log instead, so password-guessing bots can't flood the audit log.
@@ -969,15 +972,18 @@ The design is described in [ADR 0013](adr/0013-oauth-authorization-server-for-mc
   - After setup, the new Super Admin signs in on the normal sign-in page (§6.2).
 - **Registration** (§6.3): invite-only (the default) or open.
   - Invite links look like `/register#invite=<token>`, with a 256-bit token stored as a hash. They are single-use and expire after 1, 3, 7, 14 or 30 days. Revoking one deletes it.
-  - When the page opens, it checks whether the invite is still valid (rate-limited per IP). The invite is consumed only when the account is created, in the same transaction.
-  - New users start with the time zone their browser reports.
+  - When the page opens, it checks whether the invite is still valid (rate-limited per IP). The invite is consumed only when the account is created, in the same transaction, under a lock on the link's row (see [Concurrency](#9-concurrency)).
+  - Registration needs no usable link while registration is open. A link that can't be used then changes nothing: the account is created without it.
+  - `CreateInviteLink` returns the link built from the public URL (`{FLOWE_PUBLIC_BASE_URL}/register#invite=<token>`); the token exists only in that response.
+  - Any user with ManageInvites may revoke any unused link. A link isn't a user, so the rank rule of §6.7 doesn't apply to it.
+  - New users start with the time zone their browser reports, and the User role.
 - **Reset links** (§6.6): `/reset-password#token=<token>`, valid for 24 hours and single use. Creating a new link invalidates the previous one. The design is described in [ADR 0031](adr/0031-revoking-access-during-a-password-reset.md).
   - **Completing** the reset requires 2FA when it is enabled. It sets the password, then revokes all sessions, tokens and OAuth grants in the same transaction.
   - **Until then,** existing sessions and tokens keep working, because most resets are for a forgotten password.
   - **"Also sign the user out everywhere and revoke their tokens now"** is a checkbox in the dialog that creates the link, unchecked by default, for a suspected compromise. `CreateResetLink` then also runs the sign-out-everywhere domain operation in the same transaction. Both events are audited, and the user's live connections close after the commit.
 - **Why the token is in the `#` part of the link:**
   - Browsers never send the part after `#` to any server. The token therefore can't end up in server logs, reverse-proxy logs or link-preview bots' requests.
-  - The browser loads `/register` normally. The web app reads the token from the address, removes it from the address bar and history, and sends it in the body of the API request.
+  - The browser loads `/register` normally. The web app reads the token from the address and sends it in the body of the API request. The invite token stays in the address bar, so a reload keeps the invitation ([ADR 0044](adr/0044-invite-links-keep-their-token-in-the-address-bar.md)); the reset page removes its token from the address bar and history.
   - The alternatives are compared in [ADR 0029](adr/0029-secret-links-carry-tokens-in-the-url-fragment.md).
 
 ### Deactivation, deletion and the last Super Admin
@@ -1382,7 +1388,7 @@ This section summarises how Flowe protects itself, organised by threat. Details 
 | Leaked tokens | Recognisable prefix and checksum for secret scanners; stored as hashes; bound to one channel; limited by their scope; never accepted in URLs; required expiry; revocable one by one or all at once |
 | Agents misled by text they read (prompt injection) | Scopes, read-only by default; membership, destructive and credential operations browser-only; write rate limits; trash; activity log (see [Agents](#agents)) |
 | Consent phishing (tricking a user into approving an attacker's OAuth client) | The consent page shows where access will be sent and warns about links from others; re-authentication; optional list of allowed redirect hosts; scope chosen by the user (see [Authentication](#13-authentication)) |
-| Leaked invite and reset links | Token after `#`, so it is never sent to servers; removed from the address bar after use; `Referrer-Policy: no-referrer`; single use; short expiry; never consumed by merely opening the link |
+| Leaked invite and reset links | Token after `#`, so it is never sent to servers; reset tokens removed from the address bar after use; `Referrer-Policy: no-referrer`; single use; short expiry; never consumed by merely opening the link |
 | An attacker still signed in while an admin prepares a reset | "Sign out everywhere now" checkbox when creating the reset link ([ADR 0031](adr/0031-revoking-access-during-a-password-reset.md)) |
 | Covering tracks by deleting audit entries | No edits ever; a database trigger allows deleting only entries past the retention period, and the runtime database role can't bypass it; only the operator can shorten the period, through the server configuration, with a 30-day minimum, and the change is itself audited ([ADR 0030](adr/0030-log-retention.md)) |
 | Hiding entries by changing roles | Ranks are recorded when the entry is written, so a later demotion or promotion doesn't change who sees it ([ADR 0027](adr/0027-audit-log-visibility-and-integrity.md)) |
@@ -1485,7 +1491,7 @@ web/src/
   - unchanged data keeps the same object identity, so React skips it;
   - the React Compiler adds memoization automatically;
   - a test checks that updating one task re-renders only that card.
-- **Links with tokens** (invite, reset): the page reads the token, removes it from the address bar with `history.replaceState`, and sends it in the request body.
+- **Links with tokens** (invite, reset): the page reads the token and sends it in the request body. The reset page removes its token from the address bar with `history.replaceState`; the registration page keeps the invite token there, so a reload keeps the invitation ([ADR 0044](adr/0044-invite-links-keep-their-token-in-the-address-bar.md)).
 
 ### Board, dragging and animation
 
@@ -1545,6 +1551,12 @@ The tokens follow the Figma design ([ADR 0037](adr/0037-design-tokens-follow-the
 - **Saving:** edit mode sends only the fields that changed, with the `version` the form was opened on. A `concurrency.conflict` keeps the form and offers Reload, which loads the task again and drops the edits; until step 5 offers Overwrite, the user's changes are never sent over someone else's (§9.1).
 - **Times:** the server writes timestamps in the user's stored time zone with its offset (see [Time and time zones](#21-time-and-time-zones)), so the part before the offset is the user's clock, whatever zone the browser is in. The web app reads that part with `@internationalized/date` for display and for the date picker, and sends a due date back without an offset, which the server reads in the user's zone. Picking a date preselects 23:59 (§14.4).
 - **Phones:** both dialogs are full-screen sheets. The properties form a card between the title and the description, and in edit mode Cancel and Save, or Cancel and Create, move into the sheet's header (§8.3). The "Discard changes?" question is a sheet at the bottom of the screen (`Dialog`'s `phoneSheet="bottom"`), which takes focus from the field typed in so that the keyboard closes (§13.5).
+
+### Admin area and registration
+
+- **The admin area** (§6.8) is `features/admin`, at `/admin`, which opens its first section; until step 8 that is Invites, at `/admin/invites`. The user menu offers it to users with a system permission, from the current session's `systemPermissions`, and each route checks the permission of its section before it loads; the server checks again (§5.2). Desktops list the sections on the left; with a single section, phones show none.
+- **Invites:** tables on desktops, a card per link on phones. Creating a link is a dialog in two steps: the expiry, then the link to copy, shown once; while it is shown, Esc and a click beside the dialog don't close it.
+- **Registration** (`features/auth/RegisterPage.tsx`, at `/register`): the page reads the token from `#invite=`, leaves it in the address bar so a reload keeps the invitation ([ADR 0044](adr/0044-invite-links-keep-their-token-in-the-address-bar.md)), and checks it. The system status's `registration` decides what a visitor without a usable link sees: the form while registration is open, otherwise "Registration is by invitation only". The sign-in page offers "Create account" only while registration is open.
 
 ### Accessibility and phones
 
@@ -1668,6 +1680,8 @@ The design is described in [ADR 0024](adr/0024-testing-strategy.md).
   2. **What each operation declares.** One hand-written row per operation: kind, category, permission, query or command, re-authentication. This is the operation table of [Authorization](#6-authorization) in test form. A test compares it with the policies in the code, and reviewers compare it with the document. A new operation without a row fails the build.
   3. **The wiring, generated.** For every operation, every actor and every channel, the expected outcome is computed from layers 1 and 2, and the request is sent through REST, MCP or both. Each operation has one hand-written factory that builds a valid request; allowed changes run against objects created for that case. This proves the policies are actually enforced at every entry point.
 
+  The tables of layers 1 and 2 are source files in `tests/shared/Authorization`, compiled into the Application, Domain and integration test projects, so all three layers read the same hand-written rows. Layer 3 is `AuthorizationMatrixTests` in the integration tests: each case gets a session of its own, written straight into the database, with a re-authentication that is recent or an hour old.
+
   Handwritten integration tests cover what doesn't fit a table: ranks among members, the Owner rules, trash visibility, assignability, and the mandatory cases of §14.2:
   - System Admins and Super Admins without 2FA are refused every system permission, on every channel.
   - Tokens of users who must enrol are refused.
@@ -1766,7 +1780,7 @@ Environment variables, documented in `.env.example`:
 | Compose and network | HTTP bind address (`FLOWE_HTTP_BIND`) and port (`FLOWE_HTTP_PORT`); the Compose files (`COMPOSE_FILE`, which adds `docker-compose.https.yml` for HTTPS); domain for Caddy (`FLOWE_DOMAIN`); trusted proxies (`FLOWE_TRUSTED_PROXIES`: addresses or networks, separated by commas, empty by default) |
 | Database | host (`FLOWE_DB_HOST`, default `db`), port (`FLOWE_DB_PORT`, default 5432), database name (`FLOWE_DB_NAME`, default `flowe`), owner role and its password (`FLOWE_DB_USER`, default `flowe`, and `FLOWE_DB_PASSWORD`, given to the app and to the database container's first initialization); superuser password (`FLOWE_DB_SUPERUSER_PASSWORD`, given only to the database container). The defaults point at Compose's `db` service; the others let Flowe use a PostgreSQL server of its operator's. |
 | OAuth | allowed redirect hosts (`FLOWE_OAUTH_ALLOWED_REDIRECT_HOSTS`, empty by default) |
-| Limits and logging | upload size limits; storage quota per user (`FLOWE_STORAGE_QUOTA_PER_USER_MB`, default 2048); projects owned per user (`FLOWE_MAX_OWNED_PROJECTS_PER_USER`, default 100); tasks per project (`FLOWE_MAX_TASKS_PER_PROJECT`, default 10,000); rate-limit overrides (`FLOWE_RATE_LIMIT_ANONYMOUS_PER_MINUTE`, default 10; `FLOWE_RATE_LIMIT_WRITES_BURST`, default 120; `FLOWE_RATE_LIMIT_WRITES_PER_SECOND`, default 3; `FLOWE_RATE_LIMIT_BOARD_LOADS_PER_MINUTE`, default 60; `FLOWE_RATE_LIMIT_PROJECT_KEY_CHECKS_PER_MINUTE`, default 30; `FLOWE_RATE_LIMIT_PROJECT_KEY_CHECKS_PER_DAY`, default 300; the others join with their operations); work-limiter overrides (`FLOWE_WORK_LIMIT_PASSWORD_HASHING`, default the number of CPU cores; `FLOWE_WORK_QUEUE_PASSWORD_HASHING`, default 50); audit and activity log retention; log level (`FLOWE_LOG_LEVEL`, default `Information`); log format (`FLOWE_LOG_FORMAT`, `json` or `text`, default `json`) |
+| Limits and logging | upload size limits; storage quota per user (`FLOWE_STORAGE_QUOTA_PER_USER_MB`, default 2048); projects owned per user (`FLOWE_MAX_OWNED_PROJECTS_PER_USER`, default 100); tasks per project (`FLOWE_MAX_TASKS_PER_PROJECT`, default 10,000); rate-limit overrides (`FLOWE_RATE_LIMIT_ANONYMOUS_PER_MINUTE`, default 10; `FLOWE_RATE_LIMIT_WRITES_BURST`, default 120; `FLOWE_RATE_LIMIT_WRITES_PER_SECOND`, default 3; `FLOWE_RATE_LIMIT_BOARD_LOADS_PER_MINUTE`, default 60; `FLOWE_RATE_LIMIT_PROJECT_KEY_CHECKS_PER_MINUTE`, default 30; `FLOWE_RATE_LIMIT_PROJECT_KEY_CHECKS_PER_DAY`, default 300; `FLOWE_RATE_LIMIT_CREDENTIAL_CREATIONS_PER_HOUR`, default 20; the others join with their operations); work-limiter overrides (`FLOWE_WORK_LIMIT_PASSWORD_HASHING`, default the number of CPU cores; `FLOWE_WORK_QUEUE_PASSWORD_HASHING`, default 50); audit and activity log retention; log level (`FLOWE_LOG_LEVEL`, default `Information`); log format (`FLOWE_LOG_FORMAT`, `json` or `text`, default `json`) |
 | Registration | the registration mode (`FLOWE_REGISTRATION`: `invite-only` or `open`, default `invite-only`; §6.3); any other value stops the app at startup with an error that names the setting |
 | Passwords | the zxcvbn score a new password needs (`FLOWE_PASSWORD_MIN_STRENGTH`: 2, 3 or 4, default 3; [ADR 0036](adr/0036-password-strength-estimated-with-zxcvbn.md)) |
 | AGPL | the source code URL (`FLOWE_SOURCE_URL`, see below) |
@@ -1900,7 +1914,7 @@ The skeleton (increment 2) contains:
 
 The transport protections of [Security](#22-security) and [Deployment and operations](#28-deployment-and-operations) — forwarded headers believed only from the proxies in `FLOWE_TRUSTED_PROXIES`, the HTTPS redirect, HSTS and host-name filtering — complete the skeleton as a task of their own, together with Caddy's move into `docker-compose.https.yml` ([ADR 0040](adr/0040-transport-protections-behind-a-trusted-proxy.md)). They depend on each other: behind Caddy, an HTTPS redirect without trusted forwarded headers would loop, and Compose has to give the proxy an address the app can trust.
 
-The generated wiring tests of the authorization (layer 3 in [Testing strategy](#25-testing-strategy)) need more than one channel and system role to vary; they arrive with the second system role in step 4. The skeleton has the rule tables (layer 1) and the declaration table (layer 2).
+The generated wiring tests of the authorization (layer 3 in [Testing strategy](#25-testing-strategy)) need more than one channel and system role to vary. The skeleton has the rule tables (layer 1) and the declaration table (layer 2); the wiring tests arrive with the second system role in step 4, and vary the channel once tokens arrive in step 7.
 
 ---
 

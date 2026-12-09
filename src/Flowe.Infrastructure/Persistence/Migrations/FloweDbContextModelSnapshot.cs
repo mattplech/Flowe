@@ -125,6 +125,10 @@ namespace Flowe.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("actor_user_id");
 
+                    b.Property<string>("Changes")
+                        .HasColumnType("jsonb")
+                        .HasColumnName("changes");
+
                     b.Property<IPAddress>("IpAddress")
                         .HasColumnType("inet")
                         .HasColumnName("ip_address");
@@ -243,6 +247,57 @@ namespace Flowe.Infrastructure.Persistence.Migrations
                         .HasDatabaseName("ix_columns_project_id_order_key");
 
                     b.ToTable("columns", (string)null);
+                });
+
+            modelBuilder.Entity("Flowe.Domain.Invites.InviteLink", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid>("CreatedByUserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by_user_id");
+
+                    b.Property<DateTimeOffset>("ExpiresAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("expires_at");
+
+                    b.Property<string>("TokenHash")
+                        .IsRequired()
+                        .HasMaxLength(43)
+                        .HasColumnType("character varying(43)")
+                        .HasColumnName("token_hash");
+
+                    b.Property<DateTimeOffset?>("UsedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("used_at");
+
+                    b.Property<Guid?>("UsedByUserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("used_by_user_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_invite_links");
+
+                    b.HasIndex("CreatedByUserId")
+                        .HasDatabaseName("ix_invite_links_created_by_user_id");
+
+                    b.HasIndex("ExpiresAt")
+                        .HasDatabaseName("ix_invite_links_expires_at");
+
+                    b.HasIndex("TokenHash")
+                        .IsUnique()
+                        .HasDatabaseName("ix_invite_links_token_hash");
+
+                    b.HasIndex("UsedByUserId")
+                        .HasDatabaseName("ix_invite_links_used_by_user_id");
+
+                    b.ToTable("invite_links", (string)null);
                 });
 
             modelBuilder.Entity("Flowe.Domain.Projects.Project", b =>
@@ -717,6 +772,22 @@ namespace Flowe.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_columns_projects_project_id");
+                });
+
+            modelBuilder.Entity("Flowe.Domain.Invites.InviteLink", b =>
+                {
+                    b.HasOne("Flowe.Domain.Users.User", null)
+                        .WithMany()
+                        .HasForeignKey("CreatedByUserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_invite_links_users_created_by_user_id");
+
+                    b.HasOne("Flowe.Domain.Users.User", null)
+                        .WithMany()
+                        .HasForeignKey("UsedByUserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_invite_links_users_used_by_user_id");
                 });
 
             modelBuilder.Entity("Flowe.Domain.Projects.Project", b =>

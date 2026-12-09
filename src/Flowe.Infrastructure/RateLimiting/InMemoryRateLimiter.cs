@@ -57,6 +57,8 @@ internal sealed class InMemoryRateLimiter(IOptions<RateLimitOptions> options, Ti
             (options.Value.ProjectKeyChecksPerMinute, options.Value.ProjectKeyChecksPerMinute / 60.0),
         RateLimitClass.ProjectKeyChecksPerDay =>
             (options.Value.ProjectKeyChecksPerDay, options.Value.ProjectKeyChecksPerDay / 86_400.0),
+        RateLimitClass.CredentialCreations =>
+            (options.Value.CredentialCreationsPerHour, options.Value.CredentialCreationsPerHour / 3_600.0),
         _ => throw new ArgumentOutOfRangeException(nameof(limit), limit, "Not a rate limit."),
     };
 

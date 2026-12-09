@@ -4,10 +4,15 @@ using Flowe.Application.Accounts;
 using Flowe.Application.Common.Authorization;
 using Flowe.Application.Common.Requests;
 using Flowe.Application.Common.Results;
+using Flowe.Application.Registration;
 
 namespace Flowe.Application.Setup.GetSystemStatus;
 
-internal sealed class GetSystemStatusHandler(SetupMode setupMode, ISourceCodeLink sourceCodeLink, IPasswordStrength passwordStrength)
+internal sealed class GetSystemStatusHandler(
+    SetupMode setupMode,
+    ISourceCodeLink sourceCodeLink,
+    IPasswordStrength passwordStrength,
+    RegistrationSettings registration)
     : IQueryHandler<GetSystemStatus, SystemStatus>, IHasPolicy
 {
     public static OperationPolicy Policy { get; } = OperationPolicy.Anonymous().DuringSetup();
@@ -19,5 +24,6 @@ internal sealed class GetSystemStatusHandler(SetupMode setupMode, ISourceCodeLin
             passwordStrength.MinScore,
             sourceCodeLink.Version,
             sourceCodeLink.ChangelogUrl,
-            sourceCodeLink.DocumentationUrl));
+            sourceCodeLink.DocumentationUrl,
+            registration.Mode));
 }

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import clsx from 'clsx';
-import { useLayoutEffect, type ReactNode } from 'react';
+import { useLayoutEffect, useRef, type ReactNode } from 'react';
 import { Dialog as AriaDialog, Heading, Modal, ModalOverlay } from 'react-aria-components';
 import { Button } from './Button';
 import styles from './Dialog.module.css';
@@ -58,11 +58,16 @@ export function Dialog({
   const isPhone = useMediaQuery(phoneQuery);
   const actionInHeader = isPhone && !isBottomSheet && sheetAction !== undefined;
   const aboveKeyboard = useOverlayAboveKeyboard();
+  const dialogRef = useRef<HTMLElement>(null);
   useLayoutEffect(() => {
     // The on-screen keyboard would cover a sheet at the bottom, so it closes: the field typed in
-    // loses focus, which returns to it when the dialog closes. The dialog has no fields itself.
+    // loses focus, which returns to it when the dialog closes. A field of the dialog itself, such
+    // as a password it asks for, keeps its focus; the sheet then sits above the keyboard.
     if (isOpen && isBottomSheet && document.activeElement instanceof HTMLElement) {
-      if (document.activeElement.matches(editable)) {
+      if (
+        document.activeElement.matches(editable) &&
+        dialogRef.current?.contains(document.activeElement) !== true
+      ) {
         document.activeElement.blur();
       }
     }
@@ -82,7 +87,7 @@ export function Dialog({
       {...(aboveKeyboard === undefined ? {} : { style: aboveKeyboard })}
     >
       <Modal className={clsx(styles.modal, className)}>
-        <AriaDialog className={clsx(styles.dialog)}>
+        <AriaDialog ref={dialogRef} className={clsx(styles.dialog)}>
           {actionInHeader ? (
             <header className={clsx(styles.header, styles.sheetHeader)}>
               <Button variant="quiet" onPress={onClose}>

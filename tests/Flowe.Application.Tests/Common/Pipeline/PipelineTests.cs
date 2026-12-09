@@ -7,8 +7,10 @@ using Flowe.Application.Common.Pipeline;
 using Flowe.Application.Common.RateLimiting;
 using Flowe.Application.Common.Requests;
 using Flowe.Application.Common.Results;
+using Flowe.Application.Logs;
 using Flowe.Application.Setup;
 using Flowe.Application.Tests.Fakes;
+using Flowe.Application.Users;
 using Flowe.Domain.Projects;
 using FluentValidation;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -26,6 +28,9 @@ public sealed class PipelineTests
     private readonly ICommandHandler<TestCommand, string> _inner = Substitute.For<ICommandHandler<TestCommand, string>>();
     private readonly PolicyRegistry _policies = PolicyRegistry.FromTypes([typeof(TestCommandHandler)]);
     private readonly ActorContext _actorContext = new();
+    private readonly IUserRepository _users = Substitute.For<IUserRepository>();
+    private readonly IUnitOfWork _unitOfWork = Substitute.For<IUnitOfWork>();
+    private readonly FakeTimeProvider _clock = new(TestData.Now);
 
     public PipelineTests() =>
         _inner.HandleAsync(Arg.Any<TestCommand>(), Arg.Any<CancellationToken>()).Returns("handled");
@@ -126,7 +131,7 @@ public sealed class PipelineTests
         var context = new ProjectAccessContext();
         var reader = Substitute.For<IProjectAccessReader>();
         reader.FindAsync(ProjectCommand.Project, Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(admin);
-        var authorization = new RequestAuthorization(ProjectPolicies, _actorContext, new SetupMode(new FakeSecrets()), reader, context);
+        var authorization = NewAuthorization(ProjectPolicies, reader, context);
 
         var error = await authorization.CheckAsync(ProjectCommand, TestContext.Current.CancellationToken);
 
@@ -138,12 +143,76 @@ public sealed class PipelineTests
     public async Task A_project_isnt_looked_up_for_an_actor_who_isnt_signed_in()
     {
         var reader = Substitute.For<IProjectAccessReader>();
-        var authorization = new RequestAuthorization(ProjectPolicies, _actorContext, new SetupMode(new FakeSecrets()), reader, new ProjectAccessContext());
+        var authorization = NewAuthorization(ProjectPolicies, reader, new ProjectAccessContext());
 
         var error = await authorization.CheckAsync(ProjectCommand, TestContext.Current.CancellationToken);
 
         error.ShouldBe(Errors.Unauthenticated);
         await reader.DidNotReceiveWithAnyArgs().FindAsync(default!, default, TestContext.Current.CancellationToken);
+    }
+
+    [Fact]
+    public async Task A_system_request_needs_the_system_permission_of_its_policy()
+    {
+        var user = TestData.RegisteredUser();
+        _users.FindAsync(user.Id, Arg.Any<CancellationToken>()).Returns(user);
+        _actorContext.Set(TestData.BrowserActor(user));
+
+        var error = await Authorization(SystemPolicies).CheckAsync(SystemQuery, TestContext.Current.CancellationToken);
+
+        error.ShouldBe(Errors.SystemPermissionMissing);
+        _unitOfWork.DidNotReceiveWithAnyArgs().Record(default!);
+    }
+
+    [Fact]
+    public async Task A_system_query_records_its_use_of_the_permission_before_it_runs()
+    {
+        var admin = TestData.SuperAdmin();
+        _users.FindAsync(admin.Id, Arg.Any<CancellationToken>()).Returns(admin);
+        _actorContext.Set(TestData.BrowserActor(admin));
+        _unitOfWork.Open().Returns(Substitute.For<IAsyncDisposable>());
+
+        var error = await Authorization(SystemPolicies).CheckAsync(SystemQuery, TestContext.Current.CancellationToken);
+
+        error.ShouldBeNull();
+        _unitOfWork.Received(1).Record(new SystemPermissionUsed("test.listed"));
+        await _unitOfWork.Received(1).CommitAsync(Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Re_authentication_older_than_15_minutes_is_asked_for_again()
+    {
+        var admin = TestData.SuperAdmin();
+        _users.FindAsync(admin.Id, Arg.Any<CancellationToken>()).Returns(admin);
+        _actorContext.Set(TestData.BrowserActor(admin) with { ReauthenticatedAt = TestData.Now - TimeSpan.FromMinutes(15) });
+
+        var error = await Authorization(SystemPolicies).CheckAsync(SystemCommand, TestContext.Current.CancellationToken);
+
+        error.ShouldBe(Errors.ReauthenticationRequired);
+    }
+
+    [Fact]
+    public async Task Re_authentication_within_15_minutes_counts()
+    {
+        var admin = TestData.SuperAdmin();
+        _users.FindAsync(admin.Id, Arg.Any<CancellationToken>()).Returns(admin);
+        _actorContext.Set(TestData.BrowserActor(admin) with { ReauthenticatedAt = TestData.Now - TimeSpan.FromMinutes(14) });
+
+        var error = await Authorization(SystemPolicies).CheckAsync(SystemCommand, TestContext.Current.CancellationToken);
+
+        error.ShouldBeNull();
+    }
+
+    [Fact]
+    public async Task A_missing_permission_is_reported_before_re_authentication()
+    {
+        var user = TestData.RegisteredUser();
+        _users.FindAsync(user.Id, Arg.Any<CancellationToken>()).Returns(user);
+        _actorContext.Set(TestData.BrowserActor(user) with { ReauthenticatedAt = TestData.Now - TimeSpan.FromHours(1) });
+
+        var error = await Authorization(SystemPolicies).CheckAsync(SystemCommand, TestContext.Current.CancellationToken);
+
+        error.ShouldBe(Errors.SystemPermissionMissing);
     }
 
     [Fact]
@@ -202,12 +271,22 @@ public sealed class PipelineTests
 
     private static readonly PolicyRegistry ProjectPolicies = PolicyRegistry.FromTypes([typeof(TestProjectCommandHandler)]);
 
+    private static readonly TestSystemQuery SystemQuery = new();
+
+    private static readonly TestSystemCommand SystemCommand = new();
+
+    private static readonly PolicyRegistry SystemPolicies =
+        PolicyRegistry.FromTypes([typeof(TestSystemQueryHandler), typeof(TestSystemCommandHandler)]);
+
     private RequestAuthorization Authorization(PolicyRegistry policies, ProjectAccess? access = null)
     {
         var reader = Substitute.For<IProjectAccessReader>();
         reader.FindAsync(Arg.Any<ProjectLocator>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(access);
-        return new RequestAuthorization(policies, _actorContext, new SetupMode(new FakeSecrets()), reader, new ProjectAccessContext());
+        return NewAuthorization(policies, reader, new ProjectAccessContext());
     }
+
+    private RequestAuthorization NewAuthorization(PolicyRegistry policies, IProjectAccessReader reader, ProjectAccessContext context) =>
+        new(policies, _actorContext, new SetupMode(new FakeSecrets()), reader, context, _users, _unitOfWork, _clock);
 
     private sealed class RecordingScope(List<string> calls) : IAsyncDisposable
     {

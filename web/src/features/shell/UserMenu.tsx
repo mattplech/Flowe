@@ -17,8 +17,8 @@ import { Avatar } from '../../shared/ui';
 import styles from './UserMenu.module.css';
 
 /**
- * The user's avatar, opening a menu with their name, Source code and Sign out (requirements
- * §13.2). Settings and the admin area join it with those pages.
+ * The user's avatar, opening a menu with their name, Admin area (only with a system permission),
+ * Source code and Sign out (requirements §13.2). Settings joins it with the settings page.
  */
 export function UserMenu() {
   const { user } = useSuspenseQuery(sessionQuery).data;
@@ -27,7 +27,9 @@ export function UserMenu() {
   const navigate = useNavigate();
 
   const onAction = (key: React.Key) => {
-    if (key === 'sign-out') {
+    if (key === 'admin') {
+      void navigate({ to: '/admin' });
+    } else if (key === 'sign-out') {
       signOut.mutate(undefined, { onSuccess: () => void navigate({ to: '/sign-in' }) });
     }
   };
@@ -47,6 +49,11 @@ export function UserMenu() {
               <bdi className={styles.name}>{user.displayName}</bdi>
               <span className={styles.username}>@{user.username}</span>
             </Header>
+            {user.systemPermissions.length > 0 && (
+              <MenuItem id="admin" className={clsx(styles.item)}>
+                Admin area
+              </MenuItem>
+            )}
             <MenuItem
               id="source-code"
               className={clsx(styles.item)}

@@ -14,4 +14,12 @@ internal static class TestData
         DisplayName.Create("Jana Nováková"),
         TimeZoneId.Create("Europe/Prague"),
         Now);
+
+    public static User RegisteredUser(string username = "lena") => User.Register(
+        Guid.CreateVersion7(Now),
+        Username.Create(username),
+        DisplayName.Create("Lena Fischer"),
+        TimeZoneId.Create("Europe/Berlin"),
+        inviteLink: null,
+        Now);
 }

@@ -263,10 +263,118 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/session/reauthenticate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Confirms the signed-in user's identity with their password, for sensitive actions in the next 15 minutes. */
+        post: operations["Reauthenticate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/registration": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Creates an account with the User role, using up the invite link if one is given.
+         * @description Without a usable invite link, works only while registration is open (FLOWE_REGISTRATION=open).
+         */
+        post: operations["Register"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/registration/invite-check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Whether an invite link can still be used. Checking never uses it up. */
+        post: operations["CheckInviteLink"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/invites": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Active invite links, newest first, and used ones with who used them, most recently used first.
+         * @description Needs ManageInvites. Every call is recorded in the audit log.
+         */
+        get: operations["ListInvites"];
+        put?: never;
+        /**
+         * Creates a single-use invite link. The link is in this response only; Flowe keeps just a hash of it.
+         * @description Needs ManageInvites and re-authentication within the last 15 minutes. Browser only.
+         */
+        post: operations["CreateInviteLink"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/invites/{inviteLinkId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Revokes an unused invite link, which deletes it.
+         * @description Needs ManageInvites. Browser only.
+         */
+        delete: operations["RevokeInviteLink"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** @description An invite link that can still be used, and so revoked. */
+        ActiveInvite: {
+            /** Format: uuid */
+            id: string;
+            createdBy: components["schemas"]["UserSummary"];
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            expiresAt: string;
+        };
         /**
          * @description Every error response: Problem Details (RFC 9457) with Flowe's stable error code, every invalid
          *     field, and the trace ID that links an error report to the log (architecture: REST API, Errors).
@@ -285,7 +393,7 @@ export interface components {
              * @description The stable error code, from the catalog listed in this document.
              * @enum {string}
              */
-            code: "validation.failed" | "request.malformed" | "auth.unauthenticated" | "auth.sign_in_failed" | "access.channel_not_allowed" | "access.forbidden" | "csrf.token_invalid" | "csrf.cross_origin" | "setup.required" | "setup.already_completed" | "project.key_unavailable" | "project.limit_reached" | "project.not_found" | "column.not_found" | "column.limit_reached" | "column.name_taken" | "column.done_column_not_deletable" | "column.done_column_not_movable" | "column.done_column_color_fixed" | "task.not_found" | "project.task_limit_reached" | "concurrency.conflict" | "rate_limit.exceeded" | "server.busy" | "server.error";
+            code: "validation.failed" | "request.malformed" | "auth.unauthenticated" | "auth.sign_in_failed" | "access.channel_not_allowed" | "access.forbidden" | "auth.reauthentication_required" | "csrf.token_invalid" | "csrf.cross_origin" | "setup.required" | "setup.already_completed" | "user.username_taken" | "registration.invitation_only" | "invite.not_found" | "invite.already_used" | "project.key_unavailable" | "project.limit_reached" | "project.not_found" | "column.not_found" | "column.limit_reached" | "column.name_taken" | "column.done_column_not_deletable" | "column.done_column_not_movable" | "column.done_column_color_fixed" | "task.not_found" | "project.task_limit_reached" | "concurrency.conflict" | "rate_limit.exceeded" | "server.busy" | "server.error";
             /** @description Every invalid field, by its name in the request. */
             errors?: null | {
                 [key: string]: components["schemas"]["FieldError"][];
@@ -377,6 +485,14 @@ export interface components {
             version: number;
         };
         /**
+         * @description Whether an invite link can still be used, asked when the registration page opens (architecture:
+         *     Setup, registration and reset links). It never consumes the link. The token travels in the body,
+         *     never in the address (ADR 0029).
+         */
+        CheckInviteLink: {
+            token: string;
+        };
+        /**
          * @description A color of the tag palette (requirements §8.6), as requests and results name it. It mirrors
          *     Domain's palette, which presentation code can't see (ADR 0001).
          * @enum {unknown}
@@ -407,6 +523,19 @@ export interface components {
             timeZone: string;
         };
         /**
+         * @description Creates a single-use invite link (requirements §6.3). It needs ManageInvites and
+         *     re-authentication: with a stolen admin session, an invite link would give the attacker an
+         *     account of their own (requirements §6.4).
+         */
+        CreateInviteLink: {
+            /**
+             * Format: int32
+             * @description 1, 3, 7, 14 or 30 days; 7 when left out.
+             * @default 7
+             */
+            expiresInDays: number;
+        };
+        /**
          * @description Creates a project, owned by the user, with the columns "To Do", "In Progress" and "Done"
          *     (requirements §7.1). Without a key, the first free key the name yields is used, even if another
          *     project took the one shown in the meantime; a key the user typed that is no longer free is
@@ -426,16 +555,34 @@ export interface components {
             user: components["schemas"]["CurrentUser"];
             csrfToken: string;
         };
+        /**
+         * @description The signed-in user, with their effective system permissions (requirements §6.7), so the web
+         *     app shows the admin area and its sections only to those who can use them (requirements §6.8).
+         */
         CurrentUser: {
             /** Format: uuid */
             id: string;
             username: string;
             displayName: string;
+            systemPermissions: components["schemas"]["SystemPermissionCode"][];
         };
         /** @description One rule a field broke, e.g. `too_long` with "At most 32 characters.". */
         FieldError: {
             code: string;
             message: string;
+        };
+        InviteLinkCheck: {
+            /**
+             * @description False for a link that doesn't exist, was revoked, was used or has expired: the answer never
+             *     tells which (requirements §6.3).
+             */
+            usable: boolean;
+        };
+        InviteList: {
+            /** @description Unused links that haven't expired, newest first. Expired ones are left out; the cleanup job deletes them. */
+            active: components["schemas"]["ActiveInvite"][];
+            /** @description Links someone registered with, most recently used first. */
+            used: components["schemas"]["UsedInvite"][];
         };
         /** @description Where a column goes: after one column, or else before another. */
         MoveColumnBody: {
@@ -449,6 +596,23 @@ export interface components {
              * @description The column it goes right before, used when After isn't given or is gone.
              */
             before?: null | string;
+        };
+        NewInviteLink: {
+            /**
+             * Format: uuid
+             * @description The link's ID, under which the admin area lists it.
+             */
+            id: string;
+            /**
+             * Format: uri
+             * @description The link to hand over, shown this once.
+             */
+            url: string;
+            /**
+             * Format: date-time
+             * @description When the link stops working, unless it has been used.
+             */
+            expiresAt: string;
         };
         /** @description A new task's column and fields; only the title is required. */
         NewTask: {
@@ -522,11 +686,42 @@ export interface components {
              */
             lastChangedAt: string;
         };
+        /**
+         * @description Confirms the signed-in user's identity again, before a sensitive action (requirements §6.4).
+         *     Until 2FA arrives with step 8 of the delivery plan, the password is the only way.
+         */
+        Reauthenticate: {
+            password: string;
+        };
+        /**
+         * @description Creates an account with the User role (requirements §6.3): with a usable invite link, which it
+         *     uses up, or without one while registration is open. The time zone is the IANA zone the browser
+         *     reports (requirements §13.3). `InviteToken` is the token from the invite link, if the page
+         *     was opened with one. The new user then signs in.
+         */
+        Register: {
+            username: string;
+            displayName: string;
+            password: string;
+            timeZone: string;
+            inviteToken?: null | string;
+        };
+        /**
+         * @description Who may create an account (requirements §6.3), set by the operator through `FLOWE_REGISTRATION`.
+         * @enum {unknown}
+         */
+        RegistrationMode: "inviteOnly" | "open";
         /** @description Signs in with a username and password (requirements §6.4). Any failure gives the same generic error. */
         SignIn: {
             username: string;
             password: string;
         };
+        /**
+         * @description A system permission (requirements §6.7), as results name it. It mirrors Domain's catalog, which
+         *     presentation code can't see (ADR 0001).
+         * @enum {unknown}
+         */
+        SystemPermissionCode: "manageUsers" | "manageInvites" | "manageSettings" | "viewAuditLog" | "manageAllProjects" | "resetTwoFactor" | "manageSystemAdmins" | "accessProjectContent";
         SystemStatus: {
             /** @description True until the first Super Admin exists; the web app then shows only the setup page. */
             setupRequired: boolean;
@@ -553,6 +748,11 @@ export interface components {
              * @description The footer's "Documentation" link: the documentation in the linked source.
              */
             documentationUrl: string;
+            /**
+             * @description Whether anyone may create an account, so the sign-in page offers "Create account" only then
+             *     (requirements §6.3).
+             */
+            registration: components["schemas"]["RegistrationMode"];
         };
         /** @description A task's new fields; a field left out stays as it is. */
         TaskChanges: {
@@ -694,6 +894,17 @@ export interface components {
              * @description Increases with every change, moves included.
              */
             revision: number;
+        };
+        /** @description An invite link that created an account: who used it and when (requirements §6.3). */
+        UsedInvite: {
+            /** Format: uuid */
+            id: string;
+            usedBy: components["schemas"]["UserSummary"];
+            /** Format: date-time */
+            usedAt: string;
+            createdBy: components["schemas"]["UserSummary"];
+            /** Format: date-time */
+            createdAt: string;
         };
         /**
          * @description A user as other users see them: the display name, and the username that tells two people with
@@ -1968,6 +2179,408 @@ export interface operations {
             };
             /** @description Too Many Requests */
             429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+        };
+    };
+    Reauthenticate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Reauthenticate"];
+            };
+        };
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+        };
+    };
+    Register: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Register"];
+            };
+        };
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+        };
+    };
+    CheckInviteLink: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CheckInviteLink"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InviteLinkCheck"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+        };
+    };
+    ListInvites: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InviteList"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+        };
+    };
+    CreateInviteLink: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateInviteLink"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NewInviteLink"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+        };
+    };
+    RevokeInviteLink: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                inviteLinkId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
                 headers: {
                     [name: string]: unknown;
                 };

@@ -105,7 +105,8 @@ public class FloweApp(PostgresServer postgres) : IAsyncLifetime
 
     /// <summary>
     /// Adds an ordinary user with <see cref="SuperAdmin"/>'s password, straight into the database,
-    /// until registration exists (requirements §6.3). Needs setup to be completed.
+    /// which is faster than registering with an invite link (requirements §6.3) and hashes no
+    /// password. Needs setup to be completed.
     /// </summary>
     public async Task<TestUser> CreateUserAsync(string username)
     {
@@ -124,6 +125,13 @@ public class FloweApp(PostgresServer postgres) : IAsyncLifetime
         await ExecuteAsAppAsync($"INSERT INTO username_claims (name, user_id) VALUES ({username}, {id})");
         return user;
     }
+
+    /// <summary>
+    /// Gives a user a system role, until granting roles exists (requirements §6.7). The role is
+    /// written as the database stores it: <c>user</c>, <c>system_admin</c> or <c>super_admin</c>.
+    /// </summary>
+    public Task<int> SetSystemRoleAsync(TestUser user, string role) =>
+        ExecuteAsAppAsync($"UPDATE users SET system_role = {role} WHERE username = {user.Username}");
 
     /// <summary>Makes a user a member of a project with a role, until invitations exist (requirements §7.4).</summary>
     public Task<int> AddMemberAsync(Guid projectId, TestUser user, Guid roleId) =>

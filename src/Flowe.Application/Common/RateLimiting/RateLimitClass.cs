@@ -19,4 +19,7 @@ public enum RateLimitClass
 
     /// <summary>The daily allowance of the same checks.</summary>
     ProjectKeyChecksPerDay,
+
+    /// <summary>Creating invite links, and later tokens: each makes a credential that outlives the session (requirements §14.3).</summary>
+    CredentialCreations,
 }

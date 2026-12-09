@@ -1531,10 +1531,497 @@
           }
         }
       }
+    },
+    "/api/v1/session/reauthenticate": {
+      "post": {
+        "tags": [
+          "Session"
+        ],
+        "summary": "Confirms the signed-in user's identity with their password, for sensitive actions in the next 15 minutes.",
+        "operationId": "Reauthenticate",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Reauthenticate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/registration": {
+      "post": {
+        "tags": [
+          "Registration"
+        ],
+        "summary": "Creates an account with the User role, using up the invite link if one is given.",
+        "description": "Without a usable invite link, works only while registration is open (FLOWE_REGISTRATION=open).",
+        "operationId": "Register",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Register"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          }
+        },
+        "security": [ ]
+      }
+    },
+    "/api/v1/registration/invite-check": {
+      "post": {
+        "tags": [
+          "Registration"
+        ],
+        "summary": "Whether an invite link can still be used. Checking never uses it up.",
+        "operationId": "CheckInviteLink",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CheckInviteLink"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InviteLinkCheck"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          }
+        },
+        "security": [ ]
+      }
+    },
+    "/api/v1/admin/invites": {
+      "get": {
+        "tags": [
+          "Admin"
+        ],
+        "summary": "Active invite links, newest first, and used ones with who used them, most recently used first.",
+        "description": "Needs ManageInvites. Every call is recorded in the audit log.",
+        "operationId": "ListInvites",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InviteList"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Admin"
+        ],
+        "summary": "Creates a single-use invite link. The link is in this response only; Flowe keeps just a hash of it.",
+        "description": "Needs ManageInvites and re-authentication within the last 15 minutes. Browser only.",
+        "operationId": "CreateInviteLink",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateInviteLink"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NewInviteLink"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/invites/{inviteLinkId}": {
+      "delete": {
+        "tags": [
+          "Admin"
+        ],
+        "summary": "Revokes an unused invite link, which deletes it.",
+        "description": "Needs ManageInvites. Browser only.",
+        "operationId": "RevokeInviteLink",
+        "parameters": [
+          {
+            "name": "inviteLinkId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
     "schemas": {
+      "ActiveInvite": {
+        "required": [
+          "id",
+          "createdBy",
+          "createdAt",
+          "expiresAt"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "createdBy": {
+            "$ref": "#/components/schemas/UserSummary"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "expiresAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "description": "An invite link that can still be used, and so revoked."
+      },
       "ApiProblem": {
         "required": [
           "type",
@@ -1566,10 +2053,15 @@
               "auth.sign_in_failed",
               "access.channel_not_allowed",
               "access.forbidden",
+              "auth.reauthentication_required",
               "csrf.token_invalid",
               "csrf.cross_origin",
               "setup.required",
               "setup.already_completed",
+              "user.username_taken",
+              "registration.invitation_only",
+              "invite.not_found",
+              "invite.already_used",
               "project.key_unavailable",
               "project.limit_reached",
               "project.not_found",
@@ -1759,6 +2251,18 @@
         },
         "description": "The project at the top of its board."
       },
+      "CheckInviteLink": {
+        "required": [
+          "token"
+        ],
+        "type": "object",
+        "properties": {
+          "token": {
+            "type": "string"
+          }
+        },
+        "description": "Whether an invite link can still be used, asked when the registration page opens (architecture:\nSetup, registration and reset links). It never consumes the link. The token travels in the body,\nnever in the address (ADR 0029)."
+      },
       "Color": {
         "enum": [
           "blue",
@@ -1841,6 +2345,21 @@
         },
         "description": "Creates the first user as Super Admin, with the setup code from the log (requirements §6.2).\nThe time zone is the IANA zone the browser reports, the user's zone from then on (requirements\n§13.3). The new Super Admin then signs in. 2FA enrolment joins setup with step 8 of the\ndelivery plan."
       },
+      "CreateInviteLink": {
+        "required": [
+          "expiresInDays"
+        ],
+        "type": "object",
+        "properties": {
+          "expiresInDays": {
+            "type": "integer",
+            "description": "1, 3, 7, 14 or 30 days; 7 when left out.",
+            "format": "int32",
+            "default": 7
+          }
+        },
+        "description": "Creates a single-use invite link (requirements §6.3). It needs ManageInvites and\nre-authentication: with a stolen admin session, an invite link would give the attacker an\naccount of their own (requirements §6.4)."
+      },
       "CreateProject": {
         "required": [
           "name",
@@ -1894,7 +2413,8 @@
         "required": [
           "id",
           "username",
-          "displayName"
+          "displayName",
+          "systemPermissions"
         ],
         "type": "object",
         "properties": {
@@ -1907,8 +2427,15 @@
           },
           "displayName": {
             "type": "string"
+          },
+          "systemPermissions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SystemPermissionCode"
+            }
           }
-        }
+        },
+        "description": "The signed-in user, with their effective system permissions (requirements §6.7), so the web\napp shows the admin area and its sections only to those who can use them (requirements §6.8)."
       },
       "FieldError": {
         "required": [
@@ -1925,6 +2452,41 @@
           }
         },
         "description": "One rule a field broke, e.g. `too_long` with \"At most 32 characters.\"."
+      },
+      "InviteLinkCheck": {
+        "required": [
+          "usable"
+        ],
+        "type": "object",
+        "properties": {
+          "usable": {
+            "type": "boolean",
+            "description": "False for a link that doesn't exist, was revoked, was used or has expired: the answer never\ntells which (requirements §6.3)."
+          }
+        }
+      },
+      "InviteList": {
+        "required": [
+          "active",
+          "used"
+        ],
+        "type": "object",
+        "properties": {
+          "active": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ActiveInvite"
+            },
+            "description": "Unused links that haven't expired, newest first. Expired ones are left out; the cleanup job deletes them."
+          },
+          "used": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/UsedInvite"
+            },
+            "description": "Links someone registered with, most recently used first."
+          }
+        }
       },
       "MoveColumnBody": {
         "type": "object",
@@ -1947,6 +2509,31 @@
           }
         },
         "description": "Where a column goes: after one column, or else before another."
+      },
+      "NewInviteLink": {
+        "required": [
+          "id",
+          "url",
+          "expiresAt"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The link's ID, under which the admin area lists it.",
+            "format": "uuid"
+          },
+          "url": {
+            "type": "string",
+            "description": "The link to hand over, shown this once.",
+            "format": "uri"
+          },
+          "expiresAt": {
+            "type": "string",
+            "description": "When the link stops working, unless it has been used.",
+            "format": "date-time"
+          }
+        }
       },
       "NewTask": {
         "required": [
@@ -2091,6 +2678,64 @@
         },
         "description": "A project as the home page shows it (requirements §13.8). Project tags, favorites and presence\njoin it with the steps that bring them (architecture: Delivery plan)."
       },
+      "Reauthenticate": {
+        "required": [
+          "password"
+        ],
+        "type": "object",
+        "properties": {
+          "password": {
+            "maxLength": 128,
+            "type": "string"
+          }
+        },
+        "description": "Confirms the signed-in user's identity again, before a sensitive action (requirements §6.4).\nUntil 2FA arrives with step 8 of the delivery plan, the password is the only way."
+      },
+      "Register": {
+        "required": [
+          "username",
+          "displayName",
+          "password",
+          "timeZone"
+        ],
+        "type": "object",
+        "properties": {
+          "username": {
+            "maxLength": 32,
+            "minLength": 3,
+            "type": "string"
+          },
+          "displayName": {
+            "maxLength": 64,
+            "minLength": 1,
+            "type": "string"
+          },
+          "password": {
+            "maxLength": 128,
+            "minLength": 12,
+            "type": "string"
+          },
+          "timeZone": {
+            "maxLength": 64,
+            "minLength": 1,
+            "type": "string"
+          },
+          "inviteToken": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        },
+        "description": "Creates an account with the User role (requirements §6.3): with a usable invite link, which it\nuses up, or without one while registration is open. The time zone is the IANA zone the browser\nreports (requirements §13.3). `InviteToken` is the token from the invite link, if the page\nwas opened with one. The new user then signs in."
+      },
+      "RegistrationMode": {
+        "enum": [
+          "inviteOnly",
+          "open"
+        ],
+        "description": "Who may create an account (requirements §6.3), set by the operator through `FLOWE_REGISTRATION`."
+      },
       "SignIn": {
         "required": [
           "username",
@@ -2109,6 +2754,19 @@
         },
         "description": "Signs in with a username and password (requirements §6.4). Any failure gives the same generic error."
       },
+      "SystemPermissionCode": {
+        "enum": [
+          "manageUsers",
+          "manageInvites",
+          "manageSettings",
+          "viewAuditLog",
+          "manageAllProjects",
+          "resetTwoFactor",
+          "manageSystemAdmins",
+          "accessProjectContent"
+        ],
+        "description": "A system permission (requirements §6.7), as results name it. It mirrors Domain's catalog, which\npresentation code can't see (ADR 0001)."
+      },
       "SystemStatus": {
         "required": [
           "setupRequired",
@@ -2116,7 +2774,8 @@
           "passwordMinStrength",
           "version",
           "changelogUrl",
-          "documentationUrl"
+          "documentationUrl",
+          "registration"
         ],
         "type": "object",
         "properties": {
@@ -2147,6 +2806,10 @@
             "type": "string",
             "description": "The footer's \"Documentation\" link: the documentation in the linked source.",
             "format": "uri"
+          },
+          "registration": {
+            "description": "Whether anyone may create an account, so the sign-in page offers \"Create account\" only then\r\n(requirements §6.3).",
+            "$ref": "#/components/schemas/RegistrationMode"
           }
         }
       },
@@ -2400,6 +3063,37 @@
         },
         "description": "The lightweight form of a task that the board loads for every task (requirements §14.5). Tags,\nassignees and the checklist and attachment counts join it with the steps that bring them."
       },
+      "UsedInvite": {
+        "required": [
+          "id",
+          "usedBy",
+          "usedAt",
+          "createdBy",
+          "createdAt"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "usedBy": {
+            "$ref": "#/components/schemas/UserSummary"
+          },
+          "usedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "createdBy": {
+            "$ref": "#/components/schemas/UserSummary"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "description": "An invite link that created an account: who used it and when (requirements §6.3)."
+      },
       "UserSummary": {
         "required": [
           "id",
@@ -2454,6 +3148,12 @@
     },
     {
       "name": "Session"
+    },
+    {
+      "name": "Registration"
+    },
+    {
+      "name": "Admin"
     }
   ]
 }

@@ -9,6 +9,7 @@ using Flowe.Api.Transport;
 using Flowe.Infrastructure.Accounts;
 using Flowe.Infrastructure.Projects;
 using Flowe.Infrastructure.RateLimiting;
+using Flowe.Infrastructure.Registration;
 using Flowe.Infrastructure.Tasks;
 using Flowe.Infrastructure.Work;
 using Flowe.Integration.Tests.TestHost;
@@ -31,11 +32,13 @@ public sealed class ComposeSettingsTests(PostgresServer postgres)
         { "FLOWE_RATE_LIMIT_BOARD_LOADS_PER_MINUTE", Invariant(new RateLimitOptions().BoardLoadsPerMinute) },
         { "FLOWE_RATE_LIMIT_PROJECT_KEY_CHECKS_PER_MINUTE", Invariant(new RateLimitOptions().ProjectKeyChecksPerMinute) },
         { "FLOWE_RATE_LIMIT_PROJECT_KEY_CHECKS_PER_DAY", Invariant(new RateLimitOptions().ProjectKeyChecksPerDay) },
+        { "FLOWE_RATE_LIMIT_CREDENTIAL_CREATIONS_PER_HOUR", Invariant(new RateLimitOptions().CredentialCreationsPerHour) },
         { "FLOWE_MAX_OWNED_PROJECTS_PER_USER", Invariant(new ProjectLimitOptions().MaxOwnedProjectsPerUser) },
         { "FLOWE_MAX_TASKS_PER_PROJECT", Invariant(new TaskLimitOptions().MaxTasksPerProject) },
         { "FLOWE_WORK_QUEUE_PASSWORD_HASHING", Invariant(new WorkLimitOptions().PasswordHashingQueue) },
         { "FLOWE_WORK_LIMIT_PASSWORD_HASHING", "" },
         { "FLOWE_PASSWORD_MIN_STRENGTH", Invariant(new PasswordStrengthOptions().MinScore) },
+        { "FLOWE_REGISTRATION", new RegistrationOptions().Registration },
         { "FLOWE_SOURCE_URL", "" },
         { TrustedProxiesOptions.Setting, "" },
         { LogFormat.Setting, LogFormat.Default },

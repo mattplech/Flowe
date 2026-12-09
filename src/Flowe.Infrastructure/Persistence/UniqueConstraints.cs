@@ -17,6 +17,7 @@ internal static class UniqueConstraints
         ["pk_project_keys"] = Errors.ProjectKeyUnavailable.Code,
         ["ix_projects_key"] = Errors.ProjectKeyUnavailable.Code,
         ["ix_columns_project_id_name_key"] = Errors.ColumnNameTaken.Code,
+        ["pk_username_claims"] = Errors.UsernameTaken.Code,
     }.ToFrozenDictionary(StringComparer.Ordinal);
 
     public static string? ErrorCodeOf(string constraintName) => ErrorCodes.GetValueOrDefault(constraintName);

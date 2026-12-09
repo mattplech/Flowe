@@ -19,6 +19,7 @@ export {
   List as BulletedListIcon,
   ListChecks as ChecklistIcon,
   ListOrdered as NumberedListIcon,
+  Lock as LockIcon,
   X as CloseIcon,
   ChevronDown as ChevronDownIcon,
   ChevronLeft as ChevronLeftIcon,

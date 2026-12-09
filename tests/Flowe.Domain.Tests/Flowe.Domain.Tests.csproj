@@ -8,5 +8,7 @@
   <ItemGroup>
     <!-- The order-key vectors both test suites share (architecture: Ordering algorithm). -->
     <None Include="..\shared\order-keys.json" Link="order-keys.json" CopyToOutputDirectory="PreserveNewest" />
+    <!-- The table of requirements §6.7, which the authorization tests share (ADR 0024). -->
+    <Compile Include="..\shared\Authorization\SystemPermissionTable.cs" Link="Shared\Authorization\SystemPermissionTable.cs" />
   </ItemGroup>
 </Project>

@@ -17,6 +17,8 @@ import styles from './TextField.module.css';
 export interface PasswordFieldProps extends Omit<AriaTextFieldProps, 'className' | 'type'> {
   label: string;
   description?: string;
+  /** The small, muted label of the design's dialogs, instead of the pages' larger one. */
+  compact?: boolean;
 }
 
 /**
@@ -24,11 +26,16 @@ export interface PasswordFieldProps extends Omit<AriaTextFieldProps, 'className'
  * §6.4). The button keeps its name, "Show password"; whether it is on is announced as pressed.
  * Like {@link TextField}, it shows the server's errors for its `name` inside a {@link Form}.
  */
-export function PasswordField({ label, description, ...props }: PasswordFieldProps) {
+export function PasswordField({
+  label,
+  description,
+  compact = false,
+  ...props
+}: PasswordFieldProps) {
   const [visible, setVisible] = useState(false);
   return (
     <AriaTextField {...props} type={visible ? 'text' : 'password'} className={clsx(styles.field)}>
-      <Label className={clsx(styles.label)}>{label}</Label>
+      <Label className={clsx(styles.label, compact && styles.compact)}>{label}</Label>
       <div className={clsx(styles.withButton)}>
         <Input className={clsx(styles.input, styles.inputWithButton)} />
         <IconToggleButton

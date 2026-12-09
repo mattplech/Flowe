@@ -6,9 +6,11 @@ using Flowe.Api.Authentication;
 using Flowe.Api.Http;
 using Flowe.Api.OpenApi;
 using Flowe.Api.Transport;
+using Flowe.Api.V1.Admin;
 using Flowe.Api.V1.Boards;
 using Flowe.Api.V1.Columns;
 using Flowe.Api.V1.Projects;
+using Flowe.Api.V1.Registration;
 using Flowe.Api.V1.Setup;
 using Flowe.Api.V1.Tasks;
 using Flowe.Application.Common.Actors;
@@ -117,6 +119,8 @@ public static class ApiServiceCollectionExtensions
         version1.MapColumnEndpoints();
         version1.MapTaskEndpoints();
         version1.MapSessionEndpoints();
+        version1.MapRegistrationEndpoints();
+        version1.MapInviteEndpoints();
 
         // Requires a signed-in user like the rest of the API (requirements §4.3).
         endpoints.MapOpenApi($"{ApiPaths.Root}/{{documentName}}/openapi.json").RequireAuthorization();
