@@ -80,6 +80,7 @@ ADRs 0001–0031 were accepted together with the architecture document on 2026-1
 | [0042](0042-project-last-change-time-in-its-own-row.md) | A project's last change time in a row of its own | Accepted |
 | [0043](0043-ci-on-pull-requests-with-end-to-end-tests-split-by-browser.md) | CI on pull requests, with the end-to-end tests split by browser | Accepted |
 | [0044](0044-invite-links-keep-their-token-in-the-address-bar.md) | Invite links keep their token in the address bar | Accepted |
+| [0045](0045-images-processed-with-skiasharp.md) | Images are processed with SkiaSharp | Accepted |
 
 ## Changing an accepted ADR
 

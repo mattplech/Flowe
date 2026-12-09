@@ -5,6 +5,23 @@
   min-width: 0;
 }
 
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.375rem;
+  width: 100%;
+}
+
+.label {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-small);
+  font-weight: var(--font-weight-medium);
+}
+
+.field .button {
+  font-weight: var(--font-weight-regular);
+}
+
 .button {
   display: inline-flex;
   align-items: center;

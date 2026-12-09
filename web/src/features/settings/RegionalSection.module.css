@@ -1,0 +1,17 @@
+/* SPDX-License-Identifier: AGPL-3.0-or-later */
+
+.example {
+  margin: 0;
+  padding: 0.625rem var(--space-3);
+  border-radius: var(--radius-control);
+  background: var(--color-background);
+  font-size: var(--font-size-small);
+}
+
+.exampleLabel {
+  color: var(--color-text-muted);
+}
+
+.exampleValue {
+  font-weight: var(--font-weight-medium);
+}

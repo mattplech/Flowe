@@ -8,12 +8,19 @@ import { initialsOf } from './initials';
 export interface AvatarUser {
   id: string;
   displayName: string;
+  /** The uploaded avatar's files, 256 and 64 pixels square; without one, the initials stand in. */
+  avatar?: { fileId: string; thumbnailFileId: string } | null;
+}
+
+/** Where a file is downloaded; an avatar's address never names other content, so browsers cache it. */
+export function fileUrl(fileId: string): string {
+  return `/api/v1/files/${fileId}`;
 }
 
 /**
- * A user's initials in a circle, colored by their ID (requirements §6.1); uploaded avatars replace
- * them with the profile settings. The initials are decoration: whatever shows the avatar names the
- * user.
+ * A user's avatar in a circle (requirements §6.1), or their initials, colored by their ID. Small
+ * avatars use the 64-pixel file, larger ones the 256-pixel one. Either is decoration: whatever shows
+ * the avatar names the user.
  */
 export function Avatar({
   user,
@@ -21,16 +28,26 @@ export function Avatar({
   className,
 }: {
   user: AvatarUser;
-  /** Small (24 px) in lists of people, large (36 px) in the header. */
-  size?: 'small' | 'large';
+  /** Small (24 px) in lists of people, large (36 px) in the header, profile (96 px, 72 on phones) in the settings. */
+  size?: 'small' | 'large' | 'profile';
   className?: string | undefined;
 }) {
+  const image = user.avatar;
   return (
     <span
       className={clsx(styles.avatar, styles[size], accentClass(accentFor(user.id)), className)}
       aria-hidden="true"
     >
-      {initialsOf(user.displayName)}
+      {image ? (
+        <img
+          className={styles.image}
+          src={fileUrl(size === 'small' ? image.thumbnailFileId : image.fileId)}
+          alt=""
+          draggable={false}
+        />
+      ) : (
+        initialsOf(user.displayName)
+      )}
     </span>
   );
 }

@@ -26,6 +26,9 @@ public class FloweApp(PostgresServer postgres) : IAsyncLifetime
 
     public IServiceProvider Services => Factory.Services;
 
+    /// <summary>Where this app keeps its files.</summary>
+    public string FilesDirectory => Factory.FilesDirectory;
+
     /// <summary>Settings on top of the defaults, for fixtures that need other limits.</summary>
     protected virtual IReadOnlyDictionary<string, string> Settings { get; } = new Dictionary<string, string>();
 

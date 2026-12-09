@@ -172,7 +172,7 @@ flowchart BT
 |---|---|---|
 | Flowe.Domain | BCL only | any other project or package |
 | Flowe.Application | Domain; FluentValidation; Microsoft.Extensions.Logging.Abstractions | EF Core, ASP.NET Core, SignalR, MCP SDK, Identity, Infrastructure |
-| Flowe.Infrastructure | Application, Domain; EF Core, Npgsql, Identity, OpenIddict core and its EF Core stores, ImageSharp, Markdig | Api, Mcp, Web |
+| Flowe.Infrastructure | Application, Domain; EF Core, Npgsql, Identity, OpenIddict core and its EF Core stores, SkiaSharp, Markdig | Api, Mcp, Web |
 | Flowe.Api | Application; ASP.NET Core, SignalR, OpenIddict's ASP.NET Core server and validation integration | Infrastructure, Domain, OpenIddict's EF Core stores |
 | Flowe.Mcp | Application; MCP SDK | Infrastructure, Domain |
 | Flowe.Web | everything | — (contains only wiring) |
@@ -236,7 +236,7 @@ Flowe.Api/
 
 - `FloweDbContext`, entity configurations, migrations, the database roles, repositories and read services. These use EF projections, and raw SQL only where EF can't express a query efficiently, always with parameters (see [Persistence](#8-persistence)).
 - Accounts on ASP.NET Core Identity, the TOTP provider, token hashing, Data Protection, and the OpenIddict stores.
-- File storage on the volume, image re-encoding (ImageSharp), Markdown to plain text (Markdig), user-agent parsing.
+- File storage on the volume, image re-encoding (SkiaSharp), Markdown to plain text (Markdig), user-agent parsing.
 - The job scheduler, the in-memory rate limiter, and the work limiter that caps expensive work (see [Rate limiting](#20-rate-limiting)).
 
 ### Presentation: Flowe.Api and Flowe.Mcp
@@ -485,7 +485,8 @@ Every operation belongs to exactly one category. In the code, each handler's pol
 | Own invitations | List pending | Project and board work |
 | Own invitations | Accept; decline; leave a project | Membership |
 | Logs | Project activity log | Project and board work |
-| Personal settings | Get current user; display name; avatar upload and removal; appearance; regional settings; personal sort modes | Personal settings |
+| Personal settings | Get current user; display name; avatar upload and removal; regional settings; personal sort modes | Personal settings |
+| Files | Download a file (an avatar; attachments **[Nice]** with their tasks) | Project and board work |
 | Administration (read) | List and search users; list invites; list all projects; read the audit log | Read-only administration |
 | Administration (write) | Create 🔒 and revoke invite links; global and per-user 2FA requirement (🔒 when turning it off); deactivate 🔒, reactivate and delete 🔒 users; grant and revoke system roles 🔒; reassign project ownership 🔒; delete a project from the admin area 🔒 | Destructive and administrative |
 | Own credentials | Sign out; re-authenticate; change password; enrol in 2FA 🔒 and disable 2FA; regenerate recovery codes; recovery code count; list sessions; sign out another session 🔒; login history; create 🔒, list and revoke tokens, revoke all tokens; list and revoke connected apps, revoke all connected apps; OAuth consent 🔒; delete own account | Sign-in and credentials |
@@ -503,7 +504,7 @@ Disabling 2FA, regenerating recovery codes, changing the password and deleting o
 
 | Aggregate | Contains | Invariants it protects |
 |---|---|---|
-| `User` | Username, display name, avatar, status, system role, per-user 2FA requirement, preferences (appearance, regional), device stamp, counters of wrong 2FA codes | Username format; status transitions; anonymization. "At least one active Super Admin" spans several users and is enforced by the use case under a lock (see [Authentication](#13-authentication)). |
+| `User` | Username, display name, avatar, status, system role, per-user 2FA requirement, regional preferences, device stamp, counters of wrong 2FA codes | Username format; status transitions; anonymization. "At least one active Super Admin" spans several users and is enforced by the use case under a lock (see [Authentication](#13-authentication)). |
 | `Project` | Name, description, key, color, icon, project tags, members, pending invitations | Project tag names unique (case-insensitive); colors from the tag palette; exactly one Owner; rank rules for invitations, removals and role changes (§7.3); one pending invitation per user; members can't be invited; the Owner can't leave |
 | `Column` | Project, name, color, ordering key, done marker, WIP limit, auto-archive days | Names unique in the project (case-insensitive); at most 100 per project. Exactly one done column per project, created with the project and marked for good: it can't be deleted, stays the last column and is always green (§8.2). `ProjectColumns`, a domain service over all of a project's columns, decides names ("Column N"), the limit and placement. The marker never changes, so no change of it can alter the tasks' "Completed at". Placing columns is checked under the project lock (see [Concurrency](#9-concurrency)); a partial unique index allows one done column per project. |
 | `TaskItem` | Project, number, column, ordering key, title, description and its preview, priority, due date, assignees, tags, checklist items (each with its own `version`), attachments; created, updated, completed and archived metadata | "Completed at" rules (§8.2); archived tasks can't be edited or moved; assignees must hold UpdateTask; checklist and attachment counters |
@@ -1242,25 +1243,26 @@ What remains: an agent with read and write access to a project can still edit an
 
 ## 18. File storage
 
-The design is described in [ADR 0019](adr/0019-file-storage.md).
+The design is described in [ADR 0019](adr/0019-file-storage.md); images are processed with SkiaSharp ([ADR 0045](adr/0045-images-processed-with-skiasharp.md)).
 
-- **Interface:** `IFileStorage` (save, open, delete), implemented on the volume at `/data/files/{kind}/{id}`. A table records each file's kind, detected type, size, hash, uploading user and creation time.
+- **Interface:** `IFileStorage` (save, open, delete, list), implemented on the volume at `/data/files/{kind}/{id}` (`VolumeFileStorage`). A file is written under a temporary name and then renamed, so a crash never leaves half a file under its real name. Outside a container, files go to `FLOWE_FILES_DIRECTORY`, by default the user profile's local application data; the integration tests give each app a directory of its own. The `files` table records each file's kind, detected type, size, SHA-256 hash, uploading user and creation time; a user's avatar is two rows, 256 and 64 pixels, referenced from the user's row.
 - **Uploads are checked by content** (§14.3):
   - The type is detected from the file's first bytes, never from its name or the type the browser claims.
   - Images may have at most 50 megapixels. The dimensions are read *before* decoding, so a tiny file that decodes into a huge image can't exhaust memory.
-  - Only the first frame is decoded (ImageSharp's `MaxFrames = 1`). An animated image with hundreds of frames would otherwise multiply the memory use, and Flowe stores still images only.
+  - Only the first frame is decoded. An animated image with hundreds of frames would otherwise multiply the memory use, and Flowe stores still images only.
   - Images are processed one at a time (configurable, see [Rate limiting](#20-rate-limiting)), which caps memory use at roughly 250 MB above normal.
-  - Images are re-encoded with ImageSharp, which also strips hidden metadata such as GPS location.
+  - Images are re-encoded from their pixels, which leaves out hidden metadata such as GPS location. `IImageProcessor` reads the header first (`Identify`, outside the work limiter), then crops and encodes (`CropAvatar`, inside it); `SkiaImageProcessor` implements it.
   - Attachments count towards the uploader's storage quota (§8.10, see [Domain model](#7-domain-model)).
-  - Avatars are cropped on the server from the original upload and the rectangle the user chose, and stored as WebP at 256 and 64 pixels.
+  - Avatars are cropped on the server from the original upload and the square the user chose, and stored as WebP at 256 and 64 pixels. The square is given in the image's pixels as the browser shows it, turned as its EXIF orientation says, so the server turns the image the same way before cutting it out.
+  - **The upload** is `PUT /api/v1/me/avatar`, a multipart form with `file`, `cropX`, `cropY` and `cropSize`. The endpoint raises the request's body limit to the avatar limit before it reads the form, so a larger upload is cut off while it arrives; refusals are field errors on `file` (`too_large`, `unsupported_type`, `too_many_pixels`) or `crop` (`outside_image`).
 - **Downloads:** `/api/v1/files/{id}`, authorized by what the file belongs to.
   - Avatars: any signed-in user.
   - Attachments **[Nice]**: View permission on the project. If the task is in the trash, also the permission to see it there.
 - **Download headers:**
-  - `X-Content-Type-Options: nosniff`, and `Content-Security-Policy: sandbox`, so a file can never run scripts in Flowe's name;
+  - `X-Content-Type-Options: nosniff`, and `Content-Security-Policy: sandbox; default-src 'none'`, so a file can never run scripts in Flowe's name. The host's security headers choose this policy for paths under `/api/v1/files`, and the pages' policy for everything else;
   - non-images are always downloaded, never displayed (`Content-Disposition: attachment`);
   - file names are cleaned and encoded safely.
-- **Caching:** avatar addresses include a content hash, so they are served with `Cache-Control: private, max-age=31536000, immutable` and browsers can cache them forever. `private` keeps shared caches from storing them, because they still require a signed-in user. Attachments are `no-store`, like the rest of the API.
+- **Caching:** an avatar's address is its file's, and a new avatar is a new file, so the content behind an address never changes. Avatars are served with `Cache-Control: private, max-age=31536000, immutable`, which the API's `no-store` default leaves in place, and browsers can cache them forever. `private` keeps shared caches from storing them, because they still require a signed-in user. Attachments are `no-store`, like the rest of the API.
 - **Consistency:**
   - **Uploads do their file work before the transaction.** The handler first checks the type and the quota without locking, which refuses most bad uploads cheaply. It then processes the image (waiting for the work limiter if needed) and writes the file. Only then does it touch the database: it locks the user row, checks the quota again, and records the file. Image processing therefore never holds a database connection or a lock, and can't run into the 5-second lock timeout.
   - If the second quota check fails or the commit fails, the file is deleted; anything left behind by a crash is an orphan, which a daily job removes.
@@ -1515,6 +1517,9 @@ The tokens follow the Figma design ([ADR 0037](adr/0037-design-tokens-follow-the
 - **Tokens** (colors, spacing, radii, typography, layout, motion, shadows) are defined once in TypeScript (`shared/tokens/tokens.ts`) and turned into CSS variables for the light and dark theme. A small Vite plugin writes them to `tokens.gen.css` whenever Vite starts, like the router plugin writes its route tree; the file is committed and compared in CI. A static file works under the Content Security Policy, which allows no styles injected at runtime.
 - **Semantic names, taken from the design's variables:** `--color-text`, `--color-text-muted`, `--color-surface`, `--color-surface-raised`, `--color-line`, `--color-border`, `--color-primary` (with hover, pressed, soft and on-primary), `--color-favorite` and so on. Components use only these variables, never a color of their own, so a theme is nothing but a second set of values.
 - **Themes:** the design's color variables have a Light and a Dark mode, and `tokens.ts` copies both ([ADR 0038](adr/0038-dark-theme-in-the-figma-design.md)); the dark values keep the light theme's contrast relationships. The dark theme applies when the system asks for it, unless the root element says `data-theme="light"`, and whenever it says `data-theme="dark"`; the Appearance setting (§13.3) overrides the system by setting that attribute.
+- **Appearance on the root element** (§13.3): the appearance belongs to the device and never reaches the server. `applyAppearance` in `shared/lib/appearance.ts` keeps it in `localStorage` and sets `data-theme`, `data-density="compact"` and `data-reduce-motion` (`on` or `off`), leaving out each one that follows the system; `useAppearance` gives components the current one. `main.tsx` restores it before the first render, so every page, signed in or not, paints in it from the start.
+- **Reduced motion** follows the user's setting when it is On or Off, otherwise the system's. `global.css` shortens every animation and transition under `data-reduce-motion="on"`, or under the system's `prefers-reduced-motion: reduce` unless the setting is Off; components rely on that rule rather than repeating it. Code that animates asks `prefersReducedMotion()` or, in components, `usePrefersReducedMotion()` (smooth scrolling, the drag swing).
+- **Compact density** tightens the task card's padding and gaps and clamps its preview to one line (`TaskCard.module.css`, under `data-density="compact"`); columns measure their cards, so their layout follows.
 - **The accent palette** (blue, violet, teal, green, amber, rose, slate), each a soft fill and a strong text color of the same hue, solid per theme (§8.6). Project tags, task tags, project icons and initials avatars use it; a component picks an accent with one class (`shared/ui/accents.module.css`), which sets `--accent-soft` and `--accent-strong`. Due dates use it too: amber when due within 24 hours, rose when overdue.
 - **The priority palette** is separate, so a priority never looks like a tag (§8.3): `--priority-low`, `-normal`, `-high` and `-critical`, plus `--priority-empty` for the bars a level leaves unfilled, with the design's light and dark values. `shared/ui/PriorityIcon.tsx` draws signal bars (one for Low, two for Normal, three for High) and a red badge with "!" for Critical, named by the level for screen readers and as its tooltip. The contrast test holds each level to 3:1 on every background a card or the task dialog puts it on.
 - **A contrast test** computes WCAG contrast in both themes and fails below 4.5:1 for text (on every background it is used on, and each accent's strong color on its soft fill) and below 3:1 for control borders, the focus ring and meaningful icons.
@@ -1558,6 +1563,16 @@ The tokens follow the Figma design ([ADR 0037](adr/0037-design-tokens-follow-the
 - **Invites:** tables on desktops, a card per link on phones. Creating a link is a dialog in two steps: the expiry, then the link to copy, shown once; while it is shown, Esc and a click beside the dialog don't close it.
 - **Registration** (`features/auth/RegisterPage.tsx`, at `/register`): the page reads the token from `#invite=`, leaves it in the address bar so a reload keeps the invitation ([ADR 0044](adr/0044-invite-links-keep-their-token-in-the-address-bar.md)), and checks it. The system status's `registration` decides what a visitor without a usable link sees: the form while registration is open, otherwise "Registration is by invitation only". The sign-in page offers "Create account" only while registration is open.
 
+### Settings
+
+- **The settings page** (§13.3) is `features/settings`, at `/settings`, which opens Profile (`/settings/profile`); Appearance and Regional follow, and Security, Access tokens and Account join with the features they hold. The user menu offers it. Desktops list the sections on the left; phones show them as a row of tabs above the open one.
+- **The session is the source:** the current session's user carries the avatar and the regional preferences, and every change answers with the user as they are now (`CurrentUser`), which replaces the session's cached copy. The header's avatar and name and the formats of every date follow at once.
+- **Profile:** the avatar and the Name card. "Upload image" (or "Change avatar") opens the file chooser, then "Crop your avatar", a dialog with `react-easy-crop` under a round window and a zoom slider; "Save avatar" sends the original file and the square, in the image's own pixels, rounded and kept inside the image (`squareWithin`). The server's reason for a refused image shows in the dialog. "Remove" brings back the initials. The display name is saved with Save; the username is a locked, read-only field.
+- **Appearance and Regional** apply each choice at once, without a Save button. Appearance only changes this browser's copy (`applyAppearance`). A regional change goes into the cached session before the request (`useUpdatePreferences`), goes back with a message if the server refuses it, and the changes reach the server in the order they were made. The time zone is a searchable combo box of the browser's IANA zones with their current offsets (`timeZones.ts`), which the server checks against its own database; the example shows the user's formats on the design's sample day.
+- **Dates and times everywhere** follow the regional settings. The app shell provides them through `RegionalSettingsProvider` (`shared/lib/regional.tsx`); `formatDateTime` and `formatDate` take them, and leave out the year within the current year on the user's clock (§13.3). The date picker (`DateTimeField`) orders its parts by the date format (through an English locale with the same order), uses the user's clock and starts its weeks on their first day.
+- **Starting values:** setup and registration send the browser's time zone and, from its language, the date format, the clock and the first day of the week (`browserRegion.ts`), which the server stores; missing ones take the server's defaults. The first day of the week is Monday or Sunday, so a language that starts weeks on another day sends none.
+- **Avatars** (`shared/ui/Avatar.tsx`) show the 64-pixel file in small places and the 256-pixel one elsewhere, from `/api/v1/files/{id}`, and the initials without an avatar.
+
 ### Accessibility and phones
 
 - **React Aria Components** provide accessible dialogs, menus, comboboxes, the date picker and popups, with correct focus handling, keyboard support and touch behaviour (§13.6).
@@ -1588,7 +1603,7 @@ All versions are pinned exactly, with lock files for NuGet and npm. Dependabot p
 | MCP | ModelContextProtocol.AspNetCore | Required (§4.1) |
 | Validation | FluentValidation | Validation belongs in Application; reports all errors at once |
 | Decorators and scanning | Scrutor | Registers the pipeline decorators and handlers |
-| Images | SixLabors.ImageSharp | Pure .NET, no native libraries; re-encodes JPEG, PNG and WebP |
+| Images | SkiaSharp, with SkiaSharp.NativeAssets.Linux.NoDependencies | Reads image headers without decoding, decodes JPEG, PNG and WebP, encodes WebP; MIT, no license key to build ([ADR 0045](adr/0045-images-processed-with-skiasharp.md)) |
 | Markdown to plain text | Markdig | Card previews (§8.3) |
 | Device names | MyCSharp.HttpUserAgentParser | "Firefox on Windows" in the session list |
 | Password strength | zxcvbn-core | Offline estimate of how easy a password is to guess ([ADR 0036](adr/0036-password-strength-estimated-with-zxcvbn.md)); the only .NET port of zxcvbn in wide use |
@@ -1780,7 +1795,7 @@ Environment variables, documented in `.env.example`:
 | Compose and network | HTTP bind address (`FLOWE_HTTP_BIND`) and port (`FLOWE_HTTP_PORT`); the Compose files (`COMPOSE_FILE`, which adds `docker-compose.https.yml` for HTTPS); domain for Caddy (`FLOWE_DOMAIN`); trusted proxies (`FLOWE_TRUSTED_PROXIES`: addresses or networks, separated by commas, empty by default) |
 | Database | host (`FLOWE_DB_HOST`, default `db`), port (`FLOWE_DB_PORT`, default 5432), database name (`FLOWE_DB_NAME`, default `flowe`), owner role and its password (`FLOWE_DB_USER`, default `flowe`, and `FLOWE_DB_PASSWORD`, given to the app and to the database container's first initialization); superuser password (`FLOWE_DB_SUPERUSER_PASSWORD`, given only to the database container). The defaults point at Compose's `db` service; the others let Flowe use a PostgreSQL server of its operator's. |
 | OAuth | allowed redirect hosts (`FLOWE_OAUTH_ALLOWED_REDIRECT_HOSTS`, empty by default) |
-| Limits and logging | upload size limits; storage quota per user (`FLOWE_STORAGE_QUOTA_PER_USER_MB`, default 2048); projects owned per user (`FLOWE_MAX_OWNED_PROJECTS_PER_USER`, default 100); tasks per project (`FLOWE_MAX_TASKS_PER_PROJECT`, default 10,000); rate-limit overrides (`FLOWE_RATE_LIMIT_ANONYMOUS_PER_MINUTE`, default 10; `FLOWE_RATE_LIMIT_WRITES_BURST`, default 120; `FLOWE_RATE_LIMIT_WRITES_PER_SECOND`, default 3; `FLOWE_RATE_LIMIT_BOARD_LOADS_PER_MINUTE`, default 60; `FLOWE_RATE_LIMIT_PROJECT_KEY_CHECKS_PER_MINUTE`, default 30; `FLOWE_RATE_LIMIT_PROJECT_KEY_CHECKS_PER_DAY`, default 300; `FLOWE_RATE_LIMIT_CREDENTIAL_CREATIONS_PER_HOUR`, default 20; the others join with their operations); work-limiter overrides (`FLOWE_WORK_LIMIT_PASSWORD_HASHING`, default the number of CPU cores; `FLOWE_WORK_QUEUE_PASSWORD_HASHING`, default 50); audit and activity log retention; log level (`FLOWE_LOG_LEVEL`, default `Information`); log format (`FLOWE_LOG_FORMAT`, `json` or `text`, default `json`) |
+| Limits and logging | upload size limits (`FLOWE_MAX_AVATAR_SIZE_MB`, default 5); storage quota per user (`FLOWE_STORAGE_QUOTA_PER_USER_MB`, default 2048); projects owned per user (`FLOWE_MAX_OWNED_PROJECTS_PER_USER`, default 100); tasks per project (`FLOWE_MAX_TASKS_PER_PROJECT`, default 10,000); rate-limit overrides (`FLOWE_RATE_LIMIT_ANONYMOUS_PER_MINUTE`, default 10; `FLOWE_RATE_LIMIT_WRITES_BURST`, default 120; `FLOWE_RATE_LIMIT_WRITES_PER_SECOND`, default 3; `FLOWE_RATE_LIMIT_BOARD_LOADS_PER_MINUTE`, default 60; `FLOWE_RATE_LIMIT_PROJECT_KEY_CHECKS_PER_MINUTE`, default 30; `FLOWE_RATE_LIMIT_PROJECT_KEY_CHECKS_PER_DAY`, default 300; `FLOWE_RATE_LIMIT_CREDENTIAL_CREATIONS_PER_HOUR`, default 20; `FLOWE_RATE_LIMIT_UPLOADS_PER_MINUTE`, default 30; the others join with their operations); work-limiter overrides (`FLOWE_WORK_LIMIT_PASSWORD_HASHING`, default the number of CPU cores; `FLOWE_WORK_QUEUE_PASSWORD_HASHING`, default 50; `FLOWE_WORK_LIMIT_IMAGE_PROCESSING`, default 1; `FLOWE_WORK_QUEUE_IMAGE_PROCESSING`, default 10); audit and activity log retention; log level (`FLOWE_LOG_LEVEL`, default `Information`); log format (`FLOWE_LOG_FORMAT`, `json` or `text`, default `json`) |
 | Registration | the registration mode (`FLOWE_REGISTRATION`: `invite-only` or `open`, default `invite-only`; §6.3); any other value stops the app at startup with an error that names the setting |
 | Passwords | the zxcvbn score a new password needs (`FLOWE_PASSWORD_MIN_STRENGTH`: 2, 3 or 4, default 3; [ADR 0036](adr/0036-password-strength-estimated-with-zxcvbn.md)) |
 | AGPL | the source code URL (`FLOWE_SOURCE_URL`, see below) |

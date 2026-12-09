@@ -227,12 +227,6 @@
   transition: transform var(--motion-duration-medium) var(--motion-easing);
 }
 
-@media (prefers-reduced-motion: reduce) {
-  [data-dragging] .slot {
-    transition: none;
-  }
-}
-
 /* The dragged card's own slot: collapsed but still mounted and focusable. */
 .collapsed {
   height: 0;
@@ -784,4 +778,8 @@
 .nameControl:focus-visible {
   outline: 2px solid var(--color-focus);
   outline-offset: 2px;
+}
+
+:global(:root[data-density='compact']) .slot {
+  padding-bottom: var(--space-1);
 }

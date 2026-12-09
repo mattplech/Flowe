@@ -15,9 +15,14 @@ import { Route as SetupRouteImport } from './../routes/setup'
 import { Route as SignInRouteImport } from './../routes/sign-in'
 import { Route as AppIndexRouteImport } from './../routes/_app/index'
 import { Route as AppAdminRouteImport } from './../routes/_app/admin'
+import { Route as AppSettingsRouteImport } from './../routes/_app/settings'
 import { Route as AppAdminIndexRouteImport } from './../routes/_app/admin/index'
 import { Route as AppAdminInvitesRouteImport } from './../routes/_app/admin/invites'
 import { Route as AppPKeyRouteImport } from './../routes/_app/p/$key'
+import { Route as AppSettingsIndexRouteImport } from './../routes/_app/settings/index'
+import { Route as AppSettingsAppearanceRouteImport } from './../routes/_app/settings/appearance'
+import { Route as AppSettingsProfileRouteImport } from './../routes/_app/settings/profile'
+import { Route as AppSettingsRegionalRouteImport } from './../routes/_app/settings/regional'
 
 const AppRoute = AppRouteImport.update({
   id: '/_app',
@@ -48,6 +53,11 @@ const AppAdminRoute = AppAdminRouteImport.update({
   path: '/admin',
   getParentRoute: () => AppRoute,
 } as any)
+const AppSettingsRoute = AppSettingsRouteImport.update({
+  id: '/settings',
+  path: '/settings',
+  getParentRoute: () => AppRoute,
+} as any)
 const AppAdminIndexRoute = AppAdminIndexRouteImport.update({
   id: '/',
   path: '/',
@@ -63,6 +73,26 @@ const AppPKeyRoute = AppPKeyRouteImport.update({
   path: '/p/$key',
   getParentRoute: () => AppRoute,
 } as any)
+const AppSettingsIndexRoute = AppSettingsIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => AppSettingsRoute,
+} as any)
+const AppSettingsAppearanceRoute = AppSettingsAppearanceRouteImport.update({
+  id: '/appearance',
+  path: '/appearance',
+  getParentRoute: () => AppSettingsRoute,
+} as any)
+const AppSettingsProfileRoute = AppSettingsProfileRouteImport.update({
+  id: '/profile',
+  path: '/profile',
+  getParentRoute: () => AppSettingsRoute,
+} as any)
+const AppSettingsRegionalRoute = AppSettingsRegionalRouteImport.update({
+  id: '/regional',
+  path: '/regional',
+  getParentRoute: () => AppSettingsRoute,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof AppIndexRoute
@@ -70,9 +100,14 @@ export interface FileRoutesByFullPath {
   '/setup': typeof SetupRoute
   '/sign-in': typeof SignInRoute
   '/admin': typeof AppAdminRouteWithChildren
+  '/settings': typeof AppSettingsRouteWithChildren
   '/admin/invites': typeof AppAdminInvitesRoute
   '/p/$key': typeof AppPKeyRoute
+  '/settings/appearance': typeof AppSettingsAppearanceRoute
+  '/settings/profile': typeof AppSettingsProfileRoute
+  '/settings/regional': typeof AppSettingsRegionalRoute
   '/admin/': typeof AppAdminIndexRoute
+  '/settings/': typeof AppSettingsIndexRoute
 }
 export interface FileRoutesByTo {
   '/register': typeof RegisterRoute
@@ -81,7 +116,11 @@ export interface FileRoutesByTo {
   '/': typeof AppIndexRoute
   '/admin/invites': typeof AppAdminInvitesRoute
   '/p/$key': typeof AppPKeyRoute
+  '/settings/appearance': typeof AppSettingsAppearanceRoute
+  '/settings/profile': typeof AppSettingsProfileRoute
+  '/settings/regional': typeof AppSettingsRegionalRoute
   '/admin': typeof AppAdminIndexRoute
+  '/settings': typeof AppSettingsIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -90,10 +129,15 @@ export interface FileRoutesById {
   '/setup': typeof SetupRoute
   '/sign-in': typeof SignInRoute
   '/_app/admin': typeof AppAdminRouteWithChildren
+  '/_app/settings': typeof AppSettingsRouteWithChildren
   '/_app/': typeof AppIndexRoute
   '/_app/admin/invites': typeof AppAdminInvitesRoute
   '/_app/p/$key': typeof AppPKeyRoute
+  '/_app/settings/appearance': typeof AppSettingsAppearanceRoute
+  '/_app/settings/profile': typeof AppSettingsProfileRoute
+  '/_app/settings/regional': typeof AppSettingsRegionalRoute
   '/_app/admin/': typeof AppAdminIndexRoute
+  '/_app/settings/': typeof AppSettingsIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -103,9 +147,14 @@ export interface FileRouteTypes {
     | '/setup'
     | '/sign-in'
     | '/admin'
+    | '/settings'
     | '/admin/invites'
     | '/p/$key'
+    | '/settings/appearance'
+    | '/settings/profile'
+    | '/settings/regional'
     | '/admin/'
+    | '/settings/'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/register'
@@ -114,7 +163,11 @@ export interface FileRouteTypes {
     | '/'
     | '/admin/invites'
     | '/p/$key'
+    | '/settings/appearance'
+    | '/settings/profile'
+    | '/settings/regional'
     | '/admin'
+    | '/settings'
   id:
     | '__root__'
     | '/_app'
@@ -122,10 +175,15 @@ export interface FileRouteTypes {
     | '/setup'
     | '/sign-in'
     | '/_app/admin'
+    | '/_app/settings'
     | '/_app/'
     | '/_app/admin/invites'
     | '/_app/p/$key'
+    | '/_app/settings/appearance'
+    | '/_app/settings/profile'
+    | '/_app/settings/regional'
     | '/_app/admin/'
+    | '/_app/settings/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -179,6 +237,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppAdminRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/settings': {
+      id: '/_app/settings'
+      path: '/settings'
+      fullPath: '/settings'
+      preLoaderRoute: typeof AppSettingsRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_app/admin/': {
       id: '/_app/admin/'
       path: '/'
@@ -200,6 +265,34 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppPKeyRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/settings/': {
+      id: '/_app/settings/'
+      path: '/'
+      fullPath: '/settings/'
+      preLoaderRoute: typeof AppSettingsIndexRouteImport
+      parentRoute: typeof AppSettingsRoute
+    }
+    '/_app/settings/appearance': {
+      id: '/_app/settings/appearance'
+      path: '/appearance'
+      fullPath: '/settings/appearance'
+      preLoaderRoute: typeof AppSettingsAppearanceRouteImport
+      parentRoute: typeof AppSettingsRoute
+    }
+    '/_app/settings/profile': {
+      id: '/_app/settings/profile'
+      path: '/profile'
+      fullPath: '/settings/profile'
+      preLoaderRoute: typeof AppSettingsProfileRouteImport
+      parentRoute: typeof AppSettingsRoute
+    }
+    '/_app/settings/regional': {
+      id: '/_app/settings/regional'
+      path: '/regional'
+      fullPath: '/settings/regional'
+      preLoaderRoute: typeof AppSettingsRegionalRouteImport
+      parentRoute: typeof AppSettingsRoute
+    }
   }
 }
 
@@ -217,14 +310,34 @@ const AppAdminRouteWithChildren = AppAdminRoute._addFileChildren(
   AppAdminRouteChildren,
 )
 
+interface AppSettingsRouteChildren {
+  AppSettingsAppearanceRoute: typeof AppSettingsAppearanceRoute
+  AppSettingsProfileRoute: typeof AppSettingsProfileRoute
+  AppSettingsRegionalRoute: typeof AppSettingsRegionalRoute
+  AppSettingsIndexRoute: typeof AppSettingsIndexRoute
+}
+
+const AppSettingsRouteChildren: AppSettingsRouteChildren = {
+  AppSettingsAppearanceRoute: AppSettingsAppearanceRoute,
+  AppSettingsProfileRoute: AppSettingsProfileRoute,
+  AppSettingsRegionalRoute: AppSettingsRegionalRoute,
+  AppSettingsIndexRoute: AppSettingsIndexRoute,
+}
+
+const AppSettingsRouteWithChildren = AppSettingsRoute._addFileChildren(
+  AppSettingsRouteChildren,
+)
+
 interface AppRouteChildren {
   AppAdminRoute: typeof AppAdminRouteWithChildren
+  AppSettingsRoute: typeof AppSettingsRouteWithChildren
   AppIndexRoute: typeof AppIndexRoute
   AppPKeyRoute: typeof AppPKeyRoute
 }
 
 const AppRouteChildren: AppRouteChildren = {
   AppAdminRoute: AppAdminRouteWithChildren,
+  AppSettingsRoute: AppSettingsRouteWithChildren,
   AppIndexRoute: AppIndexRoute,
   AppPKeyRoute: AppPKeyRoute,
 }

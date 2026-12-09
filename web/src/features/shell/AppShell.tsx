@@ -1,9 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import { Link } from '@tanstack/react-router';
+import { useSuspenseQuery } from '@tanstack/react-query';
 import { useCallback, useId, useRef, useState, type ReactNode } from 'react';
-import { ReauthenticationProvider, SiteFooter } from '../auth';
+import { ReauthenticationProvider, sessionQuery, SiteFooter } from '../auth';
 import { NavigationMenu } from '../projects';
+import { RegionalSettingsProvider } from '../../shared/lib';
 import { IconButton, Logo, MenuIcon, phoneQuery, useMediaQuery } from '../../shared/ui';
 import styles from './AppShell.module.css';
 import { UserMenu } from './UserMenu';
@@ -28,6 +30,10 @@ import { useHiddenWhileScrollingDown } from './useHiddenWhileScrollingDown';
  *
  * A page whose root carries `data-fills-viewport`, such as a board, gets exactly the window's
  * height: on desktops with the footer in view, on phones with the footer below the window's edge.
+ *
+ * The user's regional settings reach every page through `RegionalSettingsProvider` (requirements
+ * §13.3). The appearance settings belong to the device and are applied at start-up, before the
+ * session loads (`restoreAppearance`).
  */
 export function AppShell({ children }: { children: ReactNode }) {
   const isHeaderHidden = useHiddenWhileScrollingDown(useMediaQuery(phoneQuery));
@@ -38,6 +44,8 @@ export function AppShell({ children }: { children: ReactNode }) {
   const closeMenu = useCallback(() => {
     setMenuOpen(false);
   }, []);
+  const { timeZone, dateFormat, timeFormat, firstDayOfWeek } =
+    useSuspenseQuery(sessionQuery).data.user.preferences;
 
   return (
     <div className={styles.shell}>
@@ -83,7 +91,9 @@ export function AppShell({ children }: { children: ReactNode }) {
           )}
         </header>
         <main id="main" className={styles.main} tabIndex={-1} inert={isMenuOpen}>
-          <ReauthenticationProvider>{children}</ReauthenticationProvider>
+          <RegionalSettingsProvider settings={{ timeZone, dateFormat, timeFormat, firstDayOfWeek }}>
+            <ReauthenticationProvider>{children}</ReauthenticationProvider>
+          </RegionalSettingsProvider>
         </main>
       </div>
       <div className={styles.footer} inert={isMenuOpen}>

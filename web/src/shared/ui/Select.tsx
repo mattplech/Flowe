@@ -4,6 +4,7 @@ import clsx from 'clsx';
 import type { ReactNode } from 'react';
 import {
   Button as AriaButton,
+  Label,
   ListBox,
   ListBoxItem,
   Popover,
@@ -19,9 +20,21 @@ export interface SelectOption<K extends Key> {
   label: string;
 }
 
-export interface SelectProps<K extends Key> {
-  /** The select shows no label, so it needs a name for screen readers. */
-  'aria-label': string;
+export type SelectProps<K extends Key> = SelectOptions<K> &
+  (
+    | {
+        /** A select without a visible label needs a name for screen readers. */
+        'aria-label': string;
+        label?: never;
+      }
+    | {
+        /** A label above the select, as a form field has; the select then fills the width. */
+        label: string;
+        'aria-label'?: never;
+      }
+  );
+
+interface SelectOptions<K extends Key> {
   options: readonly SelectOption<K>[];
   value: K;
   onChange: (value: K) => void;
@@ -30,19 +43,23 @@ export interface SelectProps<K extends Key> {
   className?: string | undefined;
 }
 
-/** A compact select: a button showing the current option, opening a list of the others. */
+/**
+ * A select: a button showing the current option, opening a list of the others. Compact beside other
+ * controls, or with a label, a field of a form.
+ */
 export function Select<K extends Key>({
   options,
   value,
   onChange,
   icon,
   className,
+  label,
   ...props
 }: SelectProps<K>) {
   return (
     <AriaSelect
       {...props}
-      className={clsx(styles.select, className)}
+      className={clsx(styles.select, label !== undefined && styles.field, className)}
       value={value}
       onChange={(key) => {
         const option = options.find((candidate) => candidate.id === key);
@@ -51,6 +68,7 @@ export function Select<K extends Key>({
         }
       }}
     >
+      {label !== undefined && <Label className={clsx(styles.label)}>{label}</Label>}
       <AriaButton className={clsx(styles.button)}>
         {icon}
         <SelectValue className={clsx(styles.value)} />

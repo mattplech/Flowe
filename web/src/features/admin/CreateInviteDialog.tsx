@@ -5,7 +5,7 @@ import { useRef, useState } from 'react';
 import { Input, Label, TextField as AriaTextField } from 'react-aria-components';
 import { isReauthenticationCancelled } from '../auth';
 import { formErrorOf } from '../../shared/api';
-import { formatDate } from '../../shared/lib';
+import { formatDate, useRegionalSettings } from '../../shared/lib';
 import {
   Alert,
   Button,
@@ -87,6 +87,7 @@ export function CreateInviteDialog({ onClose }: { onClose: () => void }) {
 }
 
 function CreatedStep({ link, onClose }: { link: NewInviteLink; onClose: () => void }) {
+  const regional = useRegionalSettings();
   const [copied, setCopied] = useState(false);
   const fieldRef = useRef<HTMLInputElement>(null);
 
@@ -132,7 +133,7 @@ function CreatedStep({ link, onClose }: { link: NewInviteLink; onClose: () => vo
           {copied ? 'Copied' : 'Copy'}
         </Button>
       </div>
-      <p className={styles.note}>Works once. Expires on {formatDate(link.expiresAt)}.</p>
+      <p className={styles.note}>Works once. Expires on {formatDate(link.expiresAt, regional)}.</p>
     </Dialog>
   );
 }

@@ -87,5 +87,17 @@ export const limits = {
     "description": {
       "maxLength": 50000
     }
+  },
+  "UpdatePreferences": {
+    "timeZone": {
+      "minLength": 1,
+      "maxLength": 64
+    }
+  },
+  "UpdateProfile": {
+    "displayName": {
+      "minLength": 1,
+      "maxLength": 64
+    }
   }
 } as const;

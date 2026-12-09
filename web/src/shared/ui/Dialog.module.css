@@ -170,7 +170,8 @@
   }
 }
 
-@media (max-width: 48rem) and (prefers-reduced-motion: no-preference) {
+/* With reduced motion, the global rule makes these instant. */
+@media (max-width: 48rem) {
   .bottomSheet[data-entering] {
     animation: fade-in 200ms ease-out;
   }

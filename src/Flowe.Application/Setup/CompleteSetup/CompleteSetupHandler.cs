@@ -2,6 +2,7 @@
 
 using Flowe.Application.Accounts;
 using Flowe.Application.Common.Authorization;
+using Flowe.Application.Common.Contracts;
 using Flowe.Application.Common.Persistence;
 using Flowe.Application.Common.Requests;
 using Flowe.Application.Common.Results;
@@ -46,6 +47,7 @@ internal sealed class CompleteSetupHandler(
             Username.Create(command.Username),
             DisplayName.Create(command.DisplayName),
             TimeZoneId.Create(command.TimeZone),
+            UserPreferences.WithRegional(command.DateFormat?.ToDomain(), command.TimeFormat?.ToDomain(), command.FirstDayOfWeek?.ToDomain()),
             now);
         if (settings.CompleteSetup(superAdmin, now).Error is { } error)
         {

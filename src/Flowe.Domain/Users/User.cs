@@ -28,6 +28,15 @@ public sealed class User : AggregateRoot
 
     public TimeZoneId TimeZone { get; private set; } = null!;
 
+    /// <summary>Regional settings (requirements §13.3); appearance belongs to each device.</summary>
+    public UserPreferences Preferences { get; private set; } = UserPreferences.Default;
+
+    /// <summary>The avatar, 256 pixels square, or none: the initials stand in (requirements §6.1).</summary>
+    public Guid? AvatarFileId { get; private set; }
+
+    /// <summary>The same avatar at 64 pixels, for small places such as lists of people.</summary>
+    public Guid? AvatarThumbnailFileId { get; private set; }
+
     public DateTimeOffset CreatedAt { get; private set; }
 
     public int Rank => SystemRoles.RankOf(SystemRole);
@@ -51,6 +60,7 @@ public sealed class User : AggregateRoot
         Username username,
         DisplayName displayName,
         TimeZoneId timeZone,
+        UserPreferences preferences,
         DateTimeOffset now) =>
         new()
         {
@@ -60,6 +70,7 @@ public sealed class User : AggregateRoot
             SystemRole = SystemRole.SuperAdmin,
             Status = UserStatus.Active,
             TimeZone = timeZone,
+            Preferences = preferences,
             CreatedAt = now,
         };
 
@@ -73,6 +84,7 @@ public sealed class User : AggregateRoot
         Username username,
         DisplayName displayName,
         TimeZoneId timeZone,
+        UserPreferences preferences,
         InviteLink? inviteLink,
         DateTimeOffset now)
     {
@@ -84,10 +96,45 @@ public sealed class User : AggregateRoot
             SystemRole = SystemRole.User,
             Status = UserStatus.Active,
             TimeZone = timeZone,
+            Preferences = preferences,
             CreatedAt = now,
         };
         inviteLink?.Use(user, now);
         user.Raise(new UserRegistered(id, inviteLink?.Id));
         return user;
     }
+
+    /// <summary>The user changed the name everyone sees (requirements §6.1).</summary>
+    public void ChangeDisplayName(DisplayName displayName) => DisplayName = displayName;
+
+    /// <summary>The user chose other regional settings, which apply at once (requirements §13.3).</summary>
+    public void ChangePreferences(UserPreferences preferences, TimeZoneId timeZone)
+    {
+        Preferences = preferences;
+        TimeZone = timeZone;
+    }
+
+    /// <summary>
+    /// A new avatar, in its two sizes. Returns the files of the avatar it replaces, which the caller
+    /// deletes; a user has at most one avatar.
+    /// </summary>
+    public IReadOnlyList<Guid> SetAvatar(Guid fileId, Guid thumbnailFileId)
+    {
+        var replaced = AvatarFiles;
+        AvatarFileId = fileId;
+        AvatarThumbnailFileId = thumbnailFileId;
+        return replaced;
+    }
+
+    /// <summary>Back to the initials. Returns the files of the removed avatar, which the caller deletes.</summary>
+    public IReadOnlyList<Guid> RemoveAvatar()
+    {
+        var removed = AvatarFiles;
+        AvatarFileId = null;
+        AvatarThumbnailFileId = null;
+        return removed;
+    }
+
+    private IReadOnlyList<Guid> AvatarFiles =>
+        [.. new[] { AvatarFileId, AvatarThumbnailFileId }.OfType<Guid>()];
 }

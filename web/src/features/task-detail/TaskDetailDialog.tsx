@@ -5,7 +5,7 @@ import { useBlocker } from '@tanstack/react-router';
 import clsx from 'clsx';
 import { useState } from 'react';
 import { ApiError, fieldErrorsOf } from '../../shared/api';
-import { formatDateTime, timeAgo } from '../../shared/lib';
+import { formatDateTime, timeAgo, useRegionalSettings } from '../../shared/lib';
 import {
   ActionMenu,
   Alert,
@@ -103,6 +103,7 @@ function LoadedTaskDialog({
   task: TaskDetail;
   reload: () => Promise<{ data?: TaskDetail | undefined }>;
 }) {
+  const regional = useRegionalSettings();
   const isPhone = useMediaQuery(phoneQuery);
   const [editing, setEditing] = useState<{ values: TaskFormValues; base: TaskDetail }>();
   const [deleting, setDeleting] = useState(false);
@@ -269,7 +270,7 @@ function LoadedTaskDialog({
       <div className={clsx(styles.metadataRow)}>
         <dt>Created</dt>
         <dd>
-          {formatDateTime(task.createdAt, now)} by <bdi>{task.createdBy.displayName}</bdi>
+          {formatDateTime(task.createdAt, now, regional)} by <bdi>{task.createdBy.displayName}</bdi>
         </dd>
       </div>
       <div className={clsx(styles.metadataRow)}>
@@ -277,7 +278,7 @@ function LoadedTaskDialog({
         <dd>
           <time
             dateTime={task.updatedAt}
-            title={formatDateTime(task.updatedAt, now, { year: 'always' })}
+            title={formatDateTime(task.updatedAt, now, regional, { year: 'always' })}
           >
             {timeAgo(task.updatedAt, now)}
           </time>
@@ -286,7 +287,7 @@ function LoadedTaskDialog({
       {task.completedAt != null && (
         <div className={clsx(styles.metadataRow)}>
           <dt>Completed</dt>
-          <dd>{formatDateTime(task.completedAt, now)}</dd>
+          <dd>{formatDateTime(task.completedAt, now, regional)}</dd>
         </div>
       )}
     </dl>

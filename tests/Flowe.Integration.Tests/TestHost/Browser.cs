@@ -141,5 +141,45 @@ public sealed class Browser : IDisposable
     public async Task<JsonElement> GetSessionAsync() =>
         await Http.GetFromJsonAsync<JsonElement>("/api/v1/session", TestContext.Current.CancellationToken);
 
+    public Task<HttpResponseMessage> UpdateProfileAsync(string displayName) =>
+        Http.PatchAsJsonAsync("/api/v1/me/profile", new { displayName }, TestContext.Current.CancellationToken);
+
+    public Task<HttpResponseMessage> UpdatePreferencesAsync(object changes) =>
+        Http.PatchAsJsonAsync("/api/v1/me/preferences", changes, TestContext.Current.CancellationToken);
+
+    /// <summary>The avatar upload's form: the image as <c>file</c> and the square as <c>cropX</c>, <c>cropY</c> and <c>cropSize</c>.</summary>
+    public static MultipartFormDataContent AvatarForm(byte[] image, int cropX, int cropY, int cropSize, string fileName = "avatar.png")
+    {
+        var form = new MultipartFormDataContent
+        {
+            { new ByteArrayContent(image), "file", fileName },
+            { new StringContent(cropX.ToString(System.Globalization.CultureInfo.InvariantCulture)), "cropX" },
+            { new StringContent(cropY.ToString(System.Globalization.CultureInfo.InvariantCulture)), "cropY" },
+            { new StringContent(cropSize.ToString(System.Globalization.CultureInfo.InvariantCulture)), "cropSize" },
+        };
+        return form;
+    }
+
+    public async Task<HttpResponseMessage> UploadAvatarAsync(byte[] image, int cropX, int cropY, int cropSize, string fileName = "avatar.png")
+    {
+        using var form = AvatarForm(image, cropX, cropY, cropSize, fileName);
+        return await Http.PutAsync("/api/v1/me/avatar", form, TestContext.Current.CancellationToken);
+    }
+
+    /// <summary>Uploads a 100 by 100 picture as the avatar and returns its files' IDs.</summary>
+    public async Task<(Guid FileId, Guid ThumbnailFileId)> SetAvatarAsync()
+    {
+        using var response = await UploadAvatarAsync(TestImages.Halves(100, 100), 0, 0, 100);
+        response.StatusCode.ShouldBe(System.Net.HttpStatusCode.OK, await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
+        var avatar = (await response.Content.ReadFromJsonAsync<JsonElement>(TestContext.Current.CancellationToken)).GetProperty("avatar");
+        return (avatar.GetProperty("fileId").GetGuid(), avatar.GetProperty("thumbnailFileId").GetGuid());
+    }
+
+    public Task<HttpResponseMessage> RemoveAvatarAsync() =>
+        Http.DeleteAsync("/api/v1/me/avatar", TestContext.Current.CancellationToken);
+
+    public Task<HttpResponseMessage> GetFileAsync(Guid id) =>
+        Http.GetAsync($"/api/v1/files/{id}", TestContext.Current.CancellationToken);
+
     public void Dispose() => Http.Dispose();
 }

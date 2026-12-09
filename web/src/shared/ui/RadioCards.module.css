@@ -1,0 +1,90 @@
+/* SPDX-License-Identifier: AGPL-3.0-or-later */
+
+.group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.label {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-small);
+  font-weight: var(--font-weight-medium);
+}
+
+/* The card is the field; its button's label covers it whole, so a click anywhere chooses it. */
+.card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 0.125rem;
+  min-height: 3.125rem;
+  padding: 0.8125rem var(--space-4);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-control);
+  background: var(--color-surface);
+}
+
+.card:has([data-hovered]) {
+  border-color: var(--color-text-muted);
+}
+
+.card[data-selected] {
+  border-color: var(--color-primary);
+  background: var(--color-primary-soft);
+}
+
+.card:has([data-focus-visible]) {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+.button {
+  display: flex;
+  gap: var(--space-3);
+  align-items: center;
+  cursor: pointer;
+}
+
+.button::after {
+  content: '';
+  position: absolute;
+  z-index: 0;
+  inset: 0;
+}
+
+/* Above the label's overlay, so a click on them lands on them; it chooses the option all the same. */
+.dot,
+.name {
+  position: relative;
+  z-index: 1;
+}
+
+/* The radio button itself: a ring, filled in the middle when chosen. */
+.dot {
+  flex: none;
+  width: 1.125rem;
+  height: 1.125rem;
+  border: 1.5px solid var(--color-text-muted);
+  border-radius: var(--radius-round);
+}
+
+.card[data-selected] .dot {
+  border: 5px solid var(--color-primary);
+  background: var(--color-surface);
+}
+
+.name {
+  color: var(--color-text);
+  font-size: var(--font-size-control);
+  font-weight: var(--font-weight-medium);
+  line-height: 1.25rem;
+}
+
+/* Under the name, past the radio button and the gap. */
+.description {
+  padding-left: calc(1.125rem + var(--space-3));
+  color: var(--color-text-muted);
+  font-size: var(--font-size-small);
+  line-height: 1.125rem;
+}

@@ -2,6 +2,7 @@
 
 import clsx from 'clsx';
 import { useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { prefersReducedMotion } from '../../shared/lib';
 import { ChevronLeftIcon, ChevronRightIcon, IconButton } from '../../shared/ui';
 import styles from './HomeView.module.css';
 
@@ -74,7 +75,7 @@ export function CardRow({
       return;
     }
     const gap = Number.parseFloat(getComputedStyle(card.parentElement ?? card).columnGap) || 0;
-    const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const reduceMotion = prefersReducedMotion();
     scroller.scrollBy({
       left: direction * (card.getBoundingClientRect().width + gap),
       behavior: reduceMotion ? 'instant' : 'smooth',

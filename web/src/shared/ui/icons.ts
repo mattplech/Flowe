@@ -39,6 +39,7 @@ export {
   Search as SearchIcon,
   Star as StarIcon,
   Trash2 as TrashIcon,
+  UserRound as UserIcon,
   type LucideProps as IconProps,
 } from 'lucide-react';
 

@@ -35,8 +35,9 @@ Requests with a bearer token need neither, because another website can't make a 
 - **JSON** uses camelCase field names and strings for enumerations. Numbers are always JSON numbers, never strings.
 - **Unknown fields and values:** a version only ever *adds* endpoints, optional fields and enumeration values (see [Versions and deprecations](#versions-and-deprecations)). Ignore fields you don't know, and handle enumeration values you don't know.
 - **Identifiers:** every object has an `id`, a UUID that never changes. Projects and tasks also have a `key` that people use, such as `WEB` and `WEB-42`; wherever a path names a project or a task, either form works.
-- **Times** are ISO 8601, in the signed-in user's time zone, with its offset.
-- **Responses are never cached:** every API response carries `Cache-Control: no-store`.
+- **Times** are ISO 8601, in the signed-in user's time zone, with its offset. The zone is the user's Regional setting, which `PATCH /api/v1/me/preferences` changes with `timeZone`.
+- **Responses are never cached:** every API response carries `Cache-Control: no-store`, except files: an avatar, `GET /api/v1/files/{id}`, never changes behind its address and may be cached for good.
+- **Uploads** are multipart forms. An avatar is `PUT /api/v1/me/avatar` with the image as `file` (JPEG, PNG or WebP, 5 MB by default) and the square it shows as `cropX`, `cropY` and `cropSize`, in the image's pixels.
 - **Text** is trimmed and normalized to Unicode NFC. Each field's limits are in the OpenAPI document (`minLength`, `maxLength`); lengths count Unicode characters, not bytes.
 
 ## Errors
@@ -83,8 +84,8 @@ A project you can't see answers 404, like one that doesn't exist, so the API nev
 
 ## Rate limits and a busy server
 
-- **429 `rate_limit.exceeded`:** you sent more requests than allowed. Opening a board has a limit of its own, 60 a minute by default, and so have checking project keys, 30 checks a minute and 300 a day, and creating invite links, 20 an hour. Wait the number of seconds in the `Retry-After` header, then try again. Limits count per user across the web app, the REST API and MCP together, so switching channels doesn't reset them. Requests that need no sign-in, such as signing in, are limited per IP address.
-- **503 `server.busy`:** the server is doing as much expensive work as it allows at once, for example checking passwords. Wait the number of seconds in `Retry-After`, then try again.
+- **429 `rate_limit.exceeded`:** you sent more requests than allowed. Opening a board has a limit of its own, 60 a minute by default, and so have checking project keys, 30 checks a minute and 300 a day, creating invite links, 20 an hour, and uploads, 30 a minute. Wait the number of seconds in the `Retry-After` header, then try again. Limits count per user across the web app, the REST API and MCP together, so switching channels doesn't reset them. Requests that need no sign-in, such as signing in, are limited per IP address.
+- **503 `server.busy`:** the server is doing as much expensive work as it allows at once, for example checking passwords or processing images. Wait the number of seconds in `Retry-After`, then try again.
 
 Every limit is set by the operator of the Flowe installation; the defaults are in [.env.example](../.env.example). Normal work, such as changing 20 tasks in a row, stays well within them.
 

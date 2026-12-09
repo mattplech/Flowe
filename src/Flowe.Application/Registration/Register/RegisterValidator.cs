@@ -18,5 +18,8 @@ internal sealed class RegisterValidator : AbstractValidator<Register>
             PasswordRules.Check(password, request.Username)
             ?? (passwordStrength.IsTooWeak(password, [request.Username, request.DisplayName]) ? PasswordRules.TooWeak : null));
         RuleFor(request => request.TimeZone).Satisfies(TimeZoneId.Check);
+        RuleFor(request => request.DateFormat).IsInEnum();
+        RuleFor(request => request.TimeFormat).IsInEnum();
+        RuleFor(request => request.FirstDayOfWeek).IsInEnum();
     }
 }

@@ -40,7 +40,7 @@ public sealed class InviteLinkTests
         var link = Create(InviteLinkExpiry.Default);
         var later = TestData.Now.AddHours(1);
 
-        var user = User.Register(Guid.NewGuid(), Username.Create("lena"), DisplayName.Create("Lena"), TimeZoneId.Create("UTC"), link, later);
+        var user = User.Register(Guid.NewGuid(), Username.Create("lena"), DisplayName.Create("Lena"), TimeZoneId.Create("UTC"), UserPreferences.Default, link, later);
 
         link.UsedAt.ShouldBe(later);
         link.UsedByUserId.ShouldBe(user.Id);

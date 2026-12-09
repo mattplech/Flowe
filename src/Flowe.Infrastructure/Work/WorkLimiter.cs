@@ -25,6 +25,7 @@ internal sealed class WorkLimiter : IWorkLimiter, IDisposable
             [WorkKind.PasswordHashing] = new(
                 options.Value.PasswordHashing ?? Environment.ProcessorCount,
                 options.Value.PasswordHashingQueue),
+            [WorkKind.ImageProcessing] = new(options.Value.ImageProcessing, options.Value.ImageProcessingQueue),
         };
     }
 

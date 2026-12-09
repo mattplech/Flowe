@@ -13,6 +13,7 @@ internal static class TestData
         Username.Create("jana"),
         DisplayName.Create("Jana Nováková"),
         TimeZoneId.Create("Europe/Prague"),
+        UserPreferences.Default,
         Now);
 
     public static User RegisteredUser(string username = "lena") => User.Register(
@@ -20,6 +21,7 @@ internal static class TestData
         Username.Create(username),
         DisplayName.Create("Lena Fischer"),
         TimeZoneId.Create("Europe/Berlin"),
+        UserPreferences.Default,
         inviteLink: null,
         Now);
 }

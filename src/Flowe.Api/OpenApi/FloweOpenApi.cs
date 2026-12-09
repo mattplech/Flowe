@@ -82,6 +82,13 @@ internal static class FloweOpenApi
                 schema.Format = "date-time";
             }
 
+            // An enumeration's schema is shared by every use, so it mustn't take null from an optional
+            // one, which the generator may meet first; optional uses add null themselves (oneOf).
+            if ((Nullable.GetUnderlyingType(context.JsonTypeInfo.Type) ?? context.JsonTypeInfo.Type).IsEnum && schema.Enum is { } members)
+            {
+                schema.Enum = [.. members.Where(member => member is not null)];
+            }
+
             if (IsPatchValue(context.JsonTypeInfo.Type))
             {
                 DescribePatchValue(schema, context.JsonTypeInfo.Type);

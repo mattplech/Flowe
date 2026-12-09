@@ -2,6 +2,7 @@
 
 - **Status:** Accepted (the license on 2026-11-21, the dependency policy on 2026-11-22)
 - **Date:** 2026-11-20
+- **Revised:** 2026-12-09 (step 4: ImageSharp is replaced by SkiaSharp (MIT), because its later versions need a license key to build; see [ADR 0045](0045-images-processed-with-skiasharp.md))
 - **Related:** requirements §1.1, §4.1, §13.2, §14.3 · architecture: [Libraries](../architecture.md#24-libraries), [Deployment and operations](../architecture.md#28-deployment-and-operations)
 
 ## Context

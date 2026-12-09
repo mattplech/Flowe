@@ -6,7 +6,13 @@ import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { afterEach, describe, expect, it } from 'vitest';
-import { handlers, problem, server, sourceCodeUrl } from '../shared/testing/server';
+import {
+  defaultPreferences,
+  handlers,
+  problem,
+  server,
+  sourceCodeUrl,
+} from '../shared/testing/server';
 import { createQueryClient } from './queryClient';
 import { createAppRouter } from './router';
 
@@ -255,6 +261,8 @@ const signedInSession = {
     username: 'jana',
     displayName: 'Jana Nováková',
     systemPermissions: [],
+    avatar: null,
+    preferences: defaultPreferences,
   },
   csrfToken: 'csrf-token',
 };
@@ -407,5 +415,26 @@ describe('the admin area', () => {
     await user.click(screen.getByRole('button', { name: 'Account of Jana Nováková' }));
     expect(await screen.findByRole('menuitem', { name: 'Sign out' })).toBeDefined();
     expect(screen.queryByRole('menuitem', { name: 'Admin area' })).toBeNull();
+  });
+});
+
+describe('the settings', () => {
+  it('open at Profile from the user menu, and go from section to section', async () => {
+    server.use(handlers.status(false), handlers.signedIn(), handlers.projects());
+    const router = renderApp('/');
+    const user = userEvent.setup();
+
+    await user.click(await screen.findByRole('button', { name: 'Account of Jana Nováková' }));
+    await user.click(await screen.findByRole('menuitem', { name: 'Settings' }));
+
+    expect(await screen.findByRole('heading', { name: 'Profile' })).toBeDefined();
+    expect(router.state.location.pathname).toBe('/settings/profile');
+
+    await user.click(screen.getByRole('link', { name: 'Regional' }));
+
+    expect(await screen.findByRole('heading', { name: 'Regional' })).toBeDefined();
+    expect(screen.getByRole('link', { name: 'Regional' }).getAttribute('aria-current')).toBe(
+      'page',
+    );
   });
 });

@@ -12,6 +12,7 @@ using Flowe.Domain.Invites;
 using Flowe.Domain.Users;
 using Microsoft.Extensions.Time.Testing;
 using NSubstitute;
+using Contracts = Flowe.Application.Common.Contracts;
 
 namespace Flowe.Application.Tests.Registration;
 
@@ -44,6 +45,31 @@ public sealed class RegisterTests
         _credentials.Received(1).AddAccount(Arg.Any<Guid>(), "password-hash");
         _link.UsedAt.ShouldBe(TestData.Now);
         await _unitOfWork.Received(1).CommitAsync(Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task The_regional_formats_the_browser_detected_become_the_users_settings()
+    {
+        var withFormats = Valid with
+        {
+            DateFormat = Contracts.DateFormat.DayMonthYearDotted,
+            TimeFormat = Contracts.TimeFormat.TwentyFourHour,
+            FirstDayOfWeek = Contracts.FirstDayOfWeek.Sunday,
+        };
+
+        var expected = UserPreferences.Default with { DateFormat = DateFormat.DayMonthYearDotted, FirstDayOfWeek = FirstDayOfWeek.Sunday };
+
+        await Handler(RegistrationMode.InviteOnly).HandleAsync(withFormats, TestContext.Current.CancellationToken);
+
+        _users.Received(1).Add(Arg.Is<User>(user => user.Preferences == expected));
+    }
+
+    [Fact]
+    public async Task Without_detected_formats_the_defaults_apply()
+    {
+        await Handler(RegistrationMode.InviteOnly).HandleAsync(Valid, TestContext.Current.CancellationToken);
+
+        _users.Received(1).Add(Arg.Is<User>(user => user.Preferences == UserPreferences.Default));
     }
 
     [Fact]

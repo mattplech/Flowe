@@ -17,6 +17,7 @@ internal static class TestData
         Username.Create(username),
         DisplayName.Create("Jana Nováková"),
         TimeZoneId.Create("Europe/Prague"),
+        UserPreferences.Default,
         Now);
 
     /// <summary>A user who registered while registration was open, with the User role.</summary>
@@ -25,6 +26,7 @@ internal static class TestData
         Username.Create(username),
         DisplayName.Create("Lena Fischer"),
         TimeZoneId.Create("Europe/Berlin"),
+        UserPreferences.Default,
         inviteLink: null,
         Now);
 

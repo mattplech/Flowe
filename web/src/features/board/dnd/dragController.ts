@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import { animate } from 'motion';
+import { prefersReducedMotion } from '../../../shared/lib';
 import {
   awaitLanding,
   boardModel,
@@ -402,13 +403,6 @@ function listen(mode: DragMode): void {
   removeListeners = () => {
     controller.abort();
   };
-}
-
-function prefersReducedMotion(): boolean {
-  return (
-    typeof window.matchMedia === 'function' &&
-    window.matchMedia('(prefers-reduced-motion: reduce)').matches
-  );
 }
 
 /** Picks a card up: with the pointer at `point`, or with the keyboard when there is none. */

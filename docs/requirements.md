@@ -416,7 +416,7 @@ There are three access channels. The channel of a request is determined by the c
 | Category | Examples | Browser | REST API token | MCP |
 |---|---|---|---|---|
 | Project and board work | Everything governed by project permissions except the rows below: tasks, columns, tags, listing members and pending invitations, restoring from trash, project name and description. Also creating a project and listing one's own project invitations | ✓ | ✓ | ✓ |
-| Personal settings | Display name, avatar, appearance, regional settings, personal sort modes | ✓ | ✓ | ✓ |
+| Personal settings | Display name, avatar, regional settings, personal sort modes | ✓ | ✓ | ✓ |
 | Read-only administration | Listing users, invites and projects in the admin area; reading the audit log | ✓ | ✓ | ✓ |
 | Membership | Inviting members, changing or revoking invitations, changing roles, removing members; accepting or declining one's own project invitations; leaving a project | ✓ | ✗ | ✗ |
 | Destructive and administrative | Deleting a project, permanently deleting from trash, transferring ownership, admin-area operations that change data and aren't listed in the next row | ✓ | ✗ | ✗ |
@@ -921,10 +921,14 @@ Until the trash exists (§8.8), deleting a task, column or tag is permanent and 
 | Security | Change password; enable or disable 2FA; recovery codes (remaining count, regenerate); active browser sessions, each of the others can be signed out (§6.4); login history; passkeys **[Nice]** |
 | Access tokens | Personal access tokens (§6.11) and connected apps **[Should]** (§6.12), each with its scope; revoke one, or all at once |
 | Appearance | Theme (System, Light, Dark); card density (Comfortable, Compact); reduce motion (System, On, Off) |
-| Regional | Time zone, chosen from a searchable list (stored on the server; initially the zone the browser detects at registration or setup); date format (Dec 8, 2026; 8 Dec 2026; 8. 12. 2026; 12/8/2026; 2026-12-08); 12- or 24-hour time; first day of the week |
+| Regional | Time zone, chosen from a searchable list (stored on the server; initially the zone the browser detects at registration or setup); date format (Dec 8, 2026; 8 Dec 2026; 8. 12. 2026; 12/8/2026; 2026-12-08); 12- or 24-hour time; first day of the week (Monday or Sunday) |
 | Account | Delete account (§6.9); export my data **[Nice]** |
 
 - The display name is saved with a Save button, and a new avatar when its crop is confirmed. Appearance and Regional settings apply as soon as they're chosen, without a Save button.
+- Appearance settings belong to the device: each browser keeps its own, before and after signing in, and they never reach the server. Regional settings are kept on the server, so they follow the user to every device.
+- **Card density:** Compact keeps a task card's content (§8.3), with less space around it and a one-line description preview, so more cards fit on the screen.
+- **Starting values:** on a new device, the appearance settings start at System, Comfortable and System. The regional settings start with those of the browser's language at registration or setup: its time zone, the date format that matches its order of day, month and year, its 12- or 24-hour clock and its first day of the week, if that is Monday or Sunday. Where the browser doesn't tell, or its language starts weeks on another day, they are Dec 8, 2026, 24-hour time and Monday.
+- **Dates in the current year** are written without the year, in every date format ("Dec 8", "8. 12.", "12-08"); dates in other years with it.
 
 ### 13.4 My tasks [Should]
 

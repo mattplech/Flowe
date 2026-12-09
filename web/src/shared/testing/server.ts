@@ -4,6 +4,14 @@ import { http, HttpResponse, type JsonBodyType } from 'msw';
 import { setupServer } from 'msw/node';
 import type { ApiProblem, ErrorCode } from '../api';
 
+/** The preferences of a new account, as the session reports them. */
+export const defaultPreferences = {
+  timeZone: 'Europe/Prague',
+  dateFormat: 'monthNameDayYear',
+  timeFormat: 'twentyFourHour',
+  firstDayOfWeek: 'monday',
+} as const;
+
 /** The API as the tests see it: each test sets the answers it needs (Vitest only). */
 export const server = setupServer();
 
@@ -46,7 +54,7 @@ export const handlers = {
         registration,
       }),
     ),
-  /** A signed-in user with the User role; `systemPermissions` makes them an admin. */
+  /** A signed-in user with the User role and the default preferences; `systemPermissions` makes them an admin. */
   signedIn: (displayName = 'Jana Nováková', systemPermissions: string[] = []) =>
     http.get('*/api/v1/session', () =>
       HttpResponse.json({
@@ -55,6 +63,8 @@ export const handlers = {
           username: 'jana',
           displayName,
           systemPermissions,
+          avatar: null,
+          preferences: defaultPreferences,
         },
         csrfToken: 'csrf-token',
       }),

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 using Flowe.Application.Accounts.CleanUpExpiredCredentials;
+using Flowe.Application.Files.DeleteOrphanedFiles;
 
 namespace Flowe.Application.Jobs;
 
@@ -13,5 +14,9 @@ public static class BackgroundJobs
             "Credential cleanup",
             TimeSpan.FromHours(1),
             new CleanUpExpiredCredentials()),
+        JobDefinition.For<DeleteOrphanedFiles, OrphanedFileCleanup>(
+            "Orphaned files",
+            TimeSpan.FromDays(1),
+            new DeleteOrphanedFiles()),
     ];
 }

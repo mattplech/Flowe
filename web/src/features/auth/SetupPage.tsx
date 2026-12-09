@@ -9,14 +9,18 @@ import styles from './AnonymousPage.module.css';
 import { useCompleteSetup, type CompleteSetupRequest } from './api';
 import { fieldErrorsOf, formErrorOf } from '../../shared/api';
 import { PasswordStrengthMeter } from './PasswordStrengthMeter';
+import { browserRegion } from './browserRegion';
 import { formatSetupCode } from './setupCode';
 import { usePasswordStrength } from './usePasswordStrength';
 
-type SetupForm = Omit<CompleteSetupRequest, 'timeZone'>;
+type SetupForm = Omit<
+  CompleteSetupRequest,
+  'timeZone' | 'dateFormat' | 'timeFormat' | 'firstDayOfWeek'
+>;
 
 /**
  * First-run setup (requirements §6.2): the setup code from the app's log, and the first account,
- * which becomes the Super Admin. Its time zone is the browser's (requirements §13.3). While the
+ * which becomes the Super Admin. Its time zone and regional formats are the browser's (requirements §13.3). While the
  * password is typed, its strength shows under it; the server refuses one that is too easy to guess
  * (ADR 0036).
  */
@@ -34,9 +38,8 @@ export function SetupPage() {
   const formError = formErrorOf(completeSetup.error);
 
   const submit = handleSubmit((values) => {
-    const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
     completeSetup.mutate(
-      { ...values, timeZone },
+      { ...values, ...browserRegion() },
       { onSuccess: () => void navigate({ to: '/sign-in', search: { username: values.username } }) },
     );
   });

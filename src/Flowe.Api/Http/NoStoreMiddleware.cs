@@ -7,7 +7,8 @@ namespace Flowe.Api.Http;
 
 /// <summary>
 /// API responses are never cached, so a shared computer's browser cache keeps no data and no CSRF
-/// token (architecture: REST API, Transport details).
+/// token (architecture: REST API, Transport details). The one exception, avatars, sets its own
+/// caching before the response starts, and keeps it.
 /// </summary>
 internal sealed class NoStoreMiddleware(RequestDelegate next)
 {
@@ -17,7 +18,10 @@ internal sealed class NoStoreMiddleware(RequestDelegate next)
         {
             http.Response.OnStarting(() =>
             {
-                http.Response.Headers[HeaderNames.CacheControl] = "no-store";
+                if (!http.Response.Headers.ContainsKey(HeaderNames.CacheControl))
+                {
+                    http.Response.Headers[HeaderNames.CacheControl] = "no-store";
+                }
                 return Task.CompletedTask;
             });
         }

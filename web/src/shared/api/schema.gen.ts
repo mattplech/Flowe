@@ -361,6 +361,84 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/me/profile": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Changes the signed-in user's display name. */
+        patch: operations["UpdateProfile"];
+        trace?: never;
+    };
+    "/api/v1/me/preferences": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Changes the signed-in user's appearance and regional settings; a field left out stays as it is.
+         * @description The time zone, an IANA ID such as Europe/Prague, decides the offset of every time the API writes for the user, and how times without an offset are read.
+         */
+        patch: operations["UpdatePreferences"];
+        trace?: never;
+    };
+    "/api/v1/me/avatar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Gives the signed-in user a new avatar, cut from a JPEG, PNG or WebP image.
+         * @description A multipart form with the image as file, and the square the avatar shows as cropX, cropY and cropSize, in the image's pixels as it is displayed (turned as its EXIF orientation says). The avatar is stored as WebP at 256 and 64 pixels; the one it replaces is deleted.
+         */
+        put: operations["UploadAvatar"];
+        post?: never;
+        /** Removes the signed-in user's avatar; their initials stand in again. */
+        delete: operations["RemoveAvatar"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/files/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * A file's content, such as an avatar, which any signed-in user may see.
+         * @description A file's content never changes; a new avatar is a new file. Avatars may therefore be cached for good.
+         */
+        get: operations["GetFile"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -393,7 +471,7 @@ export interface components {
              * @description The stable error code, from the catalog listed in this document.
              * @enum {string}
              */
-            code: "validation.failed" | "request.malformed" | "auth.unauthenticated" | "auth.sign_in_failed" | "access.channel_not_allowed" | "access.forbidden" | "auth.reauthentication_required" | "csrf.token_invalid" | "csrf.cross_origin" | "setup.required" | "setup.already_completed" | "user.username_taken" | "registration.invitation_only" | "invite.not_found" | "invite.already_used" | "project.key_unavailable" | "project.limit_reached" | "project.not_found" | "column.not_found" | "column.limit_reached" | "column.name_taken" | "column.done_column_not_deletable" | "column.done_column_not_movable" | "column.done_column_color_fixed" | "task.not_found" | "project.task_limit_reached" | "concurrency.conflict" | "rate_limit.exceeded" | "server.busy" | "server.error";
+            code: "validation.failed" | "request.malformed" | "auth.unauthenticated" | "auth.sign_in_failed" | "access.channel_not_allowed" | "access.forbidden" | "auth.reauthentication_required" | "csrf.token_invalid" | "csrf.cross_origin" | "setup.required" | "setup.already_completed" | "user.username_taken" | "registration.invitation_only" | "invite.not_found" | "invite.already_used" | "project.key_unavailable" | "project.limit_reached" | "project.not_found" | "column.not_found" | "column.limit_reached" | "column.name_taken" | "column.done_column_not_deletable" | "column.done_column_not_movable" | "column.done_column_color_fixed" | "task.not_found" | "project.task_limit_reached" | "concurrency.conflict" | "file.not_found" | "rate_limit.exceeded" | "server.busy" | "server.error";
             /** @description Every invalid field, by its name in the request. */
             errors?: null | {
                 [key: string]: components["schemas"]["FieldError"][];
@@ -402,6 +480,36 @@ export interface components {
             traceId: string;
             /** @description For `concurrency.conflict`: the entity as it is now, in the shape the endpoint returns it. */
             current?: unknown;
+        };
+        /**
+         * @description A user's avatar (requirements §6.1): the files of its two sizes, 256 and 64 pixels square, each
+         *     downloaded from `/api/v1/files/{id}`. A new avatar has new files, so their content never changes.
+         */
+        Avatar: {
+            /** Format: uuid */
+            fileId: string;
+            /** Format: uuid */
+            thumbnailFileId: string;
+        };
+        /** @description The avatar upload's form, for the OpenAPI document. */
+        AvatarUploadForm: {
+            /** @description A JPEG, PNG or WebP image. */
+            file: components["schemas"]["IFormFile"];
+            /**
+             * Format: int32
+             * @description The left edge of the square the avatar shows.
+             */
+            cropX: number;
+            /**
+             * Format: int32
+             * @description Its top edge.
+             */
+            cropY: number;
+            /**
+             * Format: int32
+             * @description Its side.
+             */
+            cropSize: number;
         };
         /**
          * @description What opening a project's board loads (requirements §8.1, §14.5): the project, its columns in
@@ -512,7 +620,8 @@ export interface components {
         /**
          * @description Creates the first user as Super Admin, with the setup code from the log (requirements §6.2).
          *     The time zone is the IANA zone the browser reports, the user's zone from then on (requirements
-         *     §13.3). The new Super Admin then signs in. 2FA enrolment joins setup with step 8 of the
+         *     §13.3); the date format, clock and first day of the week are those of the browser's language,
+         *     or the defaults when left out. The new Super Admin then signs in. 2FA enrolment joins setup with step 8 of the
          *     delivery plan.
          */
         CompleteSetup: {
@@ -521,6 +630,9 @@ export interface components {
             displayName: string;
             password: string;
             timeZone: string;
+            dateFormat?: null | components["schemas"]["DateFormat"];
+            timeFormat?: null | components["schemas"]["TimeFormat"];
+            firstDayOfWeek?: null | components["schemas"]["FirstDayOfWeek"];
         };
         /**
          * @description Creates a single-use invite link (requirements §6.3). It needs ManageInvites and
@@ -557,7 +669,8 @@ export interface components {
         };
         /**
          * @description The signed-in user, with their effective system permissions (requirements §6.7), so the web
-         *     app shows the admin area and its sections only to those who can use them (requirements §6.8).
+         *     app shows the admin area and its sections only to those who can use them (requirements §6.8),
+         *     their avatar, if any, and the appearance and regional settings the web app applies (requirements §13.3).
          */
         CurrentUser: {
             /** Format: uuid */
@@ -565,12 +678,20 @@ export interface components {
             username: string;
             displayName: string;
             systemPermissions: components["schemas"]["SystemPermissionCode"][];
+            avatar: null | components["schemas"]["Avatar"];
+            preferences: components["schemas"]["Preferences"];
         };
+        /** @enum {unknown} */
+        DateFormat: "monthNameDayYear" | "dayMonthNameYear" | "dayMonthYearDotted" | "monthDayYearSlashed" | "iso";
         /** @description One rule a field broke, e.g. `too_long` with "At most 32 characters.". */
         FieldError: {
             code: string;
             message: string;
         };
+        /** @enum {unknown} */
+        FirstDayOfWeek: "monday" | "sunday";
+        /** Format: binary */
+        IFormFile: string;
         InviteLinkCheck: {
             /**
              * @description False for a link that doesn't exist, was revoked, was used or has expired: the answer never
@@ -646,6 +767,16 @@ export interface components {
          */
         PermissionCode: "view" | "createTask" | "updateTask" | "deleteTask" | "manageTags" | "manageColumns" | "manageMembers" | "viewActivityLog" | "purgeTrash" | "manageProject";
         /**
+         * @description A user's regional settings (requirements §13.3), as requests and results name them. The time
+         *     zone is an IANA ID such as `Europe/Prague`.
+         */
+        Preferences: {
+            timeZone: string;
+            dateFormat: components["schemas"]["DateFormat"];
+            timeFormat: components["schemas"]["TimeFormat"];
+            firstDayOfWeek: components["schemas"]["FirstDayOfWeek"];
+        };
+        /**
          * @description A task's priority (requirements §8.3), as requests and results name it. It mirrors Domain's
          *     levels, which presentation code can't see (ADR 0001).
          * @enum {unknown}
@@ -696,7 +827,8 @@ export interface components {
         /**
          * @description Creates an account with the User role (requirements §6.3): with a usable invite link, which it
          *     uses up, or without one while registration is open. The time zone is the IANA zone the browser
-         *     reports (requirements §13.3). `InviteToken` is the token from the invite link, if the page
+         *     reports (requirements §13.3), and the date format, clock and first day of the week are those of
+         *     the browser's language; left out, they take the defaults. `InviteToken` is the token from the invite link, if the page
          *     was opened with one. The new user then signs in.
          */
         Register: {
@@ -705,6 +837,9 @@ export interface components {
             password: string;
             timeZone: string;
             inviteToken?: null | string;
+            dateFormat?: null | components["schemas"]["DateFormat"];
+            timeFormat?: null | components["schemas"]["TimeFormat"];
+            firstDayOfWeek?: null | components["schemas"]["FirstDayOfWeek"];
         };
         /**
          * @description Who may create an account (requirements §6.3), set by the operator through `FLOWE_REGISTRATION`.
@@ -894,6 +1029,26 @@ export interface components {
              * @description Increases with every change, moves included.
              */
             revision: number;
+        };
+        /** @enum {unknown} */
+        TimeFormat: "twentyFourHour" | "twelveHour";
+        /**
+         * @description Changes the user's regional settings, which apply at once, on every device
+         *     (requirements §13.3). A field left out stays as it is. The time zone also decides the times
+         *     the REST API and MCP write for the user (ADR 0021).
+         */
+        UpdatePreferences: {
+            timeZone?: null | string;
+            dateFormat?: null | components["schemas"]["DateFormat"];
+            timeFormat?: null | components["schemas"]["TimeFormat"];
+            firstDayOfWeek?: null | components["schemas"]["FirstDayOfWeek"];
+        };
+        /**
+         * @description Changes the user's display name, which everyone they work with sees (requirements §6.1). The
+         *     username can't be changed here; users with ManageUsers change it in the admin area.
+         */
+        UpdateProfile: {
+            displayName: string;
         };
         /** @description An invite link that created an account: who used it and when (requirements §6.3). */
         UsedInvite: {
@@ -2581,6 +2736,372 @@ export interface operations {
             };
             /** @description Service Unavailable */
             503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+        };
+    };
+    UpdateProfile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateProfile"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CurrentUser"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+        };
+    };
+    UpdatePreferences: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdatePreferences"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CurrentUser"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+        };
+    };
+    UploadAvatar: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["AvatarUploadForm"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CurrentUser"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+        };
+    };
+    RemoveAvatar: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CurrentUser"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+        };
+    };
+    GetFile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/webp": string;
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
                 headers: {
                     [name: string]: unknown;
                 };

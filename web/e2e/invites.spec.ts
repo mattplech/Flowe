@@ -65,13 +65,18 @@ test('an invite link registers a new user, who then signs in', async ({
   const visitorErrors = collectConsoleErrors(visitor);
   await visitor.goto(url);
   await expect(visitor.getByText('You’ve been invited to Flowe.', { exact: false })).toBeVisible();
-  // The token stays in the address bar, so a reload keeps the invitation (ADR 0044).
+  // The token stays in the address bar, so a reload keeps the invitation (ADR 0044). Firefox reports
+  // a font download that a reload cancels as an error, so the reload waits for the fonts.
+  await visitor.evaluate(() => document.fonts.ready);
   await visitor.reload();
   await expect(visitor.getByText('You’ve been invited to Flowe.', { exact: false })).toBeVisible();
 
   await visitor.getByLabel('Username').fill(username);
   await visitor.getByLabel('Display name').fill('Grace Hopper');
   await visitor.getByLabel('Password', { exact: true }).fill('compiler moth logbook');
+  // The strength meter appears once the estimate has loaded, and moves the button down: a click
+  // made just before would land on the meter instead.
+  await expect(visitor.getByRole('meter', { name: 'Password strength' })).toBeVisible();
   await visitor.getByRole('button', { name: 'Create account' }).click();
 
   await expect(visitor.getByRole('heading', { name: 'Sign in' })).toBeVisible();

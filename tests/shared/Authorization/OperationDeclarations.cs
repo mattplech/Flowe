@@ -11,9 +11,15 @@ using Flowe.Application.Columns.DeleteColumn;
 using Flowe.Application.Columns.MoveColumn;
 using Flowe.Application.Columns.UpdateColumn;
 using Flowe.Application.Common.Authorization;
+using Flowe.Application.Files.DeleteOrphanedFiles;
+using Flowe.Application.Files.GetFile;
 using Flowe.Application.Invites.CreateInviteLink;
 using Flowe.Application.Invites.ListInvites;
 using Flowe.Application.Invites.RevokeInviteLink;
+using Flowe.Application.Profile.RemoveAvatar;
+using Flowe.Application.Profile.UpdatePreferences;
+using Flowe.Application.Profile.UpdateProfile;
+using Flowe.Application.Profile.UploadAvatar;
 using Flowe.Application.Projects.CheckProjectKey;
 using Flowe.Application.Projects.CreateProject;
 using Flowe.Application.Projects.ListOwnProjects;
@@ -49,6 +55,11 @@ internal static class OperationDeclarations
         new(typeof(GetCurrentSession), AuthorizationKind.User, OperationCategory.SignInAndCredentials, IsCommand: false, DuringSetup: false, Permission: null),
         new(typeof(Reauthenticate), AuthorizationKind.User, OperationCategory.SignInAndCredentials, IsCommand: true, DuringSetup: false, Permission: null),
         new(typeof(SignOut), AuthorizationKind.User, OperationCategory.SignInAndCredentials, IsCommand: true, DuringSetup: false, Permission: null),
+        new(typeof(UpdateProfile), AuthorizationKind.User, OperationCategory.PersonalSettings, IsCommand: true, DuringSetup: false, Permission: null),
+        new(typeof(UpdatePreferences), AuthorizationKind.User, OperationCategory.PersonalSettings, IsCommand: true, DuringSetup: false, Permission: null),
+        new(typeof(UploadAvatar), AuthorizationKind.User, OperationCategory.PersonalSettings, IsCommand: true, DuringSetup: false, Permission: null),
+        new(typeof(RemoveAvatar), AuthorizationKind.User, OperationCategory.PersonalSettings, IsCommand: true, DuringSetup: false, Permission: null),
+        new(typeof(GetFile), AuthorizationKind.User, OperationCategory.ProjectWork, IsCommand: false, DuringSetup: false, Permission: null),
         new(typeof(ListOwnProjects), AuthorizationKind.User, OperationCategory.ProjectWork, IsCommand: false, DuringSetup: false, Permission: null),
         new(typeof(CreateProject), AuthorizationKind.User, OperationCategory.ProjectWork, IsCommand: true, DuringSetup: false, Permission: null),
         new(typeof(CheckProjectKey), AuthorizationKind.User, OperationCategory.ProjectWork, IsCommand: false, DuringSetup: false, Permission: null),
@@ -68,6 +79,7 @@ internal static class OperationDeclarations
         new(typeof(CreateInviteLink), AuthorizationKind.System, OperationCategory.DestructiveAdministrative, IsCommand: true, DuringSetup: false, Permission: null, SystemPermission.ManageInvites, Reauthentication: true),
         new(typeof(RevokeInviteLink), AuthorizationKind.System, OperationCategory.DestructiveAdministrative, IsCommand: true, DuringSetup: false, Permission: null, SystemPermission.ManageInvites),
         new(typeof(CleanUpExpiredCredentials), AuthorizationKind.Internal, OperationCategory.Internal, IsCommand: true, DuringSetup: false, Permission: null),
+        new(typeof(DeleteOrphanedFiles), AuthorizationKind.Internal, OperationCategory.Internal, IsCommand: true, DuringSetup: false, Permission: null),
     ];
 }
 

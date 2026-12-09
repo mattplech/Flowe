@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import { parseDateTime, type CalendarDateTime } from '@internationalized/date';
+import type { DateFormat, RegionalSettings, TimeFormat } from './regional';
 
 /**
  * The time on the user's clock that an API timestamp shows. The server writes timestamps in the
@@ -16,52 +17,103 @@ export function timestampOf(time: CalendarDateTime): string {
   return time.toString();
 }
 
-const withinYear = new Intl.DateTimeFormat('en', {
-  month: 'short',
-  day: 'numeric',
-  hour: '2-digit',
-  minute: '2-digit',
-  hourCycle: 'h23',
-  timeZone: 'UTC',
-});
+const monthNames = [
+  'Jan',
+  'Feb',
+  'Mar',
+  'Apr',
+  'May',
+  'Jun',
+  'Jul',
+  'Aug',
+  'Sep',
+  'Oct',
+  'Nov',
+  'Dec',
+];
+const weekdayNames = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
-const withYear = new Intl.DateTimeFormat('en', {
-  year: 'numeric',
-  month: 'short',
-  day: 'numeric',
-  hour: '2-digit',
-  minute: '2-digit',
-  hourCycle: 'h23',
-  timeZone: 'UTC',
-});
+/** A day on the user's clock, without its time. */
+interface Day {
+  year: number;
+  month: number;
+  day: number;
+}
 
 /**
- * "Dec 5, 12:00" on the user's clock, with the year when it isn't this year: "Dec 5, 2027, 12:00".
- * The 24-hour clock is the design's; the user's own preference arrives with the regional settings.
+ * A day in the user's date format (requirements §13.3): "Dec 8, 2026", "8 Dec 2026", "8. 12. 2026",
+ * "12/8/2026" or "2026-12-08". `withYear: false` leaves the year out: "Dec 8", "8 Dec", "8. 12.",
+ * "12/8", "12-08".
+ */
+export function formatDay(
+  { year, month, day }: Day,
+  format: DateFormat,
+  withYear: boolean,
+): string {
+  const name = monthNames[month - 1] ?? '';
+  const pad = (value: number) => String(value).padStart(2, '0');
+  switch (format) {
+    case 'monthNameDayYear':
+      return withYear ? `${name} ${String(day)}, ${String(year)}` : `${name} ${String(day)}`;
+    case 'dayMonthNameYear':
+      return withYear ? `${String(day)} ${name} ${String(year)}` : `${String(day)} ${name}`;
+    case 'dayMonthYearDotted':
+      return withYear
+        ? `${String(day)}. ${String(month)}. ${String(year)}`
+        : `${String(day)}. ${String(month)}.`;
+    case 'monthDayYearSlashed':
+      return withYear
+        ? `${String(month)}/${String(day)}/${String(year)}`
+        : `${String(month)}/${String(day)}`;
+    case 'iso':
+      return withYear ? `${String(year)}-${pad(month)}-${pad(day)}` : `${pad(month)}-${pad(day)}`;
+    default:
+      return format satisfies never;
+  }
+}
+
+/** A time of day on the user's clock: "14:30", or "2:30 PM" on the 12-hour clock. */
+export function formatTimeOfDay(hour: number, minute: number, format: TimeFormat): string {
+  const minutes = String(minute).padStart(2, '0');
+  if (format === 'twentyFourHour') {
+    return `${String(hour).padStart(2, '0')}:${minutes}`;
+  }
+  return `${String(hour % 12 === 0 ? 12 : hour % 12)}:${minutes} ${hour < 12 ? 'AM' : 'PM'}`;
+}
+
+/** The year on the user's clock at the moment `now`. */
+function currentYear(now: Date, timeZone: string): number {
+  return Number(new Intl.DateTimeFormat('en', { timeZone, year: 'numeric' }).format(now));
+}
+
+/**
+ * A timestamp on the user's clock, in their date and time format, with the year only when it isn't
+ * the current year: "Dec 5, 14:30", "Dec 5, 2027, 14:30".
  */
 export function formatDateTime(
   timestamp: string,
   now: Date,
+  settings: RegionalSettings,
   options: { year?: 'always' } = {},
 ): string {
   const time = wallClockOf(timestamp);
-  const instant = new Date(Date.UTC(time.year, time.month - 1, time.day, time.hour, time.minute));
-  return (
-    options.year === 'always' || time.year !== now.getFullYear() ? withYear : withinYear
-  ).format(instant);
+  const withYear = options.year === 'always' || time.year !== currentYear(now, settings.timeZone);
+  return `${formatDay(time, settings.dateFormat, withYear)}, ${formatTimeOfDay(time.hour, time.minute, settings.timeFormat)}`;
 }
 
-const dateOnly = new Intl.DateTimeFormat('en', {
-  year: 'numeric',
-  month: 'short',
-  day: 'numeric',
-  timeZone: 'UTC',
-});
+/** A timestamp's day on the user's clock, in their date format, always with the year, as the admin area lists dates. */
+export function formatDate(timestamp: string, settings: RegionalSettings): string {
+  return formatDay(wallClockOf(timestamp), settings.dateFormat, true);
+}
 
-/** "Dec 7, 2026": the day on the user's clock, always with the year, as the admin area lists dates. */
-export function formatDate(timestamp: string): string {
-  const time = wallClockOf(timestamp);
-  return dateOnly.format(new Date(Date.UTC(time.year, time.month - 1, time.day)));
+/** The example the Regional settings show: "Tue, Dec 8, 2026, 14:30". */
+export function formatExample(
+  day: Day & { hour: number; minute: number },
+  settings: RegionalSettings,
+): string {
+  const weekday =
+    weekdayNames[(new Date(Date.UTC(day.year, day.month - 1, day.day)).getUTCDay() + 6) % 7] ?? '';
+  return `${weekday}, ${formatDay(day, settings.dateFormat, true)}, ${formatTimeOfDay(day.hour, day.minute, settings.timeFormat)}`;
 }
 
 /** How a due date is highlighted (requirements §8.3): due within 24 hours, or overdue. */

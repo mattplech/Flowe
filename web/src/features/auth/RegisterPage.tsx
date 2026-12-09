@@ -7,6 +7,7 @@ import { Controller, useForm, useWatch } from 'react-hook-form';
 import { ApiError, fieldErrorsOf, formErrorOf, limits } from '../../shared/api';
 import { Alert, Button, Form, PasswordField, TextField } from '../../shared/ui';
 import { AnonymousPage } from './AnonymousPage';
+import { browserRegion } from './browserRegion';
 import styles from './AnonymousPage.module.css';
 import { systemStatusQuery, useCheckInviteLink, useRegister, type RegisterRequest } from './api';
 import { inviteTokenOf } from './inviteToken';
@@ -71,9 +72,8 @@ function RegistrationForm({
   const formError = formErrorOf(register.error);
 
   const submit = handleSubmit((values) => {
-    const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
     register.mutate(
-      { ...values, timeZone, inviteToken: inviteToken ?? null },
+      { ...values, ...browserRegion(), inviteToken: inviteToken ?? null },
       { onSuccess: () => void navigate({ to: '/sign-in', search: { username: values.username } }) },
     );
   });

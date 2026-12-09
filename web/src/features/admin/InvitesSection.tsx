@@ -2,7 +2,7 @@
 
 import { useSuspenseQuery } from '@tanstack/react-query';
 import { useState } from 'react';
-import { formatDate, formatDateTime, timeUntil } from '../../shared/lib';
+import { formatDate, formatDateTime, timeUntil, useRegionalSettings } from '../../shared/lib';
 import {
   Avatar,
   Button,
@@ -32,6 +32,7 @@ interface Person {
  * tables, phones a card per link.
  */
 export function InvitesSection() {
+  const regional = useRegionalSettings();
   const invites = useSuspenseQuery(invitesQuery).data;
   const isPhone = useMediaQuery(phoneQuery);
   const [now] = useState(() => new Date());
@@ -95,8 +96,8 @@ export function InvitesSection() {
                   />
                 </div>
                 <p className={styles.cardMeta}>
-                  Created {formatDate(invite.createdAt)} · Expires {formatDate(invite.expiresAt)} (
-                  {timeUntil(invite.expiresAt, now)})
+                  Created {formatDate(invite.createdAt, regional)} · Expires{' '}
+                  {formatDate(invite.expiresAt, regional)} ({timeUntil(invite.expiresAt, now)})
                 </p>
               </li>
             ))}
@@ -121,9 +122,11 @@ export function InvitesSection() {
                     <td>
                       <PersonCell person={invite.createdBy} />
                     </td>
-                    <td>{formatDate(invite.createdAt)}</td>
+                    <td>{formatDate(invite.createdAt, regional)}</td>
                     <td>
-                      <span className={styles.primary}>{formatDate(invite.expiresAt)}</span>
+                      <span className={styles.primary}>
+                        {formatDate(invite.expiresAt, regional)}
+                      </span>
                       <span className={styles.secondary}>{timeUntil(invite.expiresAt, now)}</span>
                     </td>
                     <td className={styles.actions}>
@@ -172,6 +175,7 @@ function UsedInvites({
   isPhone: boolean;
   now: Date;
 }) {
+  const regional = useRegionalSettings();
   if (invites.length === 0) {
     return (
       <div className={styles.empty}>
@@ -190,7 +194,7 @@ function UsedInvites({
           <li key={invite.id} className={styles.card}>
             <PersonCell person={invite.usedBy} />
             <p className={styles.cardMeta}>
-              Used {formatDateTime(invite.usedAt, now, { year: 'always' })} · Created by{' '}
+              Used {formatDateTime(invite.usedAt, now, regional, { year: 'always' })} · Created by{' '}
               <bdi>{invite.createdBy.displayName}</bdi> (@{invite.createdBy.username})
             </p>
           </li>
@@ -216,7 +220,7 @@ function UsedInvites({
               <td>
                 <PersonCell person={invite.usedBy} />
               </td>
-              <td>{formatDateTime(invite.usedAt, now, { year: 'always' })}</td>
+              <td>{formatDateTime(invite.usedAt, now, regional, { year: 'always' })}</td>
               <td>
                 <bdi className={styles.primary}>{invite.createdBy.displayName}</bdi>
                 <span className={styles.secondary}>@{invite.createdBy.username}</span>
@@ -243,10 +247,11 @@ function PersonCell({ person }: { person: Person }) {
 }
 
 function RevokeButton({ invite, onPress }: { invite: ActiveInvite; onPress: () => void }) {
+  const regional = useRegionalSettings();
   return (
     <Button
       variant="secondary"
-      aria-label={`Revoke the link ${invite.createdBy.displayName} created on ${formatDate(invite.createdAt)}`}
+      aria-label={`Revoke the link ${invite.createdBy.displayName} created on ${formatDate(invite.createdAt, regional)}`}
       onPress={onPress}
     >
       Revoke

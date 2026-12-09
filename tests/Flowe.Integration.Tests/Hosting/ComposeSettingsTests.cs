@@ -7,6 +7,7 @@ using System.Text.Json;
 using Flowe.Api.Http;
 using Flowe.Api.Transport;
 using Flowe.Infrastructure.Accounts;
+using Flowe.Infrastructure.Files;
 using Flowe.Infrastructure.Projects;
 using Flowe.Infrastructure.RateLimiting;
 using Flowe.Infrastructure.Registration;
@@ -33,6 +34,10 @@ public sealed class ComposeSettingsTests(PostgresServer postgres)
         { "FLOWE_RATE_LIMIT_PROJECT_KEY_CHECKS_PER_MINUTE", Invariant(new RateLimitOptions().ProjectKeyChecksPerMinute) },
         { "FLOWE_RATE_LIMIT_PROJECT_KEY_CHECKS_PER_DAY", Invariant(new RateLimitOptions().ProjectKeyChecksPerDay) },
         { "FLOWE_RATE_LIMIT_CREDENTIAL_CREATIONS_PER_HOUR", Invariant(new RateLimitOptions().CredentialCreationsPerHour) },
+        { "FLOWE_RATE_LIMIT_UPLOADS_PER_MINUTE", Invariant(new RateLimitOptions().UploadsPerMinute) },
+        { "FLOWE_MAX_AVATAR_SIZE_MB", Invariant(new FileStorageOptions().MaxAvatarSizeMb) },
+        { "FLOWE_WORK_LIMIT_IMAGE_PROCESSING", Invariant(new WorkLimitOptions().ImageProcessing) },
+        { "FLOWE_WORK_QUEUE_IMAGE_PROCESSING", Invariant(new WorkLimitOptions().ImageProcessingQueue) },
         { "FLOWE_MAX_OWNED_PROJECTS_PER_USER", Invariant(new ProjectLimitOptions().MaxOwnedProjectsPerUser) },
         { "FLOWE_MAX_TASKS_PER_PROJECT", Invariant(new TaskLimitOptions().MaxTasksPerProject) },
         { "FLOWE_WORK_QUEUE_PASSWORD_HASHING", Invariant(new WorkLimitOptions().PasswordHashingQueue) },

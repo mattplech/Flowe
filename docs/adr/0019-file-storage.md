@@ -2,6 +2,8 @@
 
 - **Status:** Accepted (2026-11-22)
 - **Date:** 2026-11-20
+- **Revised:** 2026-12-09 (step 4: images are processed with SkiaSharp instead of ImageSharp, whose later versions need a license key to build; [ADR 0045](0045-images-processed-with-skiasharp.md) records that decision, and the checks on uploads stay as they are)
+- **Revised:** 2026-12-09 (correction: an avatar's address is that of its file, which a new avatar never reuses, so it needs no content hash to be cached for good)
 - **Related:** requirements §4.2, §5.4, §6.1, §8.8, §8.10, §14.3 · architecture: [File storage](../architecture.md#18-file-storage), [Resource estimates](../architecture.md#29-resource-estimates)
 
 ## Context
@@ -35,7 +37,7 @@ Decoding images is the most memory-hungry thing Flowe does. A 50-megapixel photo
   - `Content-Security-Policy: sandbox`;
   - `Content-Disposition: attachment` for anything that isn't an image;
   - file names cleaned of control and path characters, and encoded according to RFC 6266.
-- **Caching:** avatar addresses include a content hash, so they are served with `Cache-Control: private, max-age=31536000, immutable`. Attachments are `no-store`, like the rest of the API.
+- **Caching:** an avatar's address is its file's, and a new avatar is a new file, so the content behind an address never changes. Avatars are served with `Cache-Control: private, max-age=31536000, immutable`. Attachments are `no-store`, like the rest of the API.
 - **Consistency:**
   - The image is processed and the file written before the database transaction starts, so processing never holds a connection or a lock. The handler then locks the uploader's row, checks the quota again and records the file. If that fails, the file is deleted; a crash leaves an orphan, which a daily job removes.
   - When something is deleted, its file is removed after the commit.

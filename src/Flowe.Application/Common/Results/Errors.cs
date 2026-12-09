@@ -123,6 +123,13 @@ public static class Errors
     /// <summary>A field edit made on an older version (requirements §9.1). Answers carry the current state.</summary>
     public static Error ConcurrencyConflict { get; } = Define(Versions.Conflict, ErrorKind.ConcurrencyConflict);
 
+    /// <summary>
+    /// There is no such file, or it belongs to nothing the actor may see. Replaced and removed
+    /// avatars are gone for good.
+    /// </summary>
+    public static Error FileNotFound { get; } =
+        Define("file.not_found", ErrorKind.NotFound, "There is no such file. It may have been replaced or removed.");
+
     public static Error RateLimitExceeded { get; } =
         Define("rate_limit.exceeded", ErrorKind.RateLimited, "Too many requests. Try again later.");
 

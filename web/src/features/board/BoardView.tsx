@@ -2,7 +2,7 @@
 
 import clsx from 'clsx';
 import { Fragment, useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react';
-import { count, timeAgo } from '../../shared/lib';
+import { count, prefersReducedMotion, timeAgo } from '../../shared/lib';
 import {
   accentClass,
   Alert,
@@ -543,13 +543,6 @@ function columnInView(
     }
   }
   return nearest?.id;
-}
-
-function prefersReducedMotion(): boolean {
-  return (
-    typeof globalThis.matchMedia === 'function' &&
-    globalThis.matchMedia('(prefers-reduced-motion: reduce)').matches
-  );
 }
 
 /**

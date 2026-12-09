@@ -1,0 +1,89 @@
+/* SPDX-License-Identifier: AGPL-3.0-or-later */
+
+.dialog {
+  width: min(27.5rem, 100%);
+}
+
+.hint {
+  margin: 0 0 var(--space-4);
+  color: var(--color-text-muted);
+  font-size: var(--font-size-control);
+}
+
+/* react-easy-crop fills its positioned parent. */
+.cropArea {
+  position: relative;
+  height: 17.5rem;
+  overflow: hidden;
+  border-radius: var(--radius-control);
+  background: var(--color-background);
+}
+
+.zoom {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: var(--space-3);
+  align-items: center;
+  margin-top: var(--space-4);
+}
+
+.zoomLabel {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-small);
+  font-weight: var(--font-weight-medium);
+}
+
+.track {
+  position: relative;
+  height: 1.25rem;
+}
+
+.track::before {
+  content: '';
+  position: absolute;
+  top: 50%;
+  right: 0;
+  left: 0;
+  height: 0.25rem;
+  transform: translateY(-50%);
+  border-radius: var(--radius-round);
+  background: var(--color-line);
+}
+
+.fill {
+  position: absolute;
+  top: 50%;
+  left: 0;
+  height: 0.25rem;
+  transform: translateY(-50%);
+  border-radius: var(--radius-round);
+  background: var(--color-primary);
+}
+
+.thumb {
+  top: 50%;
+  width: 1.125rem;
+  height: 1.125rem;
+  border: 2px solid var(--color-surface);
+  border-radius: var(--radius-round);
+  background: var(--color-primary);
+  box-shadow: var(--shadow-raised);
+}
+
+.thumb[data-focus-visible] {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+.error {
+  color: var(--color-danger);
+  font-size: var(--font-size-small);
+  font-weight: var(--font-weight-medium);
+}
+
+@media (pointer: coarse) {
+  .thumb {
+    width: 1.75rem;
+    height: 1.75rem;
+  }
+}

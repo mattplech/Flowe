@@ -1991,6 +1991,434 @@
           }
         }
       }
+    },
+    "/api/v1/me/profile": {
+      "patch": {
+        "tags": [
+          "Profile"
+        ],
+        "summary": "Changes the signed-in user's display name.",
+        "operationId": "UpdateProfile",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateProfile"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CurrentUser"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/me/preferences": {
+      "patch": {
+        "tags": [
+          "Profile"
+        ],
+        "summary": "Changes the signed-in user's appearance and regional settings; a field left out stays as it is.",
+        "description": "The time zone, an IANA ID such as Europe/Prague, decides the offset of every time the API writes for the user, and how times without an offset are read.",
+        "operationId": "UpdatePreferences",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdatePreferences"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CurrentUser"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/me/avatar": {
+      "put": {
+        "tags": [
+          "Profile"
+        ],
+        "summary": "Gives the signed-in user a new avatar, cut from a JPEG, PNG or WebP image.",
+        "description": "A multipart form with the image as file, and the square the avatar shows as cropX, cropY and cropSize, in the image's pixels as it is displayed (turned as its EXIF orientation says). The avatar is stored as WebP at 256 and 64 pixels; the one it replaces is deleted.",
+        "operationId": "UploadAvatar",
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/AvatarUploadForm"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CurrentUser"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Profile"
+        ],
+        "summary": "Removes the signed-in user's avatar; their initials stand in again.",
+        "operationId": "RemoveAvatar",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CurrentUser"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/files/{id}": {
+      "get": {
+        "tags": [
+          "Files"
+        ],
+        "summary": "A file's content, such as an avatar, which any signed-in user may see.",
+        "description": "A file's content never changes; a new avatar is a new file. Avatars may therefore be cached for good.",
+        "operationId": "GetFile",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "image/webp": {
+                "schema": {
+                  "type": "string",
+                  "format": "byte"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -2074,6 +2502,7 @@
               "task.not_found",
               "project.task_limit_reached",
               "concurrency.conflict",
+              "file.not_found",
               "rate_limit.exceeded",
               "server.busy",
               "server.error"
@@ -2103,6 +2532,55 @@
           }
         },
         "description": "Every error response: Problem Details (RFC 9457) with Flowe's stable error code, every invalid\nfield, and the trace ID that links an error report to the log (architecture: REST API, Errors)."
+      },
+      "Avatar": {
+        "required": [
+          "fileId",
+          "thumbnailFileId"
+        ],
+        "type": "object",
+        "properties": {
+          "fileId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "thumbnailFileId": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "description": "A user's avatar (requirements §6.1): the files of its two sizes, 256 and 64 pixels square, each\ndownloaded from `/api/v1/files/{id}`. A new avatar has new files, so their content never changes."
+      },
+      "AvatarUploadForm": {
+        "required": [
+          "file",
+          "cropX",
+          "cropY",
+          "cropSize"
+        ],
+        "type": "object",
+        "properties": {
+          "file": {
+            "description": "A JPEG, PNG or WebP image.",
+            "$ref": "#/components/schemas/IFormFile"
+          },
+          "cropX": {
+            "type": "integer",
+            "description": "The left edge of the square the avatar shows.",
+            "format": "int32"
+          },
+          "cropY": {
+            "type": "integer",
+            "description": "Its top edge.",
+            "format": "int32"
+          },
+          "cropSize": {
+            "type": "integer",
+            "description": "Its side.",
+            "format": "int32"
+          }
+        },
+        "description": "The avatar upload's form, for the OpenAPI document."
       },
       "Board": {
         "required": [
@@ -2341,9 +2819,39 @@
             "maxLength": 64,
             "minLength": 1,
             "type": "string"
+          },
+          "dateFormat": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/DateFormat"
+              }
+            ]
+          },
+          "timeFormat": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/TimeFormat"
+              }
+            ]
+          },
+          "firstDayOfWeek": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/FirstDayOfWeek"
+              }
+            ]
           }
         },
-        "description": "Creates the first user as Super Admin, with the setup code from the log (requirements §6.2).\nThe time zone is the IANA zone the browser reports, the user's zone from then on (requirements\n§13.3). The new Super Admin then signs in. 2FA enrolment joins setup with step 8 of the\ndelivery plan."
+        "description": "Creates the first user as Super Admin, with the setup code from the log (requirements §6.2).\nThe time zone is the IANA zone the browser reports, the user's zone from then on (requirements\n§13.3); the date format, clock and first day of the week are those of the browser's language,\nor the defaults when left out. The new Super Admin then signs in. 2FA enrolment joins setup with step 8 of the\ndelivery plan."
       },
       "CreateInviteLink": {
         "required": [
@@ -2414,7 +2922,9 @@
           "id",
           "username",
           "displayName",
-          "systemPermissions"
+          "systemPermissions",
+          "avatar",
+          "preferences"
         ],
         "type": "object",
         "properties": {
@@ -2433,9 +2943,31 @@
             "items": {
               "$ref": "#/components/schemas/SystemPermissionCode"
             }
+          },
+          "avatar": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/Avatar"
+              }
+            ]
+          },
+          "preferences": {
+            "$ref": "#/components/schemas/Preferences"
           }
         },
-        "description": "The signed-in user, with their effective system permissions (requirements §6.7), so the web\napp shows the admin area and its sections only to those who can use them (requirements §6.8)."
+        "description": "The signed-in user, with their effective system permissions (requirements §6.7), so the web\napp shows the admin area and its sections only to those who can use them (requirements §6.8),\ntheir avatar, if any, and the appearance and regional settings the web app applies (requirements §13.3)."
+      },
+      "DateFormat": {
+        "enum": [
+          "monthNameDayYear",
+          "dayMonthNameYear",
+          "dayMonthYearDotted",
+          "monthDayYearSlashed",
+          "iso"
+        ]
       },
       "FieldError": {
         "required": [
@@ -2452,6 +2984,16 @@
           }
         },
         "description": "One rule a field broke, e.g. `too_long` with \"At most 32 characters.\"."
+      },
+      "FirstDayOfWeek": {
+        "enum": [
+          "monday",
+          "sunday"
+        ]
+      },
+      "IFormFile": {
+        "type": "string",
+        "format": "binary"
       },
       "InviteLinkCheck": {
         "required": [
@@ -2606,6 +3148,30 @@
         ],
         "description": "A project permission (requirements §7.2), as results name it, so clients can show only the\ncontrols the user's role allows. It mirrors Domain's catalog, which presentation code can't see (ADR 0001)."
       },
+      "Preferences": {
+        "required": [
+          "timeZone",
+          "dateFormat",
+          "timeFormat",
+          "firstDayOfWeek"
+        ],
+        "type": "object",
+        "properties": {
+          "timeZone": {
+            "type": "string"
+          },
+          "dateFormat": {
+            "$ref": "#/components/schemas/DateFormat"
+          },
+          "timeFormat": {
+            "$ref": "#/components/schemas/TimeFormat"
+          },
+          "firstDayOfWeek": {
+            "$ref": "#/components/schemas/FirstDayOfWeek"
+          }
+        },
+        "description": "A user's regional settings (requirements §13.3), as requests and results name them. The time\nzone is an IANA ID such as `Europe/Prague`."
+      },
       "Priority": {
         "enum": [
           "low",
@@ -2725,9 +3291,39 @@
               "null",
               "string"
             ]
+          },
+          "dateFormat": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/DateFormat"
+              }
+            ]
+          },
+          "timeFormat": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/TimeFormat"
+              }
+            ]
+          },
+          "firstDayOfWeek": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/FirstDayOfWeek"
+              }
+            ]
           }
         },
-        "description": "Creates an account with the User role (requirements §6.3): with a usable invite link, which it\nuses up, or without one while registration is open. The time zone is the IANA zone the browser\nreports (requirements §13.3). `InviteToken` is the token from the invite link, if the page\nwas opened with one. The new user then signs in."
+        "description": "Creates an account with the User role (requirements §6.3): with a usable invite link, which it\nuses up, or without one while registration is open. The time zone is the IANA zone the browser\nreports (requirements §13.3), and the date format, clock and first day of the week are those of\nthe browser's language; left out, they take the defaults. `InviteToken` is the token from the invite link, if the page\nwas opened with one. The new user then signs in."
       },
       "RegistrationMode": {
         "enum": [
@@ -3063,6 +3659,70 @@
         },
         "description": "The lightweight form of a task that the board loads for every task (requirements §14.5). Tags,\nassignees and the checklist and attachment counts join it with the steps that bring them."
       },
+      "TimeFormat": {
+        "enum": [
+          "twentyFourHour",
+          "twelveHour"
+        ]
+      },
+      "UpdatePreferences": {
+        "type": "object",
+        "properties": {
+          "timeZone": {
+            "maxLength": 64,
+            "minLength": 1,
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "dateFormat": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/DateFormat"
+              }
+            ]
+          },
+          "timeFormat": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/TimeFormat"
+              }
+            ]
+          },
+          "firstDayOfWeek": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/FirstDayOfWeek"
+              }
+            ]
+          }
+        },
+        "description": "Changes the user's regional settings, which apply at once, on every device\n(requirements §13.3). A field left out stays as it is. The time zone also decides the times\nthe REST API and MCP write for the user (ADR 0021)."
+      },
+      "UpdateProfile": {
+        "required": [
+          "displayName"
+        ],
+        "type": "object",
+        "properties": {
+          "displayName": {
+            "maxLength": 64,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "description": "Changes the user's display name, which everyone they work with sees (requirements §6.1). The\nusername can't be changed here; users with ManageUsers change it in the admin area."
+      },
       "UsedInvite": {
         "required": [
           "id",
@@ -3154,6 +3814,12 @@
     },
     {
       "name": "Admin"
+    },
+    {
+      "name": "Profile"
+    },
+    {
+      "name": "Files"
     }
   ]
 }

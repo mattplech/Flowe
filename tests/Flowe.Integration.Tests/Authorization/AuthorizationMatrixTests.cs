@@ -13,9 +13,14 @@ using Flowe.Application.Columns.MoveColumn;
 using Flowe.Application.Columns.UpdateColumn;
 using Flowe.Application.Common.Actors;
 using Flowe.Application.Common.Authorization;
+using Flowe.Application.Files.GetFile;
 using Flowe.Application.Invites.CreateInviteLink;
 using Flowe.Application.Invites.ListInvites;
 using Flowe.Application.Invites.RevokeInviteLink;
+using Flowe.Application.Profile.RemoveAvatar;
+using Flowe.Application.Profile.UpdatePreferences;
+using Flowe.Application.Profile.UpdateProfile;
+using Flowe.Application.Profile.UploadAvatar;
 using Flowe.Application.Projects.CheckProjectKey;
 using Flowe.Application.Projects.CreateProject;
 using Flowe.Application.Projects.ListOwnProjects;
@@ -76,6 +81,12 @@ public sealed class AuthorizationMatrixTests(AuthorizationMatrixApp app) : IClas
         [typeof(GetCurrentSession)] = _ => Get("/api/v1/session"),
         [typeof(Reauthenticate)] = _ => Send(HttpMethod.Post, "/api/v1/session/reauthenticate", new { password = FloweApp.SuperAdmin.Password }),
         [typeof(SignOut)] = _ => Send(HttpMethod.Delete, "/api/v1/session"),
+        [typeof(UpdateProfile)] = _ => Send(HttpMethod.Patch, "/api/v1/me/profile", new { displayName = $"Renamed {Next()}" }),
+        [typeof(UpdatePreferences)] = _ => Send(HttpMethod.Patch, "/api/v1/me/preferences", new { timeFormat = "twelveHour" }),
+        [typeof(UploadAvatar)] = _ => Task.FromResult(new RequestCase(
+            HttpMethod.Put, "/api/v1/me/avatar", null, null, () => Browser.AvatarForm(TestImages.Halves(40, 40), 0, 0, 40))),
+        [typeof(RemoveAvatar)] = _ => Send(HttpMethod.Delete, "/api/v1/me/avatar"),
+        [typeof(GetFile)] = async app => await Get($"/api/v1/files/{(await app.SuperAdminBrowser.SetAvatarAsync()).FileId}"),
         [typeof(ListOwnProjects)] = _ => Get("/api/v1/projects"),
         [typeof(CreateProject)] = _ => Send(HttpMethod.Post, "/api/v1/projects", new { name = $"Case {Next()}", color = "teal" }),
         [typeof(CheckProjectKey)] = _ => Get("/api/v1/project-keys/availability?name=Anything"),
@@ -132,7 +143,7 @@ public sealed class AuthorizationMatrixTests(AuthorizationMatrixApp app) : IClas
             : app.CreateAnonymousClient();
         using var message = new HttpRequestMessage(request.Method, request.Path)
         {
-            Content = request.Body is null ? null : JsonContent.Create(request.Body),
+            Content = request.Content?.Invoke() ?? (request.Body is null ? null : JsonContent.Create(request.Body)),
         };
         using var response = await client.SendAsync(message, TestContext.Current.CancellationToken);
 
@@ -169,7 +180,7 @@ public sealed class AuthorizationMatrixTests(AuthorizationMatrixApp app) : IClas
 
     /// <summary>
     /// A request to send. <c>AllowedStatus</c> is the answer when the rules allow it, if that isn't
-    /// a success: setup, for one, is long completed.
+    /// a success: setup, for one, is long completed. <c>Content</c> makes a body that isn't JSON, such as a form.
     /// </summary>
-    private sealed record RequestCase(HttpMethod Method, string Path, object? Body, HttpStatusCode? AllowedStatus);
+    private sealed record RequestCase(HttpMethod Method, string Path, object? Body, HttpStatusCode? AllowedStatus, Func<HttpContent>? Content = null);
 }
