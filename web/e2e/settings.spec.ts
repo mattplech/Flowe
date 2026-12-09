@@ -71,8 +71,16 @@ test('the theme stays on this device and the date format follows the user', asyn
   await page.getByRole('link', { name: 'Regional' }).click();
   await page.locator('button', { hasText: 'Dec 8, 2026' }).click();
   await page.locator('[role="option"]', { hasText: '2026-12-08' }).click();
+  // The page shows a choice at once, and saves the choices one after another: reloading before the
+  // last one has been saved would cancel it.
+  const clockSaved = page.waitForResponse(
+    (response) =>
+      response.url().endsWith('/api/v1/me/preferences') &&
+      (response.request().postData() ?? '').includes('timeFormat'),
+  );
   await page.getByText('12-hour', { exact: true }).click();
   await page.getByText('Tue, 2026-12-08, 2:30 PM').waitFor();
+  expect((await clockSaved).ok()).toBe(true);
 
   await page.reload();
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');

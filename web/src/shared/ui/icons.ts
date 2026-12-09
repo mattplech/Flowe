@@ -17,6 +17,7 @@ export {
   Code as CodeIcon,
   Link as LinkIcon,
   List as BulletedListIcon,
+  LogOut as LeaveIcon,
   ListChecks as ChecklistIcon,
   ListOrdered as NumberedListIcon,
   Lock as LockIcon,
@@ -39,6 +40,7 @@ export {
   Search as SearchIcon,
   Star as StarIcon,
   Trash2 as TrashIcon,
+  UserPlus as InviteIcon,
   UserRound as UserIcon,
   type LucideProps as IconProps,
 } from 'lucide-react';

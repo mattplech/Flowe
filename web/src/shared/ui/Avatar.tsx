@@ -53,15 +53,34 @@ export function Avatar({
 }
 
 /**
- * Overlapping avatars of a few people, such as those viewing a project. The list is named for
- * screen readers by the text beside it.
+ * Overlapping avatars of a few people, such as those viewing a project. Beyond `max`, a "+N" chip
+ * stands for the rest. The list is named for screen readers by the text beside it.
  */
-export function AvatarStack({ users, max = 3 }: { users: readonly AvatarUser[]; max?: number }) {
+export function AvatarStack({
+  users,
+  max = 3,
+  size = 'small',
+}: {
+  users: readonly AvatarUser[];
+  max?: number;
+  size?: 'small' | 'large';
+}) {
+  // A "+1" would take the place of the one avatar it stands for, so it shows that avatar instead.
+  const shown = users.length > max + 1 ? users.slice(0, max) : users;
+  const hidden = users.length - shown.length;
   return (
     <span className={styles.stack}>
-      {users.slice(0, max).map((user) => (
-        <Avatar key={user.id} user={user} className={styles.stacked} />
+      {shown.map((user) => (
+        <Avatar key={user.id} user={user} size={size} className={styles.stacked} />
       ))}
+      {hidden > 0 && (
+        <span
+          className={clsx(styles.avatar, styles[size], styles.stacked, styles.more)}
+          aria-hidden="true"
+        >
+          +{hidden}
+        </span>
+      )}
     </span>
   );
 }

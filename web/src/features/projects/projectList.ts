@@ -46,8 +46,20 @@ export function listMenuProjects(
     );
 }
 
+/**
+ * The pending invitations of the navigation menu (requirements §13.2), narrowed by the filter text
+ * like its projects, by the project's name or key.
+ */
+export function listMenuInvitations<T extends { project: { name: string; key: string } }>(
+  invitations: readonly T[],
+  text: string,
+): T[] {
+  const matches = textMatcher(text);
+  return invitations.filter((invitation) => matches(invitation.project));
+}
+
 /** Whether the name or the project key contains the text; case and accents don't matter. */
-function textMatcher(text: string): (project: ProjectSummary) => boolean {
+function textMatcher(text: string): (project: { name: string; key: string }) => boolean {
   const needle = normalize(text.trim());
   return (project) =>
     needle === '' ||

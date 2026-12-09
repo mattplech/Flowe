@@ -7,6 +7,7 @@ import { useCallback, useEffect, useId, useRef, useState, type RefObject } from 
 import { Button } from 'react-aria-components';
 import {
   accentClass,
+  Button as UiButton,
   IconToggleButton,
   PlusIcon,
   ProjectIcon,
@@ -14,10 +15,17 @@ import {
   StarIcon,
 } from '../../shared/ui';
 import { projectsQuery } from './api';
+import {
+  ownInvitationsQuery,
+  roleLabels,
+  useAcceptInvitation,
+  useDeclineInvitation,
+  type OwnInvitation,
+} from './membersApi';
 import { CreateProjectDialog } from './CreateProjectDialog';
 import { toProjectSummary, type ProjectSummary } from './model';
 import styles from './NavigationMenu.module.css';
-import { listMenuProjects } from './projectList';
+import { listMenuInvitations, listMenuProjects } from './projectList';
 
 export interface NavigationMenuProps {
   /** The panel's ID, which the menu button names in `aria-controls`. */
@@ -38,9 +46,9 @@ export interface NavigationMenuProps {
  * closes the panel again. Escape, a click outside the panel and choosing a project close it too,
  * and focus returns to the menu button when it was in the panel.
  *
- * Project invitations join the panel with the Teams step's invitations, favorites with the full
- * board (step 5) and "My tasks" with step 10 (§13.4); until then the stars are disabled and "My
- * tasks" is hidden.
+ * Pending project invitations come first, with Accept and Decline (requirements §7.4); an accepted
+ * project joins the list below at once. Favorites arrive with the full board (step 5) and "My
+ * tasks" with step 10 (§13.4); until then the stars are disabled and "My tasks" is hidden.
  */
 export function NavigationMenu({ id, isOpen, onClose, menuButtonRef }: NavigationMenuProps) {
   const panelRef = useRef<HTMLElement>(null);
@@ -117,6 +125,7 @@ export function NavigationMenu({ id, isOpen, onClose, menuButtonRef }: Navigatio
           />
         </div>
         <div className={styles.scrollArea}>
+          <MenuInvitations text={text} />
           <MenuProjects text={text} onChoose={close} />
         </div>
         <div className={styles.footer}>
@@ -143,6 +152,74 @@ export function NavigationMenu({ id, isOpen, onClose, menuButtonRef }: Navigatio
         }}
       />
     </>
+  );
+}
+
+/** The "Invitations" group, hidden while there are none or none match the filter. */
+function MenuInvitations({ text }: { text: string }) {
+  const headingId = useId();
+  const invitations = listMenuInvitations(useQuery(ownInvitationsQuery).data ?? [], text);
+  if (invitations.length === 0) {
+    return null;
+  }
+  return (
+    <section aria-labelledby={headingId} className={styles.group}>
+      <div className={styles.heading}>
+        <h2 id={headingId} className={styles.headingText}>
+          Invitations
+        </h2>
+        <span className={styles.count}>{invitations.length}</span>
+      </div>
+      <ul className={styles.list}>
+        {invitations.map((invitation) => (
+          <MenuInvitationRow key={invitation.id} invitation={invitation} />
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+/** An invitation: the project, who invited the user with which role, and Decline and Accept. */
+function MenuInvitationRow({ invitation }: { invitation: OwnInvitation }) {
+  const accept = useAcceptInvitation();
+  const decline = useDeclineInvitation();
+  const { project } = invitation;
+  const isPending = accept.isPending || decline.isPending;
+  return (
+    <li className={clsx(styles.invitation)}>
+      <span className={clsx(styles.icon, accentClass(project.color))}>
+        <ProjectIcon size={18} aria-hidden />
+      </span>
+      <span className={clsx(styles.invitationText)}>
+        <bdi className={styles.name}>{project.name}</bdi>
+        <span className={styles.invitedBy}>
+          <bdi>{invitation.invitedBy.displayName}</bdi> · {roleLabels[invitation.role]}
+        </span>
+      </span>
+      <span className={clsx(styles.invitationButtons)}>
+        <UiButton
+          variant="secondary"
+          className={styles.small}
+          isDisabled={isPending}
+          aria-label={`Decline ${project.name}`}
+          onPress={() => {
+            decline.mutate(invitation.id);
+          }}
+        >
+          Decline
+        </UiButton>
+        <UiButton
+          className={styles.small}
+          isDisabled={isPending}
+          aria-label={`Accept ${project.name}`}
+          onPress={() => {
+            accept.mutate(invitation.id);
+          }}
+        >
+          Accept
+        </UiButton>
+      </span>
+    </li>
   );
 }
 

@@ -39,7 +39,12 @@ const projects = [
 
 /** The app shell around a home page and a board page, at the given address. */
 async function renderShell(path: string, userProjects: JsonBodyType[] = projects) {
-  server.use(handlers.status(false), handlers.signedIn(), handlers.projects(userProjects));
+  server.use(
+    handlers.status(false),
+    handlers.signedIn(),
+    handlers.invitations(),
+    handlers.projects(userProjects),
+  );
   const root = createRootRoute({
     component: () => (
       <Suspense>

@@ -60,3 +60,9 @@
 .stacked + .stacked {
   margin-left: -0.25rem;
 }
+
+/* The "+N" that stands for the people a stack leaves out. */
+.more {
+  background: var(--color-surface-raised);
+  color: var(--color-text-muted);
+}

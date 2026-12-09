@@ -19,5 +19,10 @@ internal sealed class CreateTaskValidator : AbstractValidator<CreateTask>
             .Configure(rule => rule.PropertyName = nameof(NewTask.Description))
             .Satisfies(description => MarkdownText.Check(description, TaskItem.DescriptionMaxLength));
         RuleFor(request => request.Task.Priority).IsInEnum().OverridePropertyName(nameof(NewTask.Priority));
+        RuleFor(request => request.Task.Assignees)
+            .Must(assignees => assignees is null || assignees.Distinct().Count() <= TaskItem.MaxAssignees)
+            .WithErrorCode("too_many")
+            .WithMessage($"At most {TaskItem.MaxAssignees} assignees.")
+            .OverridePropertyName(nameof(NewTask.Assignees));
     }
 }

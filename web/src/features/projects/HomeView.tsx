@@ -47,6 +47,8 @@ export interface HomeViewProps {
   onFavoriteChange?: ((projectId: string, favorite: boolean) => void) | undefined;
   onAcceptInvitation: (invitationId: string) => void;
   onDeclineInvitation: (invitationId: string) => void;
+  /** "Leave project" in the options menu of projects the user doesn't own (requirements §7.4). */
+  onLeaveProject?: ((project: ProjectSummary) => void) | undefined;
 }
 
 /**
@@ -113,6 +115,7 @@ export function HomeView(props: HomeViewProps) {
                     userId={user.id}
                     now={now}
                     onFavoriteChange={favoriteHandler(props.onFavoriteChange, project.id)}
+                    onLeave={leaveHandler(props.onLeaveProject, project)}
                   />
                 </CardRowItem>
               ))}
@@ -126,7 +129,7 @@ export function HomeView(props: HomeViewProps) {
   );
 }
 
-function AllProjects({ user, projects, now, onFavoriteChange }: HomeViewProps) {
+function AllProjects({ user, projects, now, onFavoriteChange, onLeaveProject }: HomeViewProps) {
   const headingId = useId();
   const [filter, setFilter] = useState<ProjectFilter>('all');
   const [text, setText] = useState('');
@@ -179,6 +182,7 @@ function AllProjects({ user, projects, now, onFavoriteChange }: HomeViewProps) {
                 userId={user.id}
                 now={now}
                 onFavoriteChange={favoriteHandler(onFavoriteChange, project.id)}
+                onLeave={leaveHandler(onLeaveProject, project)}
               />
             </li>
           ))}
@@ -188,6 +192,17 @@ function AllProjects({ user, projects, now, onFavoriteChange }: HomeViewProps) {
       )}
     </section>
   );
+}
+
+function leaveHandler(
+  onLeaveProject: HomeViewProps['onLeaveProject'],
+  project: ProjectSummary,
+): (() => void) | undefined {
+  return onLeaveProject === undefined
+    ? undefined
+    : () => {
+        onLeaveProject(project);
+      };
 }
 
 function favoriteHandler(

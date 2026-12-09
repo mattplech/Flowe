@@ -181,5 +181,55 @@ public sealed class Browser : IDisposable
     public Task<HttpResponseMessage> GetFileAsync(Guid id) =>
         Http.GetAsync($"/api/v1/files/{id}", TestContext.Current.CancellationToken);
 
+    public Task<HttpResponseMessage> ListMembersAsync(string project) =>
+        Http.GetAsync($"/api/v1/projects/{project}/members", TestContext.Current.CancellationToken);
+
+    public Task<HttpResponseMessage> ListProjectInvitationsAsync(string project) =>
+        Http.GetAsync($"/api/v1/projects/{project}/invitations", TestContext.Current.CancellationToken);
+
+    public Task<HttpResponseMessage> SearchInviteesAsync(string project, string text) =>
+        Http.GetAsync($"/api/v1/projects/{project}/invitees?text={Uri.EscapeDataString(text)}", TestContext.Current.CancellationToken);
+
+    public Task<HttpResponseMessage> TryInviteAsync(string project, Guid userId, string? role = null) =>
+        Http.PostAsJsonAsync($"/api/v1/projects/{project}/invitations", new { userId, role }, TestContext.Current.CancellationToken);
+
+    /// <summary>Invites a user and returns the invitation's ID.</summary>
+    public async Task<Guid> InviteAsync(string project, Guid userId, string? role = null)
+    {
+        using var response = await TryInviteAsync(project, userId, role);
+        response.StatusCode.ShouldBe(System.Net.HttpStatusCode.Created, await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
+        return (await response.Content.ReadFromJsonAsync<JsonElement>(TestContext.Current.CancellationToken)).GetProperty("id").GetGuid();
+    }
+
+    public Task<HttpResponseMessage> ChangeInvitationRoleAsync(string project, Guid invitationId, string role) =>
+        Http.PatchAsJsonAsync($"/api/v1/projects/{project}/invitations/{invitationId}", new { role }, TestContext.Current.CancellationToken);
+
+    public Task<HttpResponseMessage> RevokeInvitationAsync(string project, Guid invitationId) =>
+        Http.DeleteAsync($"/api/v1/projects/{project}/invitations/{invitationId}", TestContext.Current.CancellationToken);
+
+    public Task<HttpResponseMessage> ChangeMemberRoleAsync(string project, Guid userId, string role) =>
+        Http.PatchAsJsonAsync($"/api/v1/projects/{project}/members/{userId}", new { role }, TestContext.Current.CancellationToken);
+
+    public Task<HttpResponseMessage> RemoveMemberAsync(string project, Guid userId) =>
+        Http.DeleteAsync($"/api/v1/projects/{project}/members/{userId}", TestContext.Current.CancellationToken);
+
+    public Task<HttpResponseMessage> LeaveProjectAsync(string project) =>
+        Http.PostAsync($"/api/v1/projects/{project}/leave", null, TestContext.Current.CancellationToken);
+
+    public Task<HttpResponseMessage> ListOwnInvitationsAsync() =>
+        Http.GetAsync("/api/v1/me/invitations", TestContext.Current.CancellationToken);
+
+    public Task<HttpResponseMessage> AcceptInvitationAsync(Guid invitationId) =>
+        Http.PostAsync($"/api/v1/me/invitations/{invitationId}/accept", null, TestContext.Current.CancellationToken);
+
+    public Task<HttpResponseMessage> DeclineInvitationAsync(Guid invitationId) =>
+        Http.PostAsync($"/api/v1/me/invitations/{invitationId}/decline", null, TestContext.Current.CancellationToken);
+
+    public Task<HttpResponseMessage> AddAssigneeAsync(string task, Guid userId) =>
+        Http.PutAsync($"/api/v1/tasks/{task}/assignees/{userId}", null, TestContext.Current.CancellationToken);
+
+    public Task<HttpResponseMessage> RemoveAssigneeAsync(string task, Guid userId) =>
+        Http.DeleteAsync($"/api/v1/tasks/{task}/assignees/{userId}", TestContext.Current.CancellationToken);
+
     public void Dispose() => Http.Dispose();
 }

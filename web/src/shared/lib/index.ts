@@ -25,6 +25,20 @@ export {
   type DueState,
 } from './dates';
 export { compareKeys, keyBetween } from './orderKeys';
+export {
+  flushPendingRemovals,
+  maxPendingRemovals,
+  pauseRemoval,
+  resumeRemoval,
+  scheduleRemoval,
+  takeBackRemoval,
+  undoDelayMs,
+  undoRemoval,
+  usePendingItems,
+  usePendingRemovalsStore,
+  type PendingRemoval,
+  type Removal,
+} from './pendingRemovals';
 export { count, timeAgo, timeUntil } from './text';
 export {
   defaultRegionalSettings,

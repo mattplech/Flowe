@@ -69,6 +69,9 @@ export const handlers = {
         csrfToken: 'csrf-token',
       }),
     ),
+  /** The signed-in user's pending project invitations; none by default. */
+  invitations: (invitations: JsonBodyType[] = []) =>
+    http.get('*/api/v1/me/invitations', () => HttpResponse.json(invitations)),
   /** The signed-in user's projects; none by default. */
   projects: (projects: JsonBodyType[] = []) =>
     http.get('*/api/v1/projects', () => HttpResponse.json(projects)),

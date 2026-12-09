@@ -44,6 +44,7 @@ function boardTask(id: string, columnId: string, orderKey: string): BoardTask {
     createdAt: '2026-12-01T09:00:00Z',
     updatedAt: '2026-12-01T09:00:00Z',
     completedAt: null,
+    assignees: [],
     revision: 1,
   };
 }
@@ -73,6 +74,7 @@ function board(tasks: BoardTask[]): Board {
     },
     columns: [column('todo'), column('doing'), column('done', true)],
     tasks,
+    members: [],
     permissions: ['view', 'updateTask'],
   };
 }

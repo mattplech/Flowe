@@ -25,4 +25,7 @@ public enum RateLimitClass
 
     /// <summary>File uploads, such as avatars, whose processing is expensive (architecture: Rate limiting).</summary>
     Uploads,
+
+    /// <summary>Searches, such as for users to invite; later also task searches, My tasks and full task lists.</summary>
+    Searches,
 }

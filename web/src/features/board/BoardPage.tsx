@@ -5,6 +5,9 @@ import { useQueryClient, useSuspenseQuery } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
 import { useEffect, useState } from 'react';
 import { ApiError } from '../../shared/api';
+import { UndoPopups } from '../../shared/ui';
+import { sessionQuery } from '../auth';
+import { LeaveProjectDialog, MembersDialog } from '../projects';
 import { CreateTaskDialog, summaryOf, TaskDetailDialog } from '../task-detail';
 import {
   boardQuery,
@@ -34,6 +37,10 @@ export async function loadBoardPage(queryClient: QueryClient, projectKey: string
  * The task in the address, `?task=WEB-42`, opens over the board in the task detail dialog; a
  * column's "New task" opens the create-task dialog (requirements §8.3). Both put the task they
  * changed into the board's cached data.
+ *
+ * The header's members and "Invite" open the Members dialog, and the options menu offers "Leave
+ * project" to every member but the Owner (requirements §7.4). Removals the user can still undo,
+ * such as unassigning someone, show their popups here and are sent when the board is left (ADR 0041).
  */
 export function BoardPage({
   projectKey,
@@ -45,12 +52,16 @@ export function BoardPage({
   const queryClient = useQueryClient();
   const navigate = useNavigate({ from: '/p/$key' });
   const board = useSuspenseQuery(boardQuery(projectKey)).data;
+  const userId = useSuspenseQuery(sessionQuery).data.user.id;
   const key = board.project.key;
   const cache = useBoardCache(key);
   const now = useMinuteClock();
   const [notice, setNotice] = useState<BoardNotice>();
   const [revealColumnId, setRevealColumnId] = useState<string>();
   const [creatingIn, setCreatingIn] = useState<BoardColumn>();
+  const [members, setMembers] = useState<{ invite: boolean }>();
+  const [leaving, setLeaving] = useState(false);
+  const isOwner = board.members.some((member) => member.id === userId && member.role === 'owner');
 
   const addColumn = useAddColumn(key);
   const updateColumn = useUpdateColumn(key);
@@ -106,6 +117,16 @@ export function BoardPage({
       <BoardView
         board={board}
         now={now}
+        onOpenMembers={(invite) => {
+          setMembers({ invite });
+        }}
+        onLeave={
+          isOwner
+            ? undefined
+            : () => {
+                setLeaving(true);
+              }
+        }
         notice={notice}
         onDismissNotice={() => {
           setNotice(undefined);
@@ -188,10 +209,38 @@ export function BoardPage({
           void navigate({ search: { task: task.key } });
         }}
       />
+      {members !== undefined && (
+        <MembersDialog
+          project={board.project}
+          currentUserId={userId}
+          canManage={board.permissions.includes('manageMembers')}
+          startWithInvite={members.invite}
+          onClose={() => {
+            setMembers(undefined);
+          }}
+          onChanged={() => void cache.refresh()}
+        />
+      )}
+      {leaving && (
+        <LeaveProjectDialog
+          project={board.project}
+          onClose={() => {
+            setLeaving(false);
+          }}
+          onLeft={() => {
+            // The board goes from the cache once the page has left it, so it isn't loaded again.
+            void navigate({ to: '/' }).then(() => {
+              queryClient.removeQueries({ queryKey: boardQuery(key).queryKey });
+            });
+          }}
+        />
+      )}
+      <UndoPopups />
       {creatingIn !== undefined && (
         <CreateTaskDialog
           projectKey={key}
           column={creatingIn}
+          members={board.members}
           onClose={() => {
             setCreatingIn(undefined);
           }}
@@ -206,6 +255,7 @@ export function BoardPage({
           key={taskKey.toUpperCase()}
           taskKey={taskKey}
           columns={board.columns}
+          members={board.members}
           canEdit={board.permissions.includes('updateTask')}
           canDelete={board.permissions.includes('deleteTask')}
           now={now}

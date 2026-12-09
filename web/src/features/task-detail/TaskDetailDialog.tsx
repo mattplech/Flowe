@@ -1,11 +1,18 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useBlocker } from '@tanstack/react-router';
 import clsx from 'clsx';
 import { useState } from 'react';
 import { ApiError, fieldErrorsOf } from '../../shared/api';
-import { formatDateTime, timeAgo, useRegionalSettings } from '../../shared/lib';
+import {
+  formatDateTime,
+  scheduleRemoval,
+  takeBackRemoval,
+  timeAgo,
+  usePendingItems,
+  useRegionalSettings,
+} from '../../shared/lib';
 import {
   ActionMenu,
   Alert,
@@ -24,7 +31,17 @@ import {
   useMediaQuery,
   type Action,
 } from '../../shared/ui';
-import { taskQuery, useDeleteTask, useUpdateTask, type TaskChanges, type TaskDetail } from './api';
+import {
+  removeAssignee,
+  taskQuery,
+  useAddAssignee,
+  useDeleteTask,
+  useUpdateTask,
+  type ProjectMember,
+  type TaskChanges,
+  type TaskDetail,
+} from './api';
+import { AssigneesField } from './AssigneesField';
 import { ColumnLabel, type TaskColumn } from './ColumnLabel';
 import { DiscardChangesDialog } from './DiscardChangesDialog';
 import styles from './TaskDialog.module.css';
@@ -38,6 +55,8 @@ export interface TaskDetailDialogProps {
   taskKey: string;
   /** The board's columns, for the task's column. */
   columns: readonly TaskColumn[];
+  /** The project's members, whom the assignee picker offers. */
+  members: readonly ProjectMember[];
   canEdit: boolean;
   canDelete: boolean;
   now: Date;
@@ -53,6 +72,9 @@ export interface TaskDetailDialogProps {
  * view mode; "Edit" in its options menu turns the title, description, priority and due date into
  * a form saved with one "Save". Leaving with unsaved changes, by any way the address can change,
  * asks first. Controls the user's permissions don't allow are hidden.
+ *
+ * Assignees change in place in both modes, each change saved at once. A removal waits for its
+ * "Undo" popup to run out before it is sent, and the assignee is hidden meanwhile (ADR 0041).
  */
 export function TaskDetailDialog(props: TaskDetailDialogProps) {
   const query = useQuery(taskQuery(props.taskKey));
@@ -93,6 +115,7 @@ function LoadedTaskDialog({
   task,
   reload,
   columns,
+  members,
   canEdit,
   canDelete,
   now,
@@ -110,6 +133,10 @@ function LoadedTaskDialog({
   const [notice, setNotice] = useState<Notice>();
   const update = useUpdateTask();
   const remove = useDeleteTask();
+  const addAssignee = useAddAssignee();
+  const queryClient = useQueryClient();
+  const pendingRemovals = usePendingItems(task.id);
+  const assignees = task.assignees.filter((assignee) => !pendingRemovals.has(assignee.id));
   const column = columns.find((candidate) => candidate.id === task.columnId);
   const isDirty = editing !== undefined && differ(editing.values, valuesOf(editing.base));
 
@@ -259,6 +286,49 @@ function LoadedTaskDialog({
       </>
     );
 
+  const reportAssigneeError = (error: unknown) => {
+    setNotice({
+      message:
+        error instanceof ApiError
+          ? error.message
+          : 'Flowe can’t be reached. Check your connection and try again.',
+    });
+  };
+
+  const assigneesField = (
+    <AssigneesField
+      assignees={assignees}
+      members={members}
+      canEdit={canEdit}
+      onAdd={(userId) => {
+        setNotice(undefined);
+        // Choosing someone whose removal still waits for its popup undoes it, as "Undo" does; a
+        // removal already sent is answered first, so the assignment arrives after it (ADR 0041).
+        void takeBackRemoval(task.id, userId).then((undone) => {
+          if (!undone) {
+            addAssignee.mutate(
+              { taskKey: task.key, userId },
+              { onSuccess: onChanged, onError: reportAssigneeError },
+            );
+          }
+        });
+      }}
+      onRemove={(userId) => {
+        const assignee = task.assignees.find((candidate) => candidate.id === userId);
+        scheduleRemoval({
+          message: `${assignee?.displayName ?? 'Someone'} unassigned from ${task.key}`,
+          scope: task.id,
+          item: userId,
+          send: async ({ keepalive }) => {
+            const saved = await removeAssignee(task.key, userId, keepalive);
+            queryClient.setQueryData(taskQuery(saved.key).queryKey, saved);
+            onChanged(saved);
+          },
+        });
+      }}
+    />
+  );
+
   const metadata = (
     <dl className={clsx(styles.metadata)}>
       <div className={clsx(styles.metadataRow)}>
@@ -347,6 +417,7 @@ function LoadedTaskDialog({
             onSubmit={save}
             properties={
               <>
+                {assigneesField}
                 <hr className={clsx(styles.divider)} />
                 {metadata}
               </>
@@ -381,17 +452,16 @@ function LoadedTaskDialog({
                     {priorityLabels[task.priority]}
                   </dd>
                 </div>
-                <div className={clsx(styles.metadataRow)}>
-                  <dt>Due date</dt>
-                  <dd>
-                    {task.dueAt == null ? (
-                      <span className={clsx(styles.none)}>None</span>
-                    ) : (
+                {task.dueAt != null && (
+                  <div className={clsx(styles.metadataRow)}>
+                    <dt>Due date</dt>
+                    <dd>
                       <DueDate dueAt={task.dueAt} now={now} isCompleted={column?.isDone ?? false} />
-                    )}
-                  </dd>
-                </div>
+                    </dd>
+                  </div>
+                )}
               </dl>
+              {assigneesField}
               <hr className={clsx(styles.divider)} />
               {metadata}
             </aside>

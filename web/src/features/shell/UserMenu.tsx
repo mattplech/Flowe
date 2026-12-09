@@ -13,6 +13,7 @@ import {
   Popover,
 } from 'react-aria-components';
 import { sessionQuery, useSignOut } from '../auth';
+import { flushPendingRemovals } from '../../shared/lib';
 import { Avatar } from '../../shared/ui';
 import styles from './UserMenu.module.css';
 
@@ -31,7 +32,10 @@ export function UserMenu() {
     } else if (key === 'admin') {
       void navigate({ to: '/admin' });
     } else if (key === 'sign-out') {
-      signOut.mutate(undefined, { onSuccess: () => void navigate({ to: '/sign-in' }) });
+      // Removals waiting for their "Undo" popup are sent first, while the session still works (ADR 0041).
+      void flushPendingRemovals().then(() => {
+        signOut.mutate(undefined, { onSuccess: () => void navigate({ to: '/sign-in' }) });
+      });
     }
   };
 

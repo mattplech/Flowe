@@ -12,6 +12,7 @@ using Flowe.Application.Common.Work;
 using Flowe.Application.Files;
 using Flowe.Application.Invites;
 using Flowe.Application.Logs;
+using Flowe.Application.Members;
 using Flowe.Application.Projects;
 using Flowe.Application.Registration;
 using Flowe.Application.Setup;
@@ -85,6 +86,7 @@ public static class InfrastructureServiceCollectionExtensions
         services.AddScoped<IProjectRepository, ProjectRepository>();
         services.AddScoped<IProjectReader, ProjectReader>();
         services.AddScoped<IProjectAccessReader, ProjectAccessReader>();
+        services.AddScoped<IMemberReader, MemberReader>();
         services.AddScoped<IColumnRepository, ColumnRepository>();
         services.AddScoped<IBoardReader, BoardReader>();
         services.AddScoped<ITaskRepository, TaskRepository>();

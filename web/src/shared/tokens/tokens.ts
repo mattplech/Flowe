@@ -18,6 +18,11 @@ export interface Palette {
   surface: string;
   /** Quiet fills on a surface: counts, keyboard hints, hovered rows. */
   surfaceRaised: string;
+  /**
+   * Quiet fills on a surface that sits on the background, such as the counts in a dialog: it keeps
+   * the contrast that surfaceRaised has on the background.
+   */
+  surfaceRaisedOnSurface: string;
   /** Dividers and the borders of cards. */
   line: string;
   /** Borders of controls, which need 3:1 against their surroundings. */
@@ -63,6 +68,7 @@ export const palettes: Record<Theme, Palette> = {
     background: '#f6f7fd',
     surface: '#ffffff',
     surfaceRaised: '#eef1fb',
+    surfaceRaisedOnSurface: '#f6f7fd',
     line: '#d8def0',
     border: '#7d86ab',
     text: '#121735',
@@ -86,6 +92,7 @@ export const palettes: Record<Theme, Palette> = {
     background: '#0e1120',
     surface: '#161a2c',
     surfaceRaised: '#1f2439',
+    surfaceRaisedOnSurface: '#242a41',
     line: '#2b3150',
     border: '#6e779c',
     text: '#e9ecf8',

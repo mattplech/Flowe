@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import { Link } from '@tanstack/react-router';
-import { useSuspenseQuery } from '@tanstack/react-query';
+import { useQuery, useSuspenseQuery } from '@tanstack/react-query';
 import { useCallback, useId, useRef, useState, type ReactNode } from 'react';
 import { ReauthenticationProvider, sessionQuery, SiteFooter } from '../auth';
-import { NavigationMenu } from '../projects';
-import { RegionalSettingsProvider } from '../../shared/lib';
+import { NavigationMenu, ownInvitationsQuery } from '../projects';
+import { count, RegionalSettingsProvider } from '../../shared/lib';
 import { IconButton, Logo, MenuIcon, phoneQuery, useMediaQuery } from '../../shared/ui';
 import styles from './AppShell.module.css';
 import { UserMenu } from './UserMenu';
@@ -20,7 +20,8 @@ import { useHiddenWhileScrollingDown } from './useHiddenWhileScrollingDown';
  * while the page scrolls down, and comes back as soon as it scrolls up, or when something in it
  * gets keyboard focus.
  *
- * The menu button opens and closes the navigation menu, a panel below the header. While it is open
+ * The menu button shows how many project invitations are pending (requirements §13.2), and opens
+ * and closes the navigation menu, a panel below the header. While it is open
  * the page and the footer beside it are inert, and the header stays in view; the panel is made on
  * first use, so pages that never open it don't load its projects. The command palette's search
  * field joins the user menu with the palette (§13.7), and is hidden until then (§13.2).
@@ -44,6 +45,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   const closeMenu = useCallback(() => {
     setMenuOpen(false);
   }, []);
+  const pendingInvitations = useQuery(ownInvitationsQuery).data?.length ?? 0;
   const { timeZone, dateFormat, timeFormat, firstDayOfWeek } =
     useSuspenseQuery(sessionQuery).data.user.preferences;
 
@@ -61,7 +63,11 @@ export function AppShell({ children }: { children: ReactNode }) {
             <div className={styles.start}>
               <IconButton
                 ref={menuButtonRef}
-                aria-label="Navigation menu"
+                aria-label={
+                  pendingInvitations > 0
+                    ? `Navigation menu, ${count(pendingInvitations, 'pending invitation')}`
+                    : 'Navigation menu'
+                }
                 aria-expanded={isMenuOpen}
                 {...(isMenuMade ? { 'aria-controls': menuId } : {})}
                 className={styles.menuButton}
@@ -71,6 +77,11 @@ export function AppShell({ children }: { children: ReactNode }) {
                 }}
               >
                 <MenuIcon size={20} />
+                {pendingInvitations > 0 && (
+                  <span className={styles.badge} aria-hidden>
+                    {pendingInvitations}
+                  </span>
+                )}
               </IconButton>
               <span className={styles.divider} />
               <Link to="/" className={styles.home}>

@@ -16,6 +16,18 @@ using Flowe.Application.Files.GetFile;
 using Flowe.Application.Invites.CreateInviteLink;
 using Flowe.Application.Invites.ListInvites;
 using Flowe.Application.Invites.RevokeInviteLink;
+using Flowe.Application.Members.AcceptInvitation;
+using Flowe.Application.Members.ChangeInvitationRole;
+using Flowe.Application.Members.ChangeMemberRole;
+using Flowe.Application.Members.DeclineInvitation;
+using Flowe.Application.Members.InviteMember;
+using Flowe.Application.Members.LeaveProject;
+using Flowe.Application.Members.ListMembers;
+using Flowe.Application.Members.ListOwnInvitations;
+using Flowe.Application.Members.ListProjectInvitations;
+using Flowe.Application.Members.RemoveMember;
+using Flowe.Application.Members.RevokeInvitation;
+using Flowe.Application.Members.SearchInvitees;
 using Flowe.Application.Profile.RemoveAvatar;
 using Flowe.Application.Profile.UpdatePreferences;
 using Flowe.Application.Profile.UpdateProfile;
@@ -27,10 +39,12 @@ using Flowe.Application.Registration.CheckInviteLink;
 using Flowe.Application.Registration.Register;
 using Flowe.Application.Setup.CompleteSetup;
 using Flowe.Application.Setup.GetSystemStatus;
+using Flowe.Application.Tasks.AddTaskAssignee;
 using Flowe.Application.Tasks.CreateTask;
 using Flowe.Application.Tasks.DeleteTask;
 using Flowe.Application.Tasks.GetTask;
 using Flowe.Application.Tasks.MoveTask;
+using Flowe.Application.Tasks.RemoveTaskAssignee;
 using Flowe.Application.Tasks.UpdateTask;
 using Flowe.Domain.Projects;
 using Flowe.Domain.Users;
@@ -71,6 +85,22 @@ internal static class OperationDeclarations
         new(typeof(CreateTask), AuthorizationKind.Project, OperationCategory.ProjectWork, IsCommand: true, DuringSetup: false, Permission: ProjectPermission.CreateTask),
         new(typeof(UpdateTask), AuthorizationKind.Project, OperationCategory.ProjectWork, IsCommand: true, DuringSetup: false, Permission: ProjectPermission.UpdateTask),
         new(typeof(MoveTask), AuthorizationKind.Project, OperationCategory.ProjectWork, IsCommand: true, DuringSetup: false, Permission: ProjectPermission.UpdateTask),
+        new(typeof(AddTaskAssignee), AuthorizationKind.Project, OperationCategory.ProjectWork, IsCommand: true, DuringSetup: false, Permission: ProjectPermission.UpdateTask),
+        new(typeof(RemoveTaskAssignee), AuthorizationKind.Project, OperationCategory.ProjectWork, IsCommand: true, DuringSetup: false, Permission: ProjectPermission.UpdateTask),
+        new(typeof(ListMembers), AuthorizationKind.Project, OperationCategory.ProjectWork, IsCommand: false, DuringSetup: false, Permission: ProjectPermission.View),
+        new(typeof(ListProjectInvitations), AuthorizationKind.Project, OperationCategory.ProjectWork, IsCommand: false, DuringSetup: false, Permission: ProjectPermission.ManageMembers),
+        new(typeof(ListOwnInvitations), AuthorizationKind.User, OperationCategory.ProjectWork, IsCommand: false, DuringSetup: false, Permission: null),
+
+        // Membership: browser only (requirements §6.10). Searching for users to invite is part of inviting.
+        new(typeof(SearchInvitees), AuthorizationKind.Project, OperationCategory.Membership, IsCommand: false, DuringSetup: false, Permission: ProjectPermission.ManageMembers),
+        new(typeof(InviteMember), AuthorizationKind.Project, OperationCategory.Membership, IsCommand: true, DuringSetup: false, Permission: ProjectPermission.ManageMembers),
+        new(typeof(ChangeInvitationRole), AuthorizationKind.Project, OperationCategory.Membership, IsCommand: true, DuringSetup: false, Permission: ProjectPermission.ManageMembers),
+        new(typeof(RevokeInvitation), AuthorizationKind.Project, OperationCategory.Membership, IsCommand: true, DuringSetup: false, Permission: ProjectPermission.ManageMembers),
+        new(typeof(ChangeMemberRole), AuthorizationKind.Project, OperationCategory.Membership, IsCommand: true, DuringSetup: false, Permission: ProjectPermission.ManageMembers),
+        new(typeof(RemoveMember), AuthorizationKind.Project, OperationCategory.Membership, IsCommand: true, DuringSetup: false, Permission: ProjectPermission.ManageMembers),
+        new(typeof(LeaveProject), AuthorizationKind.Project, OperationCategory.Membership, IsCommand: true, DuringSetup: false, Permission: ProjectPermission.View),
+        new(typeof(AcceptInvitation), AuthorizationKind.User, OperationCategory.Membership, IsCommand: true, DuringSetup: false, Permission: null),
+        new(typeof(DeclineInvitation), AuthorizationKind.User, OperationCategory.Membership, IsCommand: true, DuringSetup: false, Permission: null),
 
         // Destructive until the trash exists (architecture: Operation categories).
         new(typeof(DeleteColumn), AuthorizationKind.Project, OperationCategory.DestructiveAdministrative, IsCommand: true, DuringSetup: false, Permission: ProjectPermission.ManageColumns),

@@ -7,6 +7,7 @@ using Flowe.Application.Common.Contracts;
 using Flowe.Application.Common.Persistence;
 using Flowe.Application.Common.Requests;
 using Flowe.Application.Common.Results;
+using Flowe.Application.Projects;
 using Flowe.Domain.Common;
 using Flowe.Domain.Ordering;
 using Flowe.Domain.Projects;
@@ -17,6 +18,7 @@ namespace Flowe.Application.Tasks.CreateTask;
 internal sealed class CreateTaskHandler(
     IActorContext actorContext,
     ProjectAccessContext projectAccess,
+    IProjectRepository projects,
     ITaskRepository tasks,
     ITaskReader taskReader,
     TaskLimits limits,
@@ -31,6 +33,11 @@ internal sealed class CreateTaskHandler(
         var access = projectAccess.Access;
         var userId = actorContext.Actor?.UserId
             ?? throw new InvalidOperationException("Creating a task needs a signed-in user.");
+
+        // Assignees' roles are read under a shared lock of the project, so none can change before
+        // the task is saved; the project comes before the counter in the lock order.
+        IReadOnlyList<Guid> assignees = [.. (command.Task.Assignees ?? []).Distinct()];
+        var roles = await projects.LockMemberRolesAsync(access.ProjectId, assignees, cancellationToken);
 
         // The counter is locked first, then the column (architecture: Concurrency). The limit is
         // checked while the counter is locked, so two tasks created at once can't both pass it.
@@ -56,15 +63,25 @@ internal sealed class CreateTaskHandler(
             MarkdownText.Create(command.Task.Description, TaskItem.DescriptionMaxLength),
             command.Task.Priority?.ToDomain() ?? TaskPriority.Normal,
             command.Task.DueAt?.ToUniversalTime());
+        var key = TaskKey.Of(ProjectKey.Create(access.ProjectKey), number);
         var task = TaskItem.Create(
             Guid.CreateVersion7(now),
             access.ProjectId,
-            TaskKey.Of(ProjectKey.Create(access.ProjectKey), number),
+            key,
             column.Column,
             OrderKey.Between(null, column.FirstOrderKey),
             fields,
             userId,
             now);
+        foreach (var assignee in assignees)
+        {
+            var role = roles.TryGetValue(assignee, out var roleId) ? ProjectRole.ById(roleId) : null;
+            if (task.Assign(key, assignee, role, now).Error is { } error)
+            {
+                return Errors.FromDomain(error);
+            }
+        }
+
         tasks.Add(task);
         await unitOfWork.CommitAsync(cancellationToken);
         return await TaskResults.ReadAsync(taskReader, access.ProjectId, task.Id, cancellationToken);

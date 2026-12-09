@@ -4,9 +4,39 @@ import { screen, waitFor } from '@testing-library/react';
 import { http, HttpResponse } from 'msw';
 import { describe, expect, it, vi } from 'vitest';
 import { problem, server } from '../../shared/testing/server';
-import type { NewTask, TaskDetail } from './api';
+import type { NewTask, ProjectMember, TaskDetail } from './api';
 import { CreateTaskDialog } from './CreateTaskDialog';
 import { renderDialog } from './testing';
+
+const members: ProjectMember[] = [
+  {
+    id: 'user-jana',
+    username: 'jana',
+    displayName: 'Jana Nováková',
+    avatar: null,
+    role: 'owner',
+    canBeAssigned: true,
+    joinedAt: '2026-11-01T09:00:00+01:00',
+  },
+  {
+    id: 'user-tom',
+    username: 'tom',
+    displayName: 'Tom Reyes',
+    avatar: null,
+    role: 'member',
+    canBeAssigned: true,
+    joinedAt: '2026-11-02T09:00:00+01:00',
+  },
+  {
+    id: 'user-sofia',
+    username: 'sofia',
+    displayName: 'Sofia Ortiz',
+    avatar: null,
+    role: 'viewer',
+    canBeAssigned: false,
+    joinedAt: '2026-11-03T09:00:00+01:00',
+  },
+];
 
 const column = { id: 'column-todo', name: 'To Do', color: 'blue' as const, isDone: false };
 
@@ -24,6 +54,7 @@ const created: TaskDetail = {
   createdBy: { id: 'user-jana', username: 'jana', displayName: 'Jana Nováková' },
   updatedAt: '2026-12-04T12:00:00+01:00',
   completedAt: null,
+  assignees: [],
   version: 1,
   revision: 1,
 };
@@ -31,7 +62,7 @@ const created: TaskDetail = {
 async function open() {
   const handlers = { onClose: vi.fn(), onCreated: vi.fn() };
   const rendered = await renderDialog(() => (
-    <CreateTaskDialog projectKey="WEB" column={column} {...handlers} />
+    <CreateTaskDialog projectKey="WEB" column={column} members={members} {...handlers} />
   ));
   return { ...handlers, ...rendered };
 }
@@ -62,6 +93,7 @@ describe('the create-task dialog', () => {
       description: null,
       priority: 'critical',
       dueAt: null,
+      assignees: [],
     });
   });
 

@@ -10,6 +10,7 @@ using Flowe.Api.V1.Admin;
 using Flowe.Api.V1.Boards;
 using Flowe.Api.V1.Columns;
 using Flowe.Api.V1.Files;
+using Flowe.Api.V1.Members;
 using Flowe.Api.V1.Profile;
 using Flowe.Api.V1.Projects;
 using Flowe.Api.V1.Registration;
@@ -120,6 +121,7 @@ public static class ApiServiceCollectionExtensions
         version1.MapBoardEndpoints();
         version1.MapColumnEndpoints();
         version1.MapTaskEndpoints();
+        version1.MapMemberEndpoints();
         version1.MapSessionEndpoints();
         version1.MapRegistrationEndpoints();
         version1.MapInviteEndpoints();

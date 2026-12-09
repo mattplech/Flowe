@@ -17,6 +17,18 @@ using Flowe.Application.Files.GetFile;
 using Flowe.Application.Invites.CreateInviteLink;
 using Flowe.Application.Invites.ListInvites;
 using Flowe.Application.Invites.RevokeInviteLink;
+using Flowe.Application.Members.AcceptInvitation;
+using Flowe.Application.Members.ChangeInvitationRole;
+using Flowe.Application.Members.ChangeMemberRole;
+using Flowe.Application.Members.DeclineInvitation;
+using Flowe.Application.Members.InviteMember;
+using Flowe.Application.Members.LeaveProject;
+using Flowe.Application.Members.ListMembers;
+using Flowe.Application.Members.ListOwnInvitations;
+using Flowe.Application.Members.ListProjectInvitations;
+using Flowe.Application.Members.RemoveMember;
+using Flowe.Application.Members.RevokeInvitation;
+using Flowe.Application.Members.SearchInvitees;
 using Flowe.Application.Profile.RemoveAvatar;
 using Flowe.Application.Profile.UpdatePreferences;
 using Flowe.Application.Profile.UpdateProfile;
@@ -28,11 +40,14 @@ using Flowe.Application.Registration.CheckInviteLink;
 using Flowe.Application.Registration.Register;
 using Flowe.Application.Setup.CompleteSetup;
 using Flowe.Application.Setup.GetSystemStatus;
+using Flowe.Application.Tasks.AddTaskAssignee;
 using Flowe.Application.Tasks.CreateTask;
 using Flowe.Application.Tasks.DeleteTask;
 using Flowe.Application.Tasks.GetTask;
 using Flowe.Application.Tasks.MoveTask;
+using Flowe.Application.Tasks.RemoveTaskAssignee;
 using Flowe.Application.Tasks.UpdateTask;
+using Flowe.Domain.Projects;
 using Flowe.Domain.Users;
 using Flowe.Integration.Tests.TestHost;
 using Flowe.Tests.Authorization;
@@ -109,6 +124,57 @@ public sealed class AuthorizationMatrixTests(AuthorizationMatrixApp app) : IClas
             var (id, _) = await app.SuperAdminBrowser.CreateInviteLinkAsync();
             return await Send(HttpMethod.Delete, $"/api/v1/admin/invites/{id}");
         },
+        [typeof(AddTaskAssignee)] = async app =>
+            await Send(HttpMethod.Put, $"/api/v1/tasks/{await NewTaskAsync(app)}/assignees/{await app.UserIdAsync("member")}"),
+        [typeof(RemoveTaskAssignee)] = async app =>
+        {
+            var task = await NewTaskAsync(app);
+            var memberId = await app.UserIdAsync("member");
+            (await app.Owner.AddAssigneeAsync(task, memberId)).EnsureSuccessStatusCode();
+            return await Send(HttpMethod.Delete, $"/api/v1/tasks/{task}/assignees/{memberId}");
+        },
+        [typeof(ListMembers)] = app => Get($"/api/v1/projects/{app.ProjectKey}/members"),
+        [typeof(ListProjectInvitations)] = app => Get($"/api/v1/projects/{app.ProjectKey}/invitations"),
+        [typeof(ListOwnInvitations)] = _ => Get("/api/v1/me/invitations"),
+        [typeof(SearchInvitees)] = app => Get($"/api/v1/projects/{app.ProjectKey}/invitees?text=case"),
+        [typeof(InviteMember)] = async app =>
+            await Send(HttpMethod.Post, $"/api/v1/projects/{app.ProjectKey}/invitations", new { userId = await app.NewUserAsync() }),
+        [typeof(ChangeInvitationRole)] = async app =>
+            await Send(HttpMethod.Patch, $"/api/v1/projects/{app.ProjectKey}/invitations/{await NewInvitationAsync(app)}", new { role = "member" }),
+        [typeof(RevokeInvitation)] = async app =>
+            await Send(HttpMethod.Delete, $"/api/v1/projects/{app.ProjectKey}/invitations/{await NewInvitationAsync(app)}"),
+        [typeof(ChangeMemberRole)] = async app =>
+            await Send(HttpMethod.Patch, $"/api/v1/projects/{app.ProjectKey}/members/{await app.NewViewerAsync()}", new { role = "member" }),
+        [typeof(RemoveMember)] = async app =>
+            await Send(HttpMethod.Delete, $"/api/v1/projects/{app.ProjectKey}/members/{await app.NewViewerAsync()}"),
+    };
+
+    /// <summary>
+    /// Factories for operations about the actor themselves: answering their own invitation, and
+    /// leaving. Each builds its own project, so no case changes the project the others run in.
+    /// </summary>
+    private static readonly Dictionary<Type, Func<AuthorizationMatrixApp, ActorCase, Task<RequestCase>>> ActorFactories = new()
+    {
+        [typeof(AcceptInvitation)] = async (app, actor) =>
+            await Send(HttpMethod.Post, $"/api/v1/me/invitations/{await InvitationOfAsync(app, actor)}/accept"),
+        [typeof(DeclineInvitation)] = async (app, actor) =>
+            await Send(HttpMethod.Post, $"/api/v1/me/invitations/{await InvitationOfAsync(app, actor)}/decline"),
+        [typeof(LeaveProject)] = async (app, actor) =>
+        {
+            // The actor plays their role in a project of their own, built like the case project.
+            // The Owner may call it, but the Owner can't leave (requirements §7.4).
+            var key = (await app.Owner.CreateProjectAsync($"Leave {Next()}")).GetProperty("key").GetString()!;
+            if (actor.ProjectRole is not (MemberRole.None or MemberRole.Owner))
+            {
+                var projectId = (await app.Owner.ReadBoardAsync(key)).GetProperty("project").GetProperty("id").GetGuid();
+                await app.AddMemberAsync(projectId, new TestUser(AuthorizationMatrixApp.UsernameOf(actor.Name), "", ""), RoleIdOf(actor.ProjectRole));
+            }
+
+            return await Send(
+                HttpMethod.Post,
+                $"/api/v1/projects/{key}/leave",
+                allowedStatus: actor.ProjectRole == MemberRole.Owner ? HttpStatusCode.Conflict : null);
+        },
     };
 
     public static TheoryData<string, string> Cases { get; } =
@@ -127,7 +193,7 @@ public sealed class AuthorizationMatrixTests(AuthorizationMatrixApp app) : IClas
     public void Every_operation_an_endpoint_can_call_has_a_request_factory() =>
         OperationDeclarations.All.Where(operation => operation.Kind != AuthorizationKind.Internal)
             .Select(operation => operation.Request.Name).Order()
-            .ShouldBe(Factories.Keys.Select(request => request.Name).Order());
+            .ShouldBe(Factories.Keys.Concat(ActorFactories.Keys).Select(request => request.Name).Order());
 
     [Theory]
     [MemberData(nameof(Cases))]
@@ -136,7 +202,9 @@ public sealed class AuthorizationMatrixTests(AuthorizationMatrixApp app) : IClas
         var operation = OperationDeclarations.All.Single(row => row.Request.Name == operationName);
         var actor = Actors.Single(actor => actor.Name == actorName);
         var expected = AuthorizationRuleTables.ExpectedRefusal(operation, actor);
-        var request = await Factories[operation.Request](app);
+        var request = Factories.TryGetValue(operation.Request, out var factory)
+            ? await factory(app)
+            : await ActorFactories[operation.Request](app, actor);
 
         using var client = actor.SignedIn
             ? await app.CreateSessionClientAsync(AuthorizationMatrixApp.UsernameOf(actor.Name), stale: !actor.RecentlyReauthenticated)
@@ -174,6 +242,34 @@ public sealed class AuthorizationMatrixTests(AuthorizationMatrixApp app) : IClas
 
     private static async Task<Guid> NewColumnAsync(AuthorizationMatrixApp app) =>
         (await app.Owner.AddColumnAsync(app.ProjectKey)).GetProperty("id").GetGuid();
+
+    /// <summary>A pending Viewer invitation to the case project, which every actor with ManageMembers outranks.</summary>
+    private static async Task<Guid> NewInvitationAsync(AuthorizationMatrixApp app) =>
+        await app.Owner.InviteAsync(app.ProjectKey, await app.NewUserAsync());
+
+    /// <summary>
+    /// An invitation for the actor to a new project, sent by its Owner, or none for an anonymous
+    /// actor. The case project's Owner can't invite themselves, so the Super Admin invites them.
+    /// </summary>
+    private static async Task<Guid> InvitationOfAsync(AuthorizationMatrixApp app, ActorCase actor)
+    {
+        if (!actor.SignedIn)
+        {
+            return Guid.NewGuid();
+        }
+
+        var inviter = actor.ProjectRole == MemberRole.Owner ? app.SuperAdminBrowser : app.Owner;
+        var key = (await inviter.CreateProjectAsync($"Invitation {Next()}")).GetProperty("key").GetString()!;
+        return await inviter.InviteAsync(key, await app.UserIdAsync(AuthorizationMatrixApp.UsernameOf(actor.Name)));
+    }
+
+    private static Guid RoleIdOf(MemberRole role) => role switch
+    {
+        MemberRole.Admin => ProjectRole.Admin.Id,
+        MemberRole.Member => ProjectRole.Member.Id,
+        MemberRole.Viewer => ProjectRole.Viewer.Id,
+        _ => throw new ArgumentOutOfRangeException(nameof(role), role, "Only roles below Owner are added."),
+    };
 
     private static async Task<string> NewTaskAsync(AuthorizationMatrixApp app) =>
         (await app.Owner.CreateTaskAsync(app.ProjectKey, app.Columns.First, $"Task {Next()}")).GetProperty("key").GetString()!;

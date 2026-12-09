@@ -116,6 +116,8 @@ if $e2e; then
   export FLOWE_PUBLIC_BASE_URL=http://localhost:$port
   # Every browser signs in from the same address.
   export FLOWE_RATE_LIMIT_ANONYMOUS_PER_MINUTE=1000
+  # Every browser creates invite links as the same Super Admin.
+  export FLOWE_RATE_LIMIT_CREDENTIAL_CREATIONS_PER_HOUR=1000
   # The setup test reads the setup code from the JSON log.
   export FLOWE_LOG_FORMAT=json
 

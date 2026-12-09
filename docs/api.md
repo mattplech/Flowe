@@ -65,9 +65,9 @@ Every error is a [Problem Details](https://www.rfc-editor.org/rfc/rfc9457) respo
 |---|---|---|
 | 400 | The request is invalid; nothing changed | `validation.failed`, `request.malformed` |
 | 401 | Not signed in, or the credentials are wrong | `auth.unauthenticated`, `auth.sign_in_failed` |
-| 403 | Signed in, but not allowed this way | `access.forbidden` (your project role or system role lacks the permission), `access.channel_not_allowed`, `auth.reauthentication_required`, `csrf.token_invalid`, `csrf.cross_origin` |
-| 404 | It doesn't exist, or you can't see it | `project.not_found`, `column.not_found`, `task.not_found`, `invite.not_found` |
-| 409 | The request conflicts with the current state | `concurrency.conflict`, `column.name_taken`, `project.task_limit_reached`, `invite.already_used`, `setup.required` |
+| 403 | Signed in, but not allowed this way | `access.forbidden` (your project role or system role lacks the permission), `member.rank_not_allowed` (the rank rules: you can only change people ranked below you, and give roles ranked below your own), `access.channel_not_allowed`, `auth.reauthentication_required`, `csrf.token_invalid`, `csrf.cross_origin` |
+| 404 | It doesn't exist, or you can't see it | `project.not_found`, `column.not_found`, `task.not_found`, `invite.not_found`, `invitation.not_found`, `member.not_found`, `user.not_found` |
+| 409 | The request conflicts with the current state | `concurrency.conflict`, `column.name_taken`, `project.task_limit_reached`, `invite.already_used`, `member.already_member`, `invitation.already_pending`, `member.owner_cannot_leave`, `task.assignee_not_assignable`, `setup.required` |
 | 429 | Too many requests; see below | `rate_limit.exceeded` |
 | 500 | A fault on the server; the response contains no details | `server.error` |
 | 503 | The server is busy; see below | `server.busy` |
@@ -84,7 +84,7 @@ A project you can't see answers 404, like one that doesn't exist, so the API nev
 
 ## Rate limits and a busy server
 
-- **429 `rate_limit.exceeded`:** you sent more requests than allowed. Opening a board has a limit of its own, 60 a minute by default, and so have checking project keys, 30 checks a minute and 300 a day, creating invite links, 20 an hour, and uploads, 30 a minute. Wait the number of seconds in the `Retry-After` header, then try again. Limits count per user across the web app, the REST API and MCP together, so switching channels doesn't reset them. Requests that need no sign-in, such as signing in, are limited per IP address.
+- **429 `rate_limit.exceeded`:** you sent more requests than allowed. Opening a board has a limit of its own, 60 a minute by default, and so have checking project keys, 30 checks a minute and 300 a day, creating invite links, 20 an hour, uploads, 30 a minute, and searching for people to invite, 60 a minute. Wait the number of seconds in the `Retry-After` header, then try again. Limits count per user across the web app, the REST API and MCP together, so switching channels doesn't reset them. Requests that need no sign-in, such as signing in, are limited per IP address.
 - **503 `server.busy`:** the server is doing as much expensive work as it allows at once, for example checking passwords or processing images. Wait the number of seconds in `Retry-After`, then try again.
 
 Every limit is set by the operator of the Flowe installation; the defaults are in [.env.example](../.env.example). Normal work, such as changing 20 tasks in a row, stays well within them.

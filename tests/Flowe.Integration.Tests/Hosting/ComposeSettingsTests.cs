@@ -35,6 +35,7 @@ public sealed class ComposeSettingsTests(PostgresServer postgres)
         { "FLOWE_RATE_LIMIT_PROJECT_KEY_CHECKS_PER_DAY", Invariant(new RateLimitOptions().ProjectKeyChecksPerDay) },
         { "FLOWE_RATE_LIMIT_CREDENTIAL_CREATIONS_PER_HOUR", Invariant(new RateLimitOptions().CredentialCreationsPerHour) },
         { "FLOWE_RATE_LIMIT_UPLOADS_PER_MINUTE", Invariant(new RateLimitOptions().UploadsPerMinute) },
+        { "FLOWE_RATE_LIMIT_SEARCHES_PER_MINUTE", Invariant(new RateLimitOptions().SearchesPerMinute) },
         { "FLOWE_MAX_AVATAR_SIZE_MB", Invariant(new FileStorageOptions().MaxAvatarSizeMb) },
         { "FLOWE_WORK_LIMIT_IMAGE_PROCESSING", Invariant(new WorkLimitOptions().ImageProcessing) },
         { "FLOWE_WORK_QUEUE_IMAGE_PROCESSING", Invariant(new WorkLimitOptions().ImageProcessingQueue) },

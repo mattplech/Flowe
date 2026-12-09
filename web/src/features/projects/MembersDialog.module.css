@@ -1,0 +1,314 @@
+/* SPDX-License-Identifier: AGPL-3.0-or-later */
+
+/* The Members dialog and its invite step (requirements §7.4). */
+
+.dialog {
+  width: 40rem;
+}
+
+.confirm {
+  width: 28rem;
+}
+
+.confirmText {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-control);
+  line-height: 1.375rem;
+}
+
+.projectIcon {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 2rem;
+  height: 2rem;
+  border-radius: var(--radius-chip);
+  background: var(--accent-soft);
+  color: var(--accent-strong);
+}
+
+.group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.heading {
+  display: flex;
+  gap: var(--space-2);
+  align-items: center;
+  margin: 0;
+  font-size: var(--font-size-control);
+  font-weight: var(--font-weight-semibold);
+}
+
+/* The count's backdrop, as on the home page, with the contrast it has there kept on the dialog. */
+.count {
+  padding: 0.125rem var(--space-2);
+  border-radius: var(--radius-chip);
+  background: var(--color-surface-raised-on-surface);
+  color: var(--color-text-muted);
+  font-size: var(--font-size-caption);
+  font-weight: var(--font-weight-medium);
+  line-height: 1rem;
+}
+
+.list {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.row,
+.result {
+  display: flex;
+  gap: var(--space-3);
+  align-items: center;
+  min-height: 3.25rem;
+  padding: var(--space-2);
+  border-radius: var(--radius-control);
+}
+
+.person {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.name {
+  display: flex;
+  gap: var(--space-2);
+  align-items: center;
+  min-width: 0;
+  font-size: var(--font-size-control);
+  font-weight: var(--font-weight-medium);
+}
+
+.name bdi {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.you {
+  flex: none;
+  padding: 0.125rem var(--space-2);
+  border-radius: var(--radius-chip);
+  background: var(--color-surface-raised);
+  color: var(--color-text-muted);
+  font-size: var(--font-size-caption);
+  font-weight: var(--font-weight-medium);
+}
+
+.detail {
+  overflow: hidden;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-small);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.role,
+.status {
+  flex: none;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-small);
+}
+
+.roleButton {
+  display: inline-flex;
+  flex: none;
+  gap: var(--space-1);
+  align-items: center;
+  min-height: 2rem;
+  padding: 0 var(--space-2);
+  border: none;
+  border-radius: var(--radius-chip);
+  background: none;
+  color: var(--color-text);
+  font: inherit;
+  font-size: var(--font-size-small);
+  font-weight: var(--font-weight-medium);
+  cursor: pointer;
+}
+
+.roleButton svg {
+  color: var(--color-text-muted);
+}
+
+.roleButton[data-hovered],
+.roleButton[data-pressed] {
+  background: var(--color-surface-raised);
+}
+
+.roleButton[data-focus-visible] {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 1px;
+}
+
+.popover {
+  min-width: 13.75rem;
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-card);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-raised);
+}
+
+.menu {
+  display: flex;
+  flex-direction: column;
+  gap: 0.125rem;
+  padding: 0.375rem;
+  outline: none;
+}
+
+.item,
+.sheetOption {
+  display: flex;
+  gap: 0.625rem;
+  align-items: center;
+  min-height: 2.25rem;
+  padding: 0 0.625rem;
+  border: none;
+  border-radius: var(--radius-chip);
+  background: none;
+  color: var(--color-text);
+  font: inherit;
+  font-size: var(--font-size-control);
+  font-weight: var(--font-weight-medium);
+  text-align: start;
+  cursor: pointer;
+  outline: none;
+}
+
+.item[data-focused],
+.sheetOption[data-hovered],
+.sheetOption[data-focus-visible] {
+  background: var(--color-surface-raised);
+}
+
+.sheetOption[data-selected] {
+  background: var(--color-primary-soft);
+}
+
+.check {
+  color: var(--color-link);
+}
+
+.iconSpace {
+  width: 1rem;
+}
+
+.danger,
+.danger svg {
+  color: var(--color-danger);
+}
+
+.separator {
+  width: 100%;
+  height: 1px;
+  margin: 0.25rem 0;
+  border: none;
+  background: var(--color-line);
+}
+
+.sheetLabel {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-small);
+}
+
+.sheetOptions {
+  display: flex;
+  flex-direction: column;
+  gap: 0.125rem;
+}
+
+.sheetOptions .sheetOption {
+  min-height: 2.75rem;
+}
+
+.empty {
+  margin: 0;
+  padding: var(--space-8) var(--space-4);
+  color: var(--color-text-muted);
+  font-size: var(--font-size-control);
+  text-align: center;
+}
+
+/* The invite step's results: a list to choose one person from. */
+.results {
+  display: flex;
+  flex-direction: column;
+  gap: 0.125rem;
+  outline: none;
+}
+
+.result {
+  border: 1px solid transparent;
+  cursor: pointer;
+  outline: none;
+}
+
+.result[data-hovered] {
+  background: var(--color-surface-raised);
+}
+
+.result[data-focus-visible] {
+  outline: 2px solid var(--color-focus);
+  outline-offset: -2px;
+}
+
+.result[data-selected] {
+  border-color: var(--color-primary);
+  background: var(--color-primary-soft);
+}
+
+.result[data-disabled] {
+  cursor: default;
+}
+
+.result[data-disabled] :is(.person, :global(img)) {
+  opacity: 0.55;
+}
+
+.footerStatus {
+  display: flex;
+  gap: var(--space-3);
+  align-items: center;
+}
+
+.footerRole {
+  display: inline-flex;
+  gap: var(--space-2);
+  align-items: center;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-small);
+}
+
+.phoneFooter {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.wide {
+  width: 100%;
+}
+
+@media (max-width: 48rem) {
+  .row,
+  .result {
+    padding-inline: 0;
+  }
+
+  .result {
+    padding-inline: var(--space-2);
+  }
+}

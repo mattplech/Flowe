@@ -37,6 +37,8 @@ public sealed class FloweDbContext(DbContextOptions<FloweDbContext> options) : D
 
     public DbSet<TaskItem> Tasks => Set<TaskItem>();
 
+    public DbSet<TaskAssignee> TaskAssignees => Set<TaskAssignee>();
+
     public DbSet<InviteLink> InviteLinks => Set<InviteLink>();
 
     public DbSet<StoredFile> Files => Set<StoredFile>();

@@ -55,7 +55,12 @@ describe('the app', () => {
   });
 
   it('shows the signed-in user in the app shell', async () => {
-    server.use(handlers.status(false), handlers.signedIn(), handlers.projects());
+    server.use(
+      handlers.status(false),
+      handlers.signedIn(),
+      handlers.invitations(),
+      handlers.projects(),
+    );
 
     renderApp('/');
 
@@ -95,6 +100,7 @@ describe('the app', () => {
     server.use(
       handlers.status(false),
       handlers.projects(),
+      handlers.invitations(),
       http.get('*/api/v1/session', () =>
         signedIn
           ? HttpResponse.json(signedInSession)
@@ -190,6 +196,7 @@ describe('the app', () => {
     server.use(
       handlers.status(false),
       handlers.signedIn(),
+      handlers.invitations(),
       http.get('*/api/v1/projects/WEB/board', () =>
         HttpResponse.json({
           project: {
@@ -226,6 +233,17 @@ describe('the app', () => {
             },
           ],
           tasks: [],
+          members: [
+            {
+              id: '0193a8a0-0000-7000-8000-000000000001',
+              username: 'jana',
+              displayName: 'Jana Nováková',
+              avatar: null,
+              role: 'viewer',
+              canBeAssigned: false,
+              joinedAt: '2026-12-01T09:00:00Z',
+            },
+          ],
           permissions: ['view'],
         }),
       ),
@@ -243,6 +261,7 @@ describe('the app', () => {
     server.use(
       handlers.status(false),
       handlers.signedIn(),
+      handlers.invitations(),
       http.get('*/api/v1/projects/NOPE/board', () =>
         problem(404, 'project.not_found', 'There is no such project, or you can’t view it.'),
       ),
@@ -389,6 +408,7 @@ describe('the admin area', () => {
     server.use(
       handlers.status(false),
       handlers.signedIn('Jana Nováková', ['manageInvites']),
+      handlers.invitations(),
       handlers.projects(),
       http.get('*/api/v1/admin/invites', () => HttpResponse.json({ active: [], used: [] })),
     );
@@ -404,7 +424,12 @@ describe('the admin area', () => {
   });
 
   it('sends a user without system permissions home, and offers them no admin area', async () => {
-    server.use(handlers.status(false), handlers.signedIn(), handlers.projects());
+    server.use(
+      handlers.status(false),
+      handlers.signedIn(),
+      handlers.invitations(),
+      handlers.projects(),
+    );
     const router = renderApp('/admin/invites');
     const user = userEvent.setup();
 
@@ -420,7 +445,12 @@ describe('the admin area', () => {
 
 describe('the settings', () => {
   it('open at Profile from the user menu, and go from section to section', async () => {
-    server.use(handlers.status(false), handlers.signedIn(), handlers.projects());
+    server.use(
+      handlers.status(false),
+      handlers.signedIn(),
+      handlers.invitations(),
+      handlers.projects(),
+    );
     const router = renderApp('/');
     const user = userEvent.setup();
 

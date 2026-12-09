@@ -28,6 +28,7 @@ export { Select, type SelectOption, type SelectProps } from './Select';
 export { Tag, type TagData } from './Tag';
 export { TagList } from './TagList';
 export { TextField, type TextFieldProps } from './TextField';
+export { UndoPopups } from './UndoPopups';
 export { PasswordField, type PasswordFieldProps } from './PasswordField';
 export { PriorityIcon, priorityLabels } from './PriorityIcon';
 export { RadioCards, type RadioCard } from './RadioCards';

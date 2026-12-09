@@ -556,6 +556,29 @@ namespace Flowe.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Flowe.Domain.Tasks.TaskAssignee", b =>
+                {
+                    b.Property<Guid>("TaskId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("task_id");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_id");
+
+                    b.Property<DateTimeOffset>("AssignedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("assigned_at");
+
+                    b.HasKey("TaskId", "UserId")
+                        .HasName("pk_task_assignees");
+
+                    b.HasIndex("UserId")
+                        .HasDatabaseName("ix_task_assignees_user_id");
+
+                    b.ToTable("task_assignees", (string)null);
+                });
+
             modelBuilder.Entity("Flowe.Domain.Tasks.TaskItem", b =>
                 {
                     b.Property<Guid>("Id")
@@ -893,6 +916,76 @@ namespace Flowe.Infrastructure.Persistence.Migrations
                         .IsRequired()
                         .HasConstraintName("fk_projects_users_created_by");
 
+                    b.OwnsMany("Flowe.Domain.Projects.ProjectInvitation", "Invitations", b1 =>
+                        {
+                            b1.Property<Guid>("Id")
+                                .HasColumnType("uuid")
+                                .HasColumnName("id");
+
+                            b1.Property<DateTimeOffset>("InvitedAt")
+                                .HasColumnType("timestamp with time zone")
+                                .HasColumnName("invited_at");
+
+                            b1.Property<Guid>("InvitedBy")
+                                .HasColumnType("uuid")
+                                .HasColumnName("invited_by");
+
+                            b1.Property<Guid>("ProjectId")
+                                .HasColumnType("uuid")
+                                .HasColumnName("project_id");
+
+                            b1.Property<Guid>("RoleId")
+                                .HasColumnType("uuid")
+                                .HasColumnName("role_id");
+
+                            b1.Property<Guid>("UserId")
+                                .HasColumnType("uuid")
+                                .HasColumnName("user_id");
+
+                            b1.HasKey("Id")
+                                .HasName("pk_project_invitations");
+
+                            b1.HasIndex("InvitedBy")
+                                .HasDatabaseName("ix_project_invitations_invited_by");
+
+                            b1.HasIndex("RoleId")
+                                .HasDatabaseName("ix_project_invitations_role_id");
+
+                            b1.HasIndex("UserId")
+                                .HasDatabaseName("ix_project_invitations_user_id");
+
+                            b1.HasIndex("ProjectId", "UserId")
+                                .IsUnique()
+                                .HasDatabaseName("ix_project_invitations_project_id_user_id");
+
+                            b1.ToTable("project_invitations", (string)null);
+
+                            b1.HasOne("Flowe.Domain.Users.User", null)
+                                .WithMany()
+                                .HasForeignKey("InvitedBy")
+                                .OnDelete(DeleteBehavior.Restrict)
+                                .IsRequired()
+                                .HasConstraintName("fk_project_invitations_users_invited_by");
+
+                            b1.WithOwner()
+                                .HasForeignKey("ProjectId")
+                                .HasConstraintName("fk_project_invitations_projects_project_id");
+
+                            b1.HasOne("Flowe.Domain.Projects.ProjectRole", null)
+                                .WithMany()
+                                .HasForeignKey("RoleId")
+                                .OnDelete(DeleteBehavior.Restrict)
+                                .IsRequired()
+                                .HasConstraintName("fk_project_invitations_project_roles_role_id");
+
+                            b1.HasOne("Flowe.Domain.Users.User", null)
+                                .WithMany()
+                                .HasForeignKey("UserId")
+                                .OnDelete(DeleteBehavior.Restrict)
+                                .IsRequired()
+                                .HasConstraintName("fk_project_invitations_users_user_id");
+                        });
+
                     b.OwnsMany("Flowe.Domain.Projects.ProjectMember", "Members", b1 =>
                         {
                             b1.Property<Guid>("ProjectId")
@@ -946,6 +1039,8 @@ namespace Flowe.Infrastructure.Persistence.Migrations
                                 .HasConstraintName("fk_project_members_users_user_id");
                         });
 
+                    b.Navigation("Invitations");
+
                     b.Navigation("Members");
                 });
 
@@ -957,6 +1052,23 @@ namespace Flowe.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_user_sessions_users_user_id");
+                });
+
+            modelBuilder.Entity("Flowe.Domain.Tasks.TaskAssignee", b =>
+                {
+                    b.HasOne("Flowe.Domain.Tasks.TaskItem", null)
+                        .WithMany("Assignees")
+                        .HasForeignKey("TaskId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_task_assignees_tasks_task_id");
+
+                    b.HasOne("Flowe.Domain.Users.User", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_task_assignees_users_user_id");
                 });
 
             modelBuilder.Entity("Flowe.Domain.Tasks.TaskItem", b =>
@@ -1045,6 +1157,11 @@ namespace Flowe.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_username_claims_users_user_id");
+                });
+
+            modelBuilder.Entity("Flowe.Domain.Tasks.TaskItem", b =>
+                {
+                    b.Navigation("Assignees");
                 });
 #pragma warning restore 612, 618
         }

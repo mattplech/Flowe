@@ -3,7 +3,9 @@
 using Flowe.Domain.Columns;
 using Flowe.Domain.Common;
 using Flowe.Domain.Invites;
+using Flowe.Domain.Projects;
 using Flowe.Domain.Settings;
+using Flowe.Domain.Tasks;
 
 namespace Flowe.Application.Common.Results;
 
@@ -119,6 +121,30 @@ public static class Errors
     /// <summary>The project holds the most tasks allowed, trash included (requirements §14.5).</summary>
     public static Error TaskLimitReached { get; } =
         Define("project.task_limit_reached", ErrorKind.Conflict, "This project has the most tasks allowed. Delete some to add more.");
+
+    /// <summary>The user isn't a member of the project, or of the project the request is authorized for.</summary>
+    public static Error MemberNotFound { get; } = Define(Project.MemberNotFound, ErrorKind.NotFound);
+
+    /// <summary>The invitation doesn't exist, isn't the user's own, or was accepted, declined or revoked meanwhile.</summary>
+    public static Error InvitationNotFound { get; } = Define(Project.InvitationNotFound, ErrorKind.NotFound);
+
+    public static Error AlreadyMember { get; } = Define(Project.AlreadyMember, ErrorKind.Conflict);
+
+    public static Error AlreadyInvited { get; } = Define(Project.AlreadyInvited, ErrorKind.Conflict);
+
+    /// <summary>The rank rules of requirements §7.3 refuse the change.</summary>
+    public static Error RankNotAllowed { get; } = Define(Project.RankNotAllowed, ErrorKind.Forbidden);
+
+    public static Error OwnerCannotLeave { get; } = Define(Project.OwnerCannotLeave, ErrorKind.Conflict);
+
+    /// <summary>There is no active user with the ID: only active users can be invited (requirements §7.4).</summary>
+    public static Error UserNotFound { get; } =
+        Define("user.not_found", ErrorKind.NotFound, "There is no active user with this ID.");
+
+    /// <summary>The member's role can't be assigned to tasks, as a Viewer's can't (requirements §8.3).</summary>
+    public static Error AssigneeNotAssignable { get; } = Define(TaskItem.NotAssignable, ErrorKind.Conflict);
+
+    public static Error AssigneeLimitReached { get; } = Define(TaskItem.AssigneeLimitReached, ErrorKind.Conflict);
 
     /// <summary>A field edit made on an older version (requirements §9.1). Answers carry the current state.</summary>
     public static Error ConcurrencyConflict { get; } = Define(Versions.Conflict, ErrorKind.ConcurrencyConflict);

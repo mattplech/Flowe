@@ -2,12 +2,13 @@
 
 import clsx from 'clsx';
 import type { ReactNode } from 'react';
-import { timeAgo } from '../../shared/lib';
-import { CircleCheckIcon, DueDate, GripIcon, PriorityIcon } from '../../shared/ui';
+import { timeAgo, usePendingItems } from '../../shared/lib';
+import { AvatarStack, CircleCheckIcon, DueDate, GripIcon, PriorityIcon } from '../../shared/ui';
 import type { BoardTask } from './api';
 import { useCardDrag } from './dnd/DragAndDrop';
 import { lastDragEndedAt } from './dnd/dragController';
 import { useDragState } from './dnd/dragStore';
+import { useBoardMembers } from './members';
 import styles from './TaskCard.module.css';
 
 /**
@@ -100,9 +101,10 @@ function DraggableCard({
 /**
  * The card's content, shared by the board and the dragged card. The top part holds information
  * only: the priority, the task key and when the task last changed, or was completed in the done
- * column. The body shows the title, a preview of the description and the due date; cards in the
- * done column are compact. Tags, assignees and the checklist and attachment counts join the card
- * with their steps.
+ * column. The body shows the title, a preview of the description, the due date and the assignees'
+ * avatars; cards in the done column are compact, without the preview and the due date. Tags and the
+ * checklist and attachment counts join the card with their steps. An assignee whose removal waits
+ * for its "Undo" popup to run out is left out meanwhile (ADR 0041).
  */
 export function TaskCardContent({
   task,
@@ -114,6 +116,13 @@ export function TaskCardContent({
   now: Date;
 }) {
   const completedAt = isInDoneColumn ? task.completedAt : null;
+  const members = useBoardMembers();
+  const pending = usePendingItems(task.id);
+  const assignees = task.assignees
+    .filter((id) => !pending.has(id))
+    .map((id) => members.get(id))
+    .filter((member) => member !== undefined);
+  const showsDueDate = !isInDoneColumn && task.dueAt != null;
   return (
     <>
       <div className={clsx(styles.top)}>
@@ -138,9 +147,19 @@ export function TaskCardContent({
         {!isInDoneColumn && task.descriptionPreview !== '' && (
           <p className={clsx(styles.preview)}>{task.descriptionPreview}</p>
         )}
-        {!isInDoneColumn && task.dueAt != null && (
+        {(showsDueDate || assignees.length > 0) && (
           <div className={clsx(styles.footer)}>
-            <DueDate dueAt={task.dueAt} now={now} isCompleted={false} />
+            {showsDueDate && task.dueAt != null && (
+              <DueDate dueAt={task.dueAt} now={now} isCompleted={false} />
+            )}
+            {assignees.length > 0 && (
+              <span
+                className={clsx(styles.assignees)}
+                title={`Assigned to ${assignees.map((assignee) => assignee.displayName).join(', ')}`}
+              >
+                <AvatarStack users={assignees} max={3} />
+              </span>
+            )}
           </div>
         )}
       </div>

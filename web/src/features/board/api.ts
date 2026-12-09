@@ -10,6 +10,7 @@ export type BoardColumn = components['schemas']['BoardColumn'];
 export type ColumnChanges = components['schemas']['ColumnChanges'];
 export type Permission = components['schemas']['PermissionCode'];
 export type BoardTask = components['schemas']['TaskSummary'];
+export type BoardMember = components['schemas']['MemberSummary'];
 
 /** Project keys are uppercase (requirements §7.1), so `/p/web` and `/p/WEB` share one cache entry. */
 export function boardQuery(projectKey: string) {

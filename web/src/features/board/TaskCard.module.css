@@ -168,6 +168,11 @@
   align-items: center;
 }
 
+/* The assignees' avatars, at the end of the footer's line. */
+.assignees {
+  margin-inline-start: auto;
+}
+
 /*
  * Compact card density (requirements §13.3): the same content with less room around it, and a
  * one-line preview. Slots measure their cards, so the column's layout follows.

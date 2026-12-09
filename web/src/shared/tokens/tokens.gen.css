@@ -5,6 +5,7 @@
   --color-background: #f6f7fd;
   --color-surface: #ffffff;
   --color-surface-raised: #eef1fb;
+  --color-surface-raised-on-surface: #f6f7fd;
   --color-line: #d8def0;
   --color-border: #7d86ab;
   --color-text: #121735;
@@ -91,6 +92,7 @@
     --color-background: #0e1120;
     --color-surface: #161a2c;
     --color-surface-raised: #1f2439;
+    --color-surface-raised-on-surface: #242a41;
     --color-line: #2b3150;
     --color-border: #6e779c;
     --color-text: #e9ecf8;
@@ -136,6 +138,7 @@
   --color-background: #0e1120;
   --color-surface: #161a2c;
   --color-surface-raised: #1f2439;
+  --color-surface-raised-on-surface: #242a41;
   --color-line: #2b3150;
   --color-border: #6e779c;
   --color-text: #e9ecf8;

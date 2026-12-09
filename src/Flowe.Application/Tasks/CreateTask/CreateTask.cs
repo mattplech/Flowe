@@ -24,10 +24,12 @@ public sealed record CreateTask(string ProjectKeyOrId, NewTask Task) : ICommand<
 /// <param name="Description">The description, as Markdown.</param>
 /// <param name="Priority">The task's priority; Normal when left out.</param>
 /// <param name="DueAt">When the task is due. Without an offset, the time is read in the user's time zone.</param>
+/// <param name="Assignees">The members to assign at once, whose roles must be assignable (requirements §8.3).</param>
 /// <remarks>The length attributes only publish the limits in the OpenAPI document; the validator checks them.</remarks>
 public sealed record NewTask(
     Guid ColumnId,
     [property: Length(TaskTitle.MinLength, TaskTitle.MaxLength)] string Title,
     [property: MaxLength(TaskItem.DescriptionMaxLength)] string? Description,
     Priority? Priority,
-    DateTimeOffset? DueAt);
+    DateTimeOffset? DueAt,
+    [property: MaxLength(TaskItem.MaxAssignees)] IReadOnlyList<Guid>? Assignees = null);

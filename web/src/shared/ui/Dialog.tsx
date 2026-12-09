@@ -12,6 +12,12 @@ import { editable, useOverlayAboveKeyboard } from './useOnScreenKeyboard';
 
 export interface DialogProps {
   title: string;
+  /** A line below the title, such as the project a dialog is about. */
+  subtitle?: ReactNode;
+  /** Before the title, such as an icon or a back button. */
+  leading?: ReactNode;
+  /** Buttons between the title and the close button, such as "Invite". */
+  headerActions?: ReactNode;
   isOpen: boolean;
   /** Called by the close button, Esc and a click on the backdrop. */
   onClose: () => void;
@@ -44,6 +50,9 @@ export interface DialogProps {
  */
 export function Dialog({
   title,
+  subtitle,
+  leading,
+  headerActions,
   isOpen,
   onClose,
   children,
@@ -100,9 +109,20 @@ export function Dialog({
             </header>
           ) : (
             <header className={clsx(styles.header)}>
-              <Heading slot="title" className={clsx(styles.title)}>
-                {title}
-              </Heading>
+              {leading}
+              {subtitle === undefined ? (
+                <Heading slot="title" className={clsx(styles.title)}>
+                  {title}
+                </Heading>
+              ) : (
+                <div className={clsx(styles.titles)}>
+                  <Heading slot="title" className={clsx(styles.title)}>
+                    {title}
+                  </Heading>
+                  <p className={clsx(styles.subtitle)}>{subtitle}</p>
+                </div>
+              )}
+              {headerActions}
               <IconButton aria-label="Close" onPress={onClose}>
                 <CloseIcon size={16} />
               </IconButton>

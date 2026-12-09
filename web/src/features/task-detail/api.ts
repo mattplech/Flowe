@@ -8,6 +8,9 @@ export type TaskSummary = components['schemas']['TaskSummary'];
 export type NewTask = components['schemas']['NewTask'];
 export type TaskChanges = components['schemas']['TaskChanges'];
 export type Priority = components['schemas']['Priority'];
+export type Person = components['schemas']['Person'];
+/** A member of the task's project, from the board, who may or may not be assignable. */
+export type ProjectMember = components['schemas']['MemberSummary'];
 
 /** Task keys are uppercase like project keys, so `?task=web-42` and `?task=WEB-42` share one entry. */
 export function taskQuery(taskKey: string) {
@@ -32,6 +35,7 @@ export function summaryOf(task: TaskDetail): TaskSummary {
     createdAt: task.createdAt,
     updatedAt: task.updatedAt,
     completedAt: task.completedAt ?? null,
+    assignees: task.assignees.map((assignee) => assignee.id),
     revision: task.revision,
   };
 }
@@ -65,6 +69,35 @@ export function useUpdateTask() {
       queryClient.setQueryData(taskQuery(task.key).queryKey, task);
     },
   });
+}
+
+/** Assigns a member (requirements §8.3); the answer is the task as it is now. */
+export function useAddAssignee() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ taskKey, userId }: { taskKey: string; userId: string }) =>
+      unwrap(
+        api.PUT('/api/v1/tasks/{task}/assignees/{userId}', {
+          params: { path: { task: taskKey, userId } },
+        }),
+      ),
+    onSuccess: (task) => {
+      queryClient.setQueryData(taskQuery(task.key).queryKey, task);
+    },
+  });
+}
+
+/**
+ * Unassigns a member. The web app sends it only when the "Undo" popup has run out, and with
+ * `keepalive` while the page unloads (ADR 0041).
+ */
+export function removeAssignee(taskKey: string, userId: string, keepalive: boolean) {
+  return unwrap(
+    api.DELETE('/api/v1/tasks/{task}/assignees/{userId}', {
+      params: { path: { task: taskKey, userId } },
+      keepalive,
+    }),
+  );
 }
 
 /** Deletes a task for good, until the trash exists (requirements §8.11). */

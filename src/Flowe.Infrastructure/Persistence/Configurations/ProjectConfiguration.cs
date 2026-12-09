@@ -48,5 +48,21 @@ internal sealed class ProjectConfiguration : IEntityTypeConfiguration<Project>
                 .HasFilter($"role_id = '{ProjectRole.Owner.Id}'");
         });
         builder.Navigation(project => project.Members).UsePropertyAccessMode(PropertyAccessMode.Field);
+
+        builder.OwnsMany(project => project.Invitations, invitation =>
+        {
+            invitation.ToTable("project_invitations");
+            invitation.WithOwner().HasForeignKey("ProjectId");
+            invitation.HasKey(row => row.Id);
+            invitation.Property(row => row.Id).ValueGeneratedNever();
+            invitation.HasOne<User>().WithMany().HasForeignKey(row => row.UserId).OnDelete(DeleteBehavior.Restrict);
+            invitation.HasOne<User>().WithMany().HasForeignKey(row => row.InvitedBy).OnDelete(DeleteBehavior.Restrict);
+            invitation.HasOne<ProjectRole>().WithMany().HasForeignKey(row => row.RoleId).OnDelete(DeleteBehavior.Restrict);
+
+            // One pending invitation per user and project (requirements §7.4); the use cases keep it so, under the project's lock.
+            invitation.HasIndex("ProjectId", nameof(ProjectInvitation.UserId)).IsUnique();
+            invitation.HasIndex(row => row.UserId);
+        });
+        builder.Navigation(project => project.Invitations).UsePropertyAccessMode(PropertyAccessMode.Field);
     }
 }

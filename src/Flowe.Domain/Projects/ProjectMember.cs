@@ -22,4 +22,6 @@ public sealed class ProjectMember
     public Guid RoleId { get; private set; }
 
     public DateTimeOffset JoinedAt { get; private set; }
+
+    internal void ChangeRole(Guid roleId) => RoleId = roleId;
 }

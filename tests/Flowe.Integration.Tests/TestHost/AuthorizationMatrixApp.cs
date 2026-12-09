@@ -44,7 +44,13 @@ public sealed class AuthorizationMatrixApp(PostgresServer postgres) : FloweApp(p
         ["FLOWE_RATE_LIMIT_PROJECT_KEY_CHECKS_PER_MINUTE"] = "100000",
         ["FLOWE_RATE_LIMIT_PROJECT_KEY_CHECKS_PER_DAY"] = "100000",
         ["FLOWE_RATE_LIMIT_CREDENTIAL_CREATIONS_PER_HOUR"] = "100000",
+        ["FLOWE_RATE_LIMIT_SEARCHES_PER_MINUTE"] = "100000",
+        ["FLOWE_MAX_OWNED_PROJECTS_PER_USER"] = "0",
     };
+
+    private int _sequence;
+
+    public string ProjectId { get; private set; } = "";
 
     /// <summary>The usernames of the case actors, by the role they play.</summary>
     public static string UsernameOf(string actor) => actor switch
@@ -77,6 +83,7 @@ public sealed class AuthorizationMatrixApp(PostgresServer postgres) : FloweApp(p
             await browser.SignInAsync(owner);
             var project = await browser.CreateProjectAsync("Matrix", "MAT");
             var projectId = project.GetProperty("id").GetGuid();
+            ProjectId = projectId.ToString();
             await AddMemberAsync(projectId, new TestUser("admin", "", ""), ProjectRole.Admin.Id);
             await AddMemberAsync(projectId, new TestUser("member", "", ""), ProjectRole.Member.Id);
             await AddMemberAsync(projectId, new TestUser("viewer", "", ""), ProjectRole.Viewer.Id);
@@ -119,6 +126,21 @@ public sealed class AuthorizationMatrixApp(PostgresServer postgres) : FloweApp(p
         client.DefaultRequestHeaders.Add("Cookie", $"{SessionCookie}={token}");
         client.DefaultRequestHeaders.Add(Browser.CsrfHeader, csrfToken);
         return client;
+    }
+
+    /// <summary>A new user who isn't a member of anything, for a case to invite.</summary>
+    public async Task<Guid> NewUserAsync()
+    {
+        var user = await CreateUserAsync($"case{Interlocked.Increment(ref _sequence)}");
+        return await UserIdAsync(user.Username);
+    }
+
+    /// <summary>A new Viewer of the case project, for a case to change or remove: every actor with ManageMembers outranks them.</summary>
+    public async Task<Guid> NewViewerAsync()
+    {
+        var user = await CreateUserAsync($"case{Interlocked.Increment(ref _sequence)}");
+        await AddMemberAsync(Guid.Parse(ProjectId), user, ProjectRole.Viewer.Id);
+        return await UserIdAsync(user.Username);
     }
 
     /// <summary>A client without a session, as a visitor's browser is.</summary>
