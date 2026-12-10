@@ -49,6 +49,19 @@ internal static class FloweOpenApi
                     + $"Requests that change something also send the session's CSRF token in {CsrfProtection.TokenHeader}.",
             };
             document.Security = [new OpenApiSecurityRequirement { [new OpenApiSecuritySchemeReference(SessionScheme, document)] = [] }];
+
+            // A property whose type has a schema of its own, such as an enumeration, is a $ref that
+            // carries the property's description. The generator adds it only after the schema
+            // transformers have run, so it is made the same on every platform here. The reference's
+            // own description is the one changed: reading Description falls back to the target's.
+            foreach (var schema in (document.Components.Schemas ?? new Dictionary<string, IOpenApiSchema>()).Values)
+            {
+                foreach (var reference in (schema.Properties ?? new Dictionary<string, IOpenApiSchema>()).Values.OfType<OpenApiSchemaReference>())
+                {
+                    reference.Reference.Description = SameOnEveryPlatform(reference.Reference.Description);
+                }
+            }
+
             return Task.CompletedTask;
         });
 

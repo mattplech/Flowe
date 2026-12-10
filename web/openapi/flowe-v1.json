@@ -5542,7 +5542,7 @@
             "format": "uri"
           },
           "registration": {
-            "description": "Whether anyone may create an account, so the sign-in page offers \"Create account\" only then\r\n(requirements §6.3).",
+            "description": "Whether anyone may create an account, so the sign-in page offers \"Create account\" only then\n(requirements §6.3).",
             "$ref": "#/components/schemas/RegistrationMode"
           }
         }
