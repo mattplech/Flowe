@@ -138,6 +138,20 @@ namespace Flowe.Infrastructure.Persistence.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("occurred_at");
 
+                    b.Property<Guid?>("TargetProjectId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("target_project_id");
+
+                    b.Property<string>("TargetProjectKey")
+                        .HasMaxLength(7)
+                        .HasColumnType("character varying(7)")
+                        .HasColumnName("target_project_key");
+
+                    b.Property<string>("TargetProjectName")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("target_project_name");
+
                     b.Property<int?>("TargetRank")
                         .HasColumnType("integer")
                         .HasColumnName("target_rank");
@@ -1006,11 +1020,6 @@ namespace Flowe.Infrastructure.Persistence.Migrations
 
                             b1.HasKey("ProjectId", "UserId")
                                 .HasName("pk_project_members");
-
-                            b1.HasIndex("ProjectId")
-                                .IsUnique()
-                                .HasDatabaseName("ix_project_members_one_owner")
-                                .HasFilter("role_id = '0193a0c0-0000-7000-8000-000000000004'");
 
                             b1.HasIndex("RoleId")
                                 .HasDatabaseName("ix_project_members_role_id");

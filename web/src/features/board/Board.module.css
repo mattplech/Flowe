@@ -40,6 +40,7 @@
     'icon meta team options';
   grid-template-columns: 3rem minmax(0, 1fr) auto auto;
   gap: var(--space-1) var(--space-4);
+  position: relative;
   align-items: start;
   min-width: 0;
 }
@@ -73,6 +74,51 @@
   line-height: 2.375rem;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+/*
+ * The name opens Project details (requirements §8.1). Its target stretches over the icon, which
+ * sits in a cell of its own, so the two are one control; the header is its containing block.
+ */
+.detailsButton {
+  max-width: 100%;
+  padding: 0;
+  overflow: hidden;
+  border: none;
+  border-radius: var(--radius-control);
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.detailsButton::before {
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline-start: 0;
+  width: 3rem;
+  height: 3rem;
+  border-radius: var(--radius-card);
+  content: '';
+}
+
+.detailsButton[data-hovered] {
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 0.25em;
+}
+
+.projectHeader:has(.detailsButton[data-hovered]) .projectIcon {
+  outline: 2px solid var(--accent-strong);
+  outline-offset: 2px;
+}
+
+.detailsButton[data-focus-visible] {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
 }
 
 .projectKey {
@@ -596,7 +642,8 @@
     align-items: center;
   }
 
-  .projectIcon {
+  .projectIcon,
+  .detailsButton::before {
     width: 2.5rem;
     height: 2.5rem;
   }

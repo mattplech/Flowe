@@ -24,7 +24,7 @@ internal sealed class ChangeInvitationRoleHandler(
     public async Task<Result<PendingInvitation>> HandleAsync(ChangeInvitationRole command, CancellationToken cancellationToken)
     {
         var projectId = projectAccess.Access.ProjectId;
-        var project = await projects.GetForMembershipChangeAsync(projectId, cancellationToken);
+        var project = await projects.GetForChangeAsync(projectId, cancellationToken);
         if (Membership.ActingRole(project, Membership.UserIdOf(actorContext)) is not { } actingRole)
         {
             return Errors.ProjectNotFound;

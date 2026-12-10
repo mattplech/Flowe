@@ -15,6 +15,7 @@ namespace Flowe.Application.Projects;
 /// <param name="Owner">The project's one Owner.</param>
 /// <param name="TaskCount">The tasks on the board: not archived, not in the trash.</param>
 /// <param name="LastChangedAt">When anything in the project last changed (ADR 0042).</param>
+/// <param name="Permissions">The user's permissions in the project, which decide the items of its options menu.</param>
 public sealed record ProjectSummary(
     Guid Id,
     string Key,
@@ -22,4 +23,5 @@ public sealed record ProjectSummary(
     Color Color,
     UserSummary Owner,
     int TaskCount,
-    DateTimeOffset LastChangedAt);
+    DateTimeOffset LastChangedAt,
+    IReadOnlyList<PermissionCode> Permissions);

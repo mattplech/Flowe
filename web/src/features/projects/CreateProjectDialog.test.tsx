@@ -19,6 +19,7 @@ const created: ApiProjectSummary = {
   owner: { id: 'user-jana', username: 'jana', displayName: 'Jana Nováková' },
   taskCount: 0,
   lastChangedAt: '2026-12-03T10:00:00+01:00',
+  permissions: ['view', 'manageProject'],
 };
 
 /** The key check as the server answers it: initials of the name, or whether a key is taken. */

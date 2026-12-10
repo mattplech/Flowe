@@ -49,6 +49,8 @@ export interface HomeViewProps {
   onDeclineInvitation: (invitationId: string) => void;
   /** "Leave project" in the options menu of projects the user doesn't own (requirements §7.4). */
   onLeaveProject?: ((project: ProjectSummary) => void) | undefined;
+  /** Project details and Project settings in the options menu (requirements §7.1). */
+  onOpenProject?: ((project: ProjectSummary, dialog: 'details' | 'settings') => void) | undefined;
 }
 
 /**
@@ -115,6 +117,7 @@ export function HomeView(props: HomeViewProps) {
                     userId={user.id}
                     now={now}
                     onFavoriteChange={favoriteHandler(props.onFavoriteChange, project.id)}
+                    onOpen={openHandler(props.onOpenProject, project)}
                     onLeave={leaveHandler(props.onLeaveProject, project)}
                   />
                 </CardRowItem>
@@ -129,7 +132,14 @@ export function HomeView(props: HomeViewProps) {
   );
 }
 
-function AllProjects({ user, projects, now, onFavoriteChange, onLeaveProject }: HomeViewProps) {
+function AllProjects({
+  user,
+  projects,
+  now,
+  onFavoriteChange,
+  onLeaveProject,
+  onOpenProject,
+}: HomeViewProps) {
   const headingId = useId();
   const [filter, setFilter] = useState<ProjectFilter>('all');
   const [text, setText] = useState('');
@@ -182,6 +192,7 @@ function AllProjects({ user, projects, now, onFavoriteChange, onLeaveProject }: 
                 userId={user.id}
                 now={now}
                 onFavoriteChange={favoriteHandler(onFavoriteChange, project.id)}
+                onOpen={openHandler(onOpenProject, project)}
                 onLeave={leaveHandler(onLeaveProject, project)}
               />
             </li>
@@ -192,6 +203,17 @@ function AllProjects({ user, projects, now, onFavoriteChange, onLeaveProject }: 
       )}
     </section>
   );
+}
+
+function openHandler(
+  onOpenProject: HomeViewProps['onOpenProject'],
+  project: ProjectSummary,
+): ((dialog: 'details' | 'settings') => void) | undefined {
+  return onOpenProject === undefined
+    ? undefined
+    : (dialog) => {
+        onOpenProject(project, dialog);
+      };
 }
 
 function leaveHandler(

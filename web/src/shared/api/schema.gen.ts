@@ -79,6 +79,51 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/projects/{project}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A project as Project details shows it, with your permissions in it. */
+        get: operations["GetProject"];
+        put?: never;
+        post?: never;
+        /**
+         * Deletes the project for good, with all its content and its activity log. Its key is never used again.
+         * @description Needs a recent re-authentication. Available in the browser only (requirements §6.10).
+         */
+        delete: operations["DeleteProject"];
+        options?: never;
+        head?: never;
+        /**
+         * Changes the project's name, description or color; a field left out stays as it is. The key never changes.
+         * @description With version, an edit of a project changed since is refused with 409 concurrency.conflict, whose current field holds the project as it is now.
+         */
+        patch: operations["UpdateProject"];
+        trace?: never;
+    };
+    "/api/v1/projects/{project}/ownership": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Makes another member the Owner; you become an Admin.
+         * @description Needs a recent re-authentication. Available in the browser only (requirements §6.10).
+         */
+        post: operations["TransferOwnership"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/projects/{project}/board": {
         parameters: {
             query?: never;
@@ -672,7 +717,7 @@ export interface components {
              * @description The stable error code, from the catalog listed in this document.
              * @enum {string}
              */
-            code: "validation.failed" | "request.malformed" | "auth.unauthenticated" | "auth.sign_in_failed" | "access.channel_not_allowed" | "access.forbidden" | "auth.reauthentication_required" | "csrf.token_invalid" | "csrf.cross_origin" | "setup.required" | "setup.already_completed" | "user.username_taken" | "registration.invitation_only" | "invite.not_found" | "invite.already_used" | "project.key_unavailable" | "project.limit_reached" | "project.not_found" | "column.not_found" | "column.limit_reached" | "column.name_taken" | "column.done_column_not_deletable" | "column.done_column_not_movable" | "column.done_column_color_fixed" | "task.not_found" | "project.task_limit_reached" | "member.not_found" | "invitation.not_found" | "member.already_member" | "invitation.already_pending" | "member.rank_not_allowed" | "member.owner_cannot_leave" | "user.not_found" | "task.assignee_not_assignable" | "task.assignee_limit_reached" | "concurrency.conflict" | "file.not_found" | "rate_limit.exceeded" | "server.busy" | "server.error";
+            code: "validation.failed" | "request.malformed" | "auth.unauthenticated" | "auth.sign_in_failed" | "access.channel_not_allowed" | "access.forbidden" | "auth.reauthentication_required" | "csrf.token_invalid" | "csrf.cross_origin" | "setup.required" | "setup.already_completed" | "user.username_taken" | "registration.invitation_only" | "invite.not_found" | "invite.already_used" | "project.key_unavailable" | "project.limit_reached" | "project.not_found" | "column.not_found" | "column.limit_reached" | "column.name_taken" | "column.done_column_not_deletable" | "column.done_column_not_movable" | "column.done_column_color_fixed" | "task.not_found" | "project.task_limit_reached" | "member.not_found" | "invitation.not_found" | "member.already_member" | "invitation.already_pending" | "member.rank_not_allowed" | "member.owner_cannot_leave" | "member.already_owner" | "user.not_found" | "task.assignee_not_assignable" | "task.assignee_limit_reached" | "concurrency.conflict" | "file.not_found" | "rate_limit.exceeded" | "server.busy" | "server.error";
             /** @description Every invalid field, by its name in the request. */
             errors?: null | {
                 [key: string]: components["schemas"]["FieldError"][];
@@ -1009,6 +1054,14 @@ export interface components {
             /** @description The members to assign at once, whose roles must be assignable (requirements §8.3). */
             assignees?: null | string[];
         };
+        /** @description The member who becomes the Owner. */
+        OwnershipTransfer: {
+            /**
+             * Format: uuid
+             * @description The member's user ID.
+             */
+            userId: string;
+        };
         /** @description One of the signed-in user's own pending invitations (requirements §7.4, §13.8). */
         OwnInvitation: {
             /**
@@ -1088,6 +1141,69 @@ export interface components {
          * @enum {unknown}
          */
         Priority: "low" | "normal" | "high" | "critical";
+        /** @description A project's new fields; a field left out stays as it is. */
+        ProjectChanges: {
+            /** @description The new name. */
+            name?: null | string;
+            /** @description The new description, as Markdown; empty clears it. */
+            description?: null | string;
+            color?: null | components["schemas"]["Color"];
+            /**
+             * Format: int32
+             * @description The project's version the edit was made on, for conflict detection (requirements §9.1).
+             */
+            version?: null | number;
+        };
+        /**
+         * @description A project as Project details and the project settings show it (requirements §7.1). Project tags
+         *     join it with step 5 (architecture: Delivery plan).
+         */
+        ProjectDetails: {
+            /**
+             * Format: uuid
+             * @description The project's internal ID.
+             */
+            id: string;
+            /** @description The project key, such as `WEB`; it never changes. */
+            key: string;
+            /** @description The project's name. */
+            name: string;
+            /** @description The project's description, as Markdown; empty when it has none. */
+            description: string;
+            /** @description The color its icon is drawn in. */
+            color: components["schemas"]["Color"];
+            /** @description The project's one Owner. */
+            owner: components["schemas"]["UserSummary"];
+            /**
+             * Format: int32
+             * @description How many members the project has.
+             */
+            memberCount: number;
+            /**
+             * Format: int32
+             * @description The tasks on the board: not archived, not in the trash.
+             */
+            taskCount: number;
+            /**
+             * Format: date-time
+             * @description When the project was created.
+             */
+            createdAt: string;
+            /** @description Who created it. */
+            createdBy: components["schemas"]["UserSummary"];
+            /**
+             * Format: date-time
+             * @description When anything in the project last changed (ADR 0042).
+             */
+            lastChangedAt: string;
+            /**
+             * Format: int32
+             * @description Increases with every edit of the name, description or color; sent back with edits (requirements §9.1).
+             */
+            version: number;
+            /** @description The user's permissions in the project, which decide the controls shown. */
+            permissions: components["schemas"]["PermissionCode"][];
+        };
         ProjectKeyCheck: {
             /** @description The key that was checked, in uppercase, or the key generated from the name. */
             key: string;
@@ -1122,6 +1238,8 @@ export interface components {
              * @description When anything in the project last changed (ADR 0042).
              */
             lastChangedAt: string;
+            /** @description The user's permissions in the project, which decide the items of its options menu. */
+            permissions: components["schemas"]["PermissionCode"][];
         };
         /**
          * @description Confirms the signed-in user's identity again, before a sensitive action (requirements §6.4).
@@ -1680,6 +1798,323 @@ export interface operations {
             };
             /** @description Too Many Requests */
             429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+        };
+    };
+    GetProject: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProjectDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+        };
+    };
+    DeleteProject: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+        };
+    };
+    UpdateProject: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProjectChanges"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProjectDetails"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+        };
+    };
+    TransferOwnership: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OwnershipTransfer"];
+            };
+        };
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
                 headers: {
                     [name: string]: unknown;
                 };

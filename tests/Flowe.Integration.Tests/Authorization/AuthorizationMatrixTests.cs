@@ -35,7 +35,11 @@ using Flowe.Application.Profile.UpdateProfile;
 using Flowe.Application.Profile.UploadAvatar;
 using Flowe.Application.Projects.CheckProjectKey;
 using Flowe.Application.Projects.CreateProject;
+using Flowe.Application.Projects.DeleteProject;
+using Flowe.Application.Projects.GetProject;
 using Flowe.Application.Projects.ListOwnProjects;
+using Flowe.Application.Projects.TransferOwnership;
+using Flowe.Application.Projects.UpdateProject;
 using Flowe.Application.Registration.CheckInviteLink;
 using Flowe.Application.Registration.Register;
 using Flowe.Application.Setup.CompleteSetup;
@@ -105,6 +109,8 @@ public sealed class AuthorizationMatrixTests(AuthorizationMatrixApp app) : IClas
         [typeof(ListOwnProjects)] = _ => Get("/api/v1/projects"),
         [typeof(CreateProject)] = _ => Send(HttpMethod.Post, "/api/v1/projects", new { name = $"Case {Next()}", color = "teal" }),
         [typeof(CheckProjectKey)] = _ => Get("/api/v1/project-keys/availability?name=Anything"),
+        [typeof(GetProject)] = app => Get($"/api/v1/projects/{app.ProjectKey}"),
+        [typeof(UpdateProject)] = app => Send(HttpMethod.Patch, $"/api/v1/projects/{app.ProjectKey}", new { color = "teal" }),
         [typeof(GetBoard)] = app => Get($"/api/v1/projects/{app.ProjectKey}/board"),
         [typeof(CreateColumn)] = app => Send(HttpMethod.Post, $"/api/v1/projects/{app.ProjectKey}/columns"),
         [typeof(UpdateColumn)] = async app =>
@@ -150,8 +156,9 @@ public sealed class AuthorizationMatrixTests(AuthorizationMatrixApp app) : IClas
     };
 
     /// <summary>
-    /// Factories for operations about the actor themselves: answering their own invitation, and
-    /// leaving. Each builds its own project, so no case changes the project the others run in.
+    /// Factories for operations about the actor themselves, answering their own invitation and
+    /// leaving, and for those that would end the case project: transferring its ownership and
+    /// deleting it. Each builds its own project, so no case changes the project the others run in.
     /// </summary>
     private static readonly Dictionary<Type, Func<AuthorizationMatrixApp, ActorCase, Task<RequestCase>>> ActorFactories = new()
     {
@@ -161,20 +168,20 @@ public sealed class AuthorizationMatrixTests(AuthorizationMatrixApp app) : IClas
             await Send(HttpMethod.Post, $"/api/v1/me/invitations/{await InvitationOfAsync(app, actor)}/decline"),
         [typeof(LeaveProject)] = async (app, actor) =>
         {
-            // The actor plays their role in a project of their own, built like the case project.
             // The Owner may call it, but the Owner can't leave (requirements §7.4).
-            var key = (await app.Owner.CreateProjectAsync($"Leave {Next()}")).GetProperty("key").GetString()!;
-            if (actor.ProjectRole is not (MemberRole.None or MemberRole.Owner))
-            {
-                var projectId = (await app.Owner.ReadBoardAsync(key)).GetProperty("project").GetProperty("id").GetGuid();
-                await app.AddMemberAsync(projectId, new TestUser(AuthorizationMatrixApp.UsernameOf(actor.Name), "", ""), RoleIdOf(actor.ProjectRole));
-            }
-
+            var (key, _) = await ProjectOfAsync(app, actor);
             return await Send(
                 HttpMethod.Post,
                 $"/api/v1/projects/{key}/leave",
                 allowedStatus: actor.ProjectRole == MemberRole.Owner ? HttpStatusCode.Conflict : null);
         },
+        [typeof(TransferOwnership)] = async (app, actor) =>
+        {
+            var (key, projectId) = await ProjectOfAsync(app, actor);
+            return await Send(HttpMethod.Post, $"/api/v1/projects/{key}/ownership", new { userId = await app.NewViewerAsync(projectId) });
+        },
+        [typeof(DeleteProject)] = async (app, actor) =>
+            await Send(HttpMethod.Delete, $"/api/v1/projects/{(await ProjectOfAsync(app, actor)).Key}"),
     };
 
     public static TheoryData<string, string> Cases { get; } =
@@ -261,6 +268,23 @@ public sealed class AuthorizationMatrixTests(AuthorizationMatrixApp app) : IClas
         var inviter = actor.ProjectRole == MemberRole.Owner ? app.SuperAdminBrowser : app.Owner;
         var key = (await inviter.CreateProjectAsync($"Invitation {Next()}")).GetProperty("key").GetString()!;
         return await inviter.InviteAsync(key, await app.UserIdAsync(AuthorizationMatrixApp.UsernameOf(actor.Name)));
+    }
+
+    /// <summary>
+    /// A new project, built like the case project, in which the actor plays their role: the case
+    /// project's Owner owns it, and other members are added with their role.
+    /// </summary>
+    private static async Task<(string Key, Guid Id)> ProjectOfAsync(AuthorizationMatrixApp app, ActorCase actor)
+    {
+        var project = await app.Owner.CreateProjectAsync($"Own {Next()}");
+        var key = project.GetProperty("key").GetString()!;
+        var projectId = project.GetProperty("id").GetGuid();
+        if (actor.ProjectRole is not (MemberRole.None or MemberRole.Owner))
+        {
+            await app.AddMemberAsync(projectId, new TestUser(AuthorizationMatrixApp.UsernameOf(actor.Name), "", ""), RoleIdOf(actor.ProjectRole));
+        }
+
+        return (key, projectId);
     }
 
     private static Guid RoleIdOf(MemberRole role) => role switch

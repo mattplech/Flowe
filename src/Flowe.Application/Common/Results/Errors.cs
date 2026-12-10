@@ -137,6 +137,9 @@ public static class Errors
 
     public static Error OwnerCannotLeave { get; } = Define(Project.OwnerCannotLeave, ErrorKind.Conflict);
 
+    /// <summary>Ownership can only be transferred to another member (requirements §7.1).</summary>
+    public static Error AlreadyOwner { get; } = Define(Project.AlreadyOwner, ErrorKind.Conflict);
+
     /// <summary>There is no active user with the ID: only active users can be invited (requirements §7.4).</summary>
     public static Error UserNotFound { get; } =
         Define("user.not_found", ErrorKind.NotFound, "There is no active user with this ID.");

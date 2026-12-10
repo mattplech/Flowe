@@ -57,6 +57,10 @@ export interface BoardViewProps {
   onOpenMembers?: ((invite: boolean) => void) | undefined;
   /** "Leave project" in the options menu; without it, the user can't leave: they are the Owner. */
   onLeave?: (() => void) | undefined;
+  /** Opens Project details: the project's icon and name, and the options menu (requirements §7.1, §8.1). */
+  onOpenDetails?: (() => void) | undefined;
+  /** "Project settings" in the options menu, for users who may open them. */
+  onOpenSettings?: (() => void) | undefined;
   notice?: BoardNotice | undefined;
   onDismissNotice?: () => void;
   onAddColumn: () => void;
@@ -98,6 +102,8 @@ export function BoardView({
   now,
   onOpenMembers,
   onLeave,
+  onOpenDetails,
+  onOpenSettings,
   notice,
   onDismissNotice,
   onAddColumn,
@@ -210,7 +216,14 @@ export function BoardView({
     <BoardMembersProvider value={members}>
       <DragAndDrop>
         <div className={styles.page} data-fills-viewport>
-          <BoardHeader board={board} now={now} onOpenMembers={onOpenMembers} onLeave={onLeave} />
+          <BoardHeader
+            board={board}
+            now={now}
+            onOpenMembers={onOpenMembers}
+            onLeave={onLeave}
+            onOpenDetails={onOpenDetails}
+            onOpenSettings={onOpenSettings}
+          />
           {notice !== undefined && (
             <div className={styles.notice}>
               <Alert>
@@ -349,18 +362,23 @@ export function BoardView({
 
 /**
  * The project's icon, name and key, and a line about it (requirements §8.1). The description is
- * shown only in Project details.
+ * shown only in Project details, which the icon and the name open: one button, the name, whose
+ * target stretches over the icon. The key and the star aren't part of it.
  */
 function BoardHeader({
   board,
   now,
   onOpenMembers,
   onLeave,
+  onOpenDetails,
+  onOpenSettings,
 }: {
   board: Board;
   now: Date;
   onOpenMembers?: ((invite: boolean) => void) | undefined;
   onLeave?: (() => void) | undefined;
+  onOpenDetails?: (() => void) | undefined;
+  onOpenSettings?: (() => void) | undefined;
 }) {
   const { project } = board;
   const canInvite = board.permissions.includes('manageMembers');
@@ -371,7 +389,17 @@ function BoardHeader({
       </span>
       <div className={styles.titleRow}>
         <h1 className={styles.projectName}>
-          <bdi>{project.name}</bdi>
+          {onOpenDetails === undefined ? (
+            <bdi>{project.name}</bdi>
+          ) : (
+            <AriaButton
+              className={clsx(styles.detailsButton)}
+              aria-label={`Project details, ${project.name}`}
+              onPress={onOpenDetails}
+            >
+              <bdi>{project.name}</bdi>
+            </AriaButton>
+          )}
         </h1>
         <span className={styles.projectKey}>{project.key}</span>
         {/* Favorites arrive with the full board (step 5); until then the star is disabled. */}
@@ -409,7 +437,12 @@ function BoardHeader({
         </div>
       )}
       <div className={styles.options}>
-        <ProjectOptionsMenu projectName={project.name} onLeave={onLeave} />
+        <ProjectOptionsMenu
+          projectName={project.name}
+          onDetails={onOpenDetails}
+          onSettings={onOpenSettings}
+          onLeave={onLeave}
+        />
       </div>
     </header>
   );

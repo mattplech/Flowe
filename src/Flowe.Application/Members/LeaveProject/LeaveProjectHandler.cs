@@ -26,7 +26,7 @@ internal sealed class LeaveProjectHandler(
     public async Task<Result<Unit>> HandleAsync(LeaveProject command, CancellationToken cancellationToken)
     {
         var userId = Membership.UserIdOf(actorContext);
-        var project = await projects.GetForMembershipChangeAsync(projectAccess.Access.ProjectId, cancellationToken);
+        var project = await projects.GetForChangeAsync(projectAccess.Access.ProjectId, cancellationToken);
         if (project.Leave(userId).Error is { } error)
         {
             return error == Project.MemberNotFound ? Errors.ProjectNotFound : Errors.FromDomain(error);

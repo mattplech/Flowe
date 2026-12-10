@@ -508,8 +508,9 @@ There are three access channels. The channel of a request is determined by the c
   - task tags (ManageTags, §8.6);
   - a "Danger zone" with ownership transfer and project deletion (ManageProject).
 
-  A user with ManageTags but not ManageProject, such as a Member, therefore sees only the task tags.
+  A user with ManageTags but not ManageProject, such as a Member, therefore sees only the task tags. On the board the settings open over it at `/p/{key}?settings`. Saving changes closes the settings and opens Project details, which show the result.
 - **Project details** (View): a read-only dialog over the board at `/p/{key}?details`, opened by the project's icon and name in the board header, or from "Project details" in the board's options menu (§8.1). It shows the project's icon in its color, name and key, project tags **[Should]**, the full description rendered from Markdown, the Owner, the members (count and avatars, linking to the Members dialog), the number of tasks, when and by whom the project was created, and when anything in it last changed. Users who can open the project settings also see a "Project settings" button there.
+- **From the project card** (§13.8), Project details and the project settings open over the home page, which keeps its address.
 - **Ownership transfer** (ManageProject): the Owner picks another member, who becomes Owner; the previous Owner becomes Admin. Requires confirmation.
 - **Deletion** (ManageProject or ManageAllProjects): permanent and immediate, without trash. The user confirms by typing the project name. Removes all content, including trash, files and the project's activity log. Browser only (§6.10). Recorded in the audit log.
 

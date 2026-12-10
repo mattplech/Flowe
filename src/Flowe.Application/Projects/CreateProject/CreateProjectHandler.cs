@@ -69,7 +69,7 @@ internal sealed class CreateProjectHandler(
         projects.Add(project, Column.ForNewProject(project.Id, () => Guid.CreateVersion7(now), now));
         await unitOfWork.CommitAsync(cancellationToken);
 
-        return await projectReader.FindSummaryAsync(project.Id, cancellationToken)
+        return await projectReader.FindSummaryAsync(project.Id, userId, cancellationToken)
             ?? throw new InvalidOperationException("A project that was just created can be read.");
     }
 }

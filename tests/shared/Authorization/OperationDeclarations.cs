@@ -34,7 +34,11 @@ using Flowe.Application.Profile.UpdateProfile;
 using Flowe.Application.Profile.UploadAvatar;
 using Flowe.Application.Projects.CheckProjectKey;
 using Flowe.Application.Projects.CreateProject;
+using Flowe.Application.Projects.DeleteProject;
+using Flowe.Application.Projects.GetProject;
 using Flowe.Application.Projects.ListOwnProjects;
+using Flowe.Application.Projects.TransferOwnership;
+using Flowe.Application.Projects.UpdateProject;
 using Flowe.Application.Registration.CheckInviteLink;
 using Flowe.Application.Registration.Register;
 using Flowe.Application.Setup.CompleteSetup;
@@ -77,6 +81,8 @@ internal static class OperationDeclarations
         new(typeof(ListOwnProjects), AuthorizationKind.User, OperationCategory.ProjectWork, IsCommand: false, DuringSetup: false, Permission: null),
         new(typeof(CreateProject), AuthorizationKind.User, OperationCategory.ProjectWork, IsCommand: true, DuringSetup: false, Permission: null),
         new(typeof(CheckProjectKey), AuthorizationKind.User, OperationCategory.ProjectWork, IsCommand: false, DuringSetup: false, Permission: null),
+        new(typeof(GetProject), AuthorizationKind.Project, OperationCategory.ProjectWork, IsCommand: false, DuringSetup: false, Permission: ProjectPermission.View),
+        new(typeof(UpdateProject), AuthorizationKind.Project, OperationCategory.ProjectWork, IsCommand: true, DuringSetup: false, Permission: ProjectPermission.ManageProject),
         new(typeof(GetBoard), AuthorizationKind.Project, OperationCategory.ProjectWork, IsCommand: false, DuringSetup: false, Permission: ProjectPermission.View),
         new(typeof(CreateColumn), AuthorizationKind.Project, OperationCategory.ProjectWork, IsCommand: true, DuringSetup: false, Permission: ProjectPermission.ManageColumns),
         new(typeof(UpdateColumn), AuthorizationKind.Project, OperationCategory.ProjectWork, IsCommand: true, DuringSetup: false, Permission: ProjectPermission.ManageColumns),
@@ -101,6 +107,10 @@ internal static class OperationDeclarations
         new(typeof(LeaveProject), AuthorizationKind.Project, OperationCategory.Membership, IsCommand: true, DuringSetup: false, Permission: ProjectPermission.View),
         new(typeof(AcceptInvitation), AuthorizationKind.User, OperationCategory.Membership, IsCommand: true, DuringSetup: false, Permission: null),
         new(typeof(DeclineInvitation), AuthorizationKind.User, OperationCategory.Membership, IsCommand: true, DuringSetup: false, Permission: null),
+
+        // Destructive and administrative: browser only (requirements §6.10), with re-authentication where §6.4 lists it.
+        new(typeof(TransferOwnership), AuthorizationKind.Project, OperationCategory.DestructiveAdministrative, IsCommand: true, DuringSetup: false, Permission: ProjectPermission.ManageProject, Reauthentication: true),
+        new(typeof(DeleteProject), AuthorizationKind.Project, OperationCategory.DestructiveAdministrative, IsCommand: true, DuringSetup: false, Permission: ProjectPermission.ManageProject, Reauthentication: true),
 
         // Destructive until the trash exists (architecture: Operation categories).
         new(typeof(DeleteColumn), AuthorizationKind.Project, OperationCategory.DestructiveAdministrative, IsCommand: true, DuringSetup: false, Permission: ProjectPermission.ManageColumns),

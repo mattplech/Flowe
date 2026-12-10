@@ -37,9 +37,18 @@ internal sealed class ProjectRepository(FloweDbContext db, UnitOfWork unitOfWork
             cancellationToken);
     }
 
-    public async Task<Project> GetForMembershipChangeAsync(Guid projectId, CancellationToken cancellationToken) =>
+    public async Task<Project> GetForChangeAsync(Guid projectId, CancellationToken cancellationToken) =>
         await LoadLockedAsync(projectId, cancellationToken)
             ?? throw new InvalidOperationException("The authorized project exists until it is deleted, which locks it too.");
+
+    public async Task DeleteAsync(Project project, DateTimeOffset now, CancellationToken cancellationToken)
+    {
+        // The key's row loses its project through the foreign key and keeps the key retired for good.
+        await db.ProjectKeys
+            .Where(claim => claim.ProjectId == project.Id)
+            .ExecuteUpdateAsync(claim => claim.SetProperty(row => row.RetiredAt, now), cancellationToken);
+        await db.Projects.Where(row => row.Id == project.Id).ExecuteDeleteAsync(cancellationToken);
+    }
 
     public async Task<Project?> GetForInvitationAnswerAsync(Guid invitationId, Guid userId, CancellationToken cancellationToken)
     {

@@ -348,6 +348,385 @@
         }
       }
     },
+    "/api/v1/projects/{project}": {
+      "get": {
+        "tags": [
+          "Projects"
+        ],
+        "summary": "A project as Project details shows it, with your permissions in it.",
+        "operationId": "GetProject",
+        "parameters": [
+          {
+            "name": "project",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "tags": [
+          "Projects"
+        ],
+        "summary": "Changes the project's name, description or color; a field left out stays as it is. The key never changes.",
+        "description": "With version, an edit of a project changed since is refused with 409 concurrency.conflict, whose current field holds the project as it is now.",
+        "operationId": "UpdateProject",
+        "parameters": [
+          {
+            "name": "project",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProjectChanges"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectDetails"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Projects"
+        ],
+        "summary": "Deletes the project for good, with all its content and its activity log. Its key is never used again.",
+        "description": "Needs a recent re-authentication. Available in the browser only (requirements §6.10).",
+        "operationId": "DeleteProject",
+        "parameters": [
+          {
+            "name": "project",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/projects/{project}/ownership": {
+      "post": {
+        "tags": [
+          "Projects"
+        ],
+        "summary": "Makes another member the Owner; you become an Admin.",
+        "description": "Needs a recent re-authentication. Available in the browser only (requirements §6.10).",
+        "operationId": "TransferOwnership",
+        "parameters": [
+          {
+            "name": "project",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OwnershipTransfer"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/projects/{project}/board": {
       "get": {
         "tags": [
@@ -3839,6 +4218,7 @@
               "invitation.already_pending",
               "member.rank_not_allowed",
               "member.owner_cannot_leave",
+              "member.already_owner",
               "user.not_found",
               "task.assignee_not_assignable",
               "task.assignee_limit_reached",
@@ -4614,6 +4994,20 @@
         },
         "description": "A new task's column and fields; only the title is required."
       },
+      "OwnershipTransfer": {
+        "required": [
+          "userId"
+        ],
+        "type": "object",
+        "properties": {
+          "userId": {
+            "type": "string",
+            "description": "The member's user ID.",
+            "format": "uuid"
+          }
+        },
+        "description": "The member who becomes the Owner."
+      },
       "OwnInvitation": {
         "required": [
           "id",
@@ -4772,6 +5166,130 @@
         ],
         "description": "A task's priority (requirements §8.3), as requests and results name it. It mirrors Domain's\nlevels, which presentation code can't see (ADR 0001)."
       },
+      "ProjectChanges": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "maxLength": 100,
+            "minLength": 1,
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The new name."
+          },
+          "description": {
+            "maxLength": 20000,
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The new description, as Markdown; empty clears it."
+          },
+          "color": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "The new color.",
+                "$ref": "#/components/schemas/Color"
+              }
+            ]
+          },
+          "version": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "description": "The project's version the edit was made on, for conflict detection (requirements §9.1).",
+            "format": "int32"
+          }
+        },
+        "description": "A project's new fields; a field left out stays as it is."
+      },
+      "ProjectDetails": {
+        "required": [
+          "id",
+          "key",
+          "name",
+          "description",
+          "color",
+          "owner",
+          "memberCount",
+          "taskCount",
+          "createdAt",
+          "createdBy",
+          "lastChangedAt",
+          "version",
+          "permissions"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The project's internal ID.",
+            "format": "uuid"
+          },
+          "key": {
+            "type": "string",
+            "description": "The project key, such as `WEB`; it never changes."
+          },
+          "name": {
+            "type": "string",
+            "description": "The project's name."
+          },
+          "description": {
+            "type": "string",
+            "description": "The project's description, as Markdown; empty when it has none."
+          },
+          "color": {
+            "description": "The color its icon is drawn in.",
+            "$ref": "#/components/schemas/Color"
+          },
+          "owner": {
+            "description": "The project's one Owner.",
+            "$ref": "#/components/schemas/UserSummary"
+          },
+          "memberCount": {
+            "type": "integer",
+            "description": "How many members the project has.",
+            "format": "int32"
+          },
+          "taskCount": {
+            "type": "integer",
+            "description": "The tasks on the board: not archived, not in the trash.",
+            "format": "int32"
+          },
+          "createdAt": {
+            "type": "string",
+            "description": "When the project was created.",
+            "format": "date-time"
+          },
+          "createdBy": {
+            "description": "Who created it.",
+            "$ref": "#/components/schemas/UserSummary"
+          },
+          "lastChangedAt": {
+            "type": "string",
+            "description": "When anything in the project last changed (ADR 0042).",
+            "format": "date-time"
+          },
+          "version": {
+            "type": "integer",
+            "description": "Increases with every edit of the name, description or color; sent back with edits (requirements §9.1).",
+            "format": "int32"
+          },
+          "permissions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PermissionCode"
+            },
+            "description": "The user's permissions in the project, which decide the controls shown."
+          }
+        },
+        "description": "A project as Project details and the project settings show it (requirements §7.1). Project tags\njoin it with step 5 (architecture: Delivery plan)."
+      },
       "ProjectKeyCheck": {
         "required": [
           "key",
@@ -4797,7 +5315,8 @@
           "color",
           "owner",
           "taskCount",
-          "lastChangedAt"
+          "lastChangedAt",
+          "permissions"
         ],
         "type": "object",
         "properties": {
@@ -4831,6 +5350,13 @@
             "type": "string",
             "description": "When anything in the project last changed (ADR 0042).",
             "format": "date-time"
+          },
+          "permissions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PermissionCode"
+            },
+            "description": "The user's permissions in the project, which decide the items of its options menu."
           }
         },
         "description": "A project as the home page shows it (requirements §13.8). Project tags, favorites and presence\njoin it with the steps that bring them (architecture: Delivery plan)."

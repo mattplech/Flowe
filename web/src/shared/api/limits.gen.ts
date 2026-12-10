@@ -48,6 +48,15 @@ export const limits = {
       "maxLength": 50000
     }
   },
+  "ProjectChanges": {
+    "name": {
+      "minLength": 1,
+      "maxLength": 100
+    },
+    "description": {
+      "maxLength": 20000
+    }
+  },
   "Reauthenticate": {
     "password": {
       "maxLength": 128

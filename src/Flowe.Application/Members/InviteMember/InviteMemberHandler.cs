@@ -35,7 +35,7 @@ internal sealed class InviteMemberHandler(
             return Errors.UserNotFound;
         }
 
-        var project = await projects.GetForMembershipChangeAsync(projectId, cancellationToken);
+        var project = await projects.GetForChangeAsync(projectId, cancellationToken);
         if (Membership.ActingRole(project, actorId) is not { } actingRole)
         {
             return Errors.ProjectNotFound;

@@ -22,13 +22,20 @@ public interface IProjectRepository
 
     /// <summary>
     /// Locks the project's row and loads the project with its members and pending invitations, for
-    /// a change of membership (architecture: Concurrency).
+    /// a change of its fields, its membership or its ownership, or its deletion (architecture: Concurrency).
     /// </summary>
-    Task<Project> GetForMembershipChangeAsync(Guid projectId, CancellationToken cancellationToken);
+    Task<Project> GetForChangeAsync(Guid projectId, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Deletes the locked project with everything in it, in one statement whose cascades remove its
+    /// columns, tasks, members, invitations and activity log; its key stays claimed, retired at
+    /// <paramref name="now"/> (requirements §7.1). The project's events are still committed.
+    /// </summary>
+    Task DeleteAsync(Project project, DateTimeOffset now, CancellationToken cancellationToken);
 
     /// <summary>
     /// Finds the project a user's own pending invitation belongs to, then locks and loads it like
-    /// <see cref="GetForMembershipChangeAsync"/>; none when the user has no such invitation.
+    /// <see cref="GetForChangeAsync"/>; none when the user has no such invitation.
     /// </summary>
     Task<Project?> GetForInvitationAnswerAsync(Guid invitationId, Guid userId, CancellationToken cancellationToken);
 

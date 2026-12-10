@@ -136,10 +136,13 @@ public sealed class AuthorizationMatrixApp(PostgresServer postgres) : FloweApp(p
     }
 
     /// <summary>A new Viewer of the case project, for a case to change or remove: every actor with ManageMembers outranks them.</summary>
-    public async Task<Guid> NewViewerAsync()
+    public Task<Guid> NewViewerAsync() => NewViewerAsync(Guid.Parse(ProjectId));
+
+    /// <summary>A new Viewer of the given project.</summary>
+    public async Task<Guid> NewViewerAsync(Guid projectId)
     {
         var user = await CreateUserAsync($"case{Interlocked.Increment(ref _sequence)}");
-        await AddMemberAsync(Guid.Parse(ProjectId), user, ProjectRole.Viewer.Id);
+        await AddMemberAsync(projectId, user, ProjectRole.Viewer.Id);
         return await UserIdAsync(user.Username);
     }
 

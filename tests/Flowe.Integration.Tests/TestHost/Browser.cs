@@ -231,5 +231,17 @@ public sealed class Browser : IDisposable
     public Task<HttpResponseMessage> RemoveAssigneeAsync(string task, Guid userId) =>
         Http.DeleteAsync($"/api/v1/tasks/{task}/assignees/{userId}", TestContext.Current.CancellationToken);
 
+    public Task<HttpResponseMessage> GetProjectAsync(string project) =>
+        Http.GetAsync($"/api/v1/projects/{project}", TestContext.Current.CancellationToken);
+
+    public Task<HttpResponseMessage> UpdateProjectAsync(string project, object changes) =>
+        Http.PatchAsJsonAsync($"/api/v1/projects/{project}", changes, TestContext.Current.CancellationToken);
+
+    public Task<HttpResponseMessage> TransferOwnershipAsync(string project, Guid userId) =>
+        Http.PostAsJsonAsync($"/api/v1/projects/{project}/ownership", new { userId }, TestContext.Current.CancellationToken);
+
+    public Task<HttpResponseMessage> DeleteProjectAsync(string project) =>
+        Http.DeleteAsync($"/api/v1/projects/{project}", TestContext.Current.CancellationToken);
+
     public void Dispose() => Http.Dispose();
 }

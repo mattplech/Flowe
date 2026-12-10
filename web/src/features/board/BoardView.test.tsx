@@ -156,6 +156,26 @@ describe('the board', () => {
     expect(onLeave).toHaveBeenCalled();
   });
 
+  it('opens Project details from the project’s name and the options menu, and the settings from the menu', async () => {
+    const onOpenDetails = vi.fn();
+    const onOpenSettings = vi.fn();
+    renderBoard({ onOpenDetails, onOpenSettings });
+
+    // The name is one button with the icon; the key isn't part of it.
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Project details, Website relaunch' }),
+    );
+    expect(onOpenDetails).toHaveBeenCalledOnce();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Options for Website relaunch' }));
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Project details' }));
+    expect(onOpenDetails).toHaveBeenCalledTimes(2);
+
+    await userEvent.click(screen.getByRole('button', { name: 'Options for Website relaunch' }));
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Project settings' }));
+    expect(onOpenSettings).toHaveBeenCalledOnce();
+  });
+
   it('shows the project with its key and a line about it, but not its description', () => {
     renderBoard();
 

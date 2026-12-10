@@ -21,7 +21,7 @@ internal sealed class RevokeInvitationHandler(
 
     public async Task<Result<Unit>> HandleAsync(RevokeInvitation command, CancellationToken cancellationToken)
     {
-        var project = await projects.GetForMembershipChangeAsync(projectAccess.Access.ProjectId, cancellationToken);
+        var project = await projects.GetForChangeAsync(projectAccess.Access.ProjectId, cancellationToken);
         if (Membership.ActingRole(project, Membership.UserIdOf(actorContext)) is not { } actingRole)
         {
             return Errors.ProjectNotFound;

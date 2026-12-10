@@ -1,0 +1,128 @@
+/* SPDX-License-Identifier: AGPL-3.0-or-later */
+
+/* Project details (requirements §7.1): the description beside a column of facts. */
+
+.dialog {
+  width: 54rem;
+}
+
+/* Reaches to the body's edges, so the facts' column runs down the whole dialog. */
+.layout {
+  display: grid;
+  flex: 1;
+  grid-template-columns: minmax(0, 1fr) 17.5rem;
+  margin: calc(-1 * var(--space-6)) calc(-1 * var(--space-6)) -1.75rem;
+}
+
+.description {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-width: 0;
+  padding: var(--space-6);
+}
+
+.heading {
+  margin: 0;
+  font-size: var(--font-size-control);
+  font-weight: var(--font-weight-semibold);
+}
+
+.empty,
+.message {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-control);
+}
+
+.facts {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+  padding: var(--space-6);
+  border-left: 1px solid var(--color-line);
+  background: var(--color-surface-raised);
+}
+
+.factGroup {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+  margin: 0;
+}
+
+.fact {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  font-size: var(--font-size-control);
+}
+
+.fact dt {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-small);
+  font-weight: var(--font-weight-medium);
+}
+
+.fact dd {
+  margin: 0;
+}
+
+.person {
+  display: inline-flex;
+  gap: var(--space-2);
+  align-items: center;
+}
+
+.membersButton {
+  display: inline-flex;
+  gap: var(--space-2);
+  align-items: center;
+  padding: 0;
+  border: none;
+  border-radius: var(--radius-control);
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.membersButton[data-focus-visible] {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+.link {
+  color: var(--color-link);
+  font-weight: var(--font-weight-medium);
+}
+
+.membersButton[data-hovered] .link {
+  text-decoration: underline;
+}
+
+.separator {
+  width: 100%;
+  margin: 0;
+  border: none;
+  border-top: 1px solid var(--color-line);
+}
+
+/* Phones: the facts follow the description. */
+@media (max-width: 48rem) {
+  .layout {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto 1fr;
+    margin: calc(-1 * var(--space-4));
+  }
+
+  .description {
+    padding: var(--space-4);
+  }
+
+  .facts {
+    padding: var(--space-4);
+    border-top: 1px solid var(--color-line);
+    border-left: none;
+  }
+}

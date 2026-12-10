@@ -36,7 +36,7 @@ public sealed class Project : AggregateRoot
 
     public DateTimeOffset CreatedAt { get; private set; }
 
-    /// <summary>Increases with every change to the name or description, for conflict detection (ADR 0007).</summary>
+    /// <summary>Increases with every change to the name, description or color, for conflict detection (ADR 0007).</summary>
     public int Version { get; private set; }
 
     /// <summary>Increases with every change, for ordering live updates (ADR 0007).</summary>
@@ -93,7 +93,84 @@ public sealed class Project : AggregateRoot
     public static DomainError OwnerCannotLeave { get; } =
         new("member.owner_cannot_leave", "The Owner can't leave the project. Transfer the ownership first.");
 
+    public static DomainError AlreadyOwner { get; } =
+        new("member.already_owner", "This member is already the Owner of the project.");
+
     public ProjectMember? FindMember(Guid userId) => _members.Find(member => member.UserId == userId);
+
+    /// <summary>The project's one Owner.</summary>
+    public ProjectMember Owner => _members.Single(member => member.RoleId == ProjectRole.Owner.Id);
+
+    /// <summary>Changes the name, the description and the color; each may stay as it is (requirements §7.1).</summary>
+    /// <param name="name">The new name, or none to keep it.</param>
+    /// <param name="description">The new description, or none to keep it; empty clears it.</param>
+    /// <param name="color">The new color, or none to keep it.</param>
+    /// <param name="expectedVersion">
+    /// The version the change was made on. When it is given and the project has changed since, the
+    /// change is refused with <see cref="Versions.Conflict"/> (requirements §9.1).
+    /// </param>
+    public DomainResult Update(ProjectName? name, MarkdownText? description, PaletteColor? color, int? expectedVersion)
+    {
+        if (expectedVersion is { } expected && expected != Version)
+        {
+            return Versions.Conflict;
+        }
+
+        var renamed = name is not null && name.Value != Name.Value;
+        var described = description is not null && description.Value != Description.Value;
+        var recolored = color is { } newColor && newColor != Color;
+        if (!renamed && !described && !recolored)
+        {
+            return DomainResult.Success;
+        }
+
+        Raise(new ProjectUpdated(
+            Id,
+            renamed ? name!.Value : Name.Value,
+            renamed ? Name.Value : null,
+            renamed ? name!.Value : null,
+            described,
+            recolored ? Color : null,
+            recolored ? color : null));
+        Name = renamed ? name! : Name;
+        Description = described ? description! : Description;
+        Color = recolored ? color!.Value : Color;
+        Version++;
+        Revision++;
+        return DomainResult.Success;
+    }
+
+    /// <summary>
+    /// Makes another member the Owner; the previous Owner becomes an Admin (requirements §7.1). The
+    /// caller checks the new Owner's project limit first.
+    /// </summary>
+    public DomainResult TransferOwnership(Guid newOwnerId)
+    {
+        if (FindMember(newOwnerId) is not { } newOwner)
+        {
+            return MemberNotFound;
+        }
+
+        var previousOwner = Owner;
+        if (newOwner == previousOwner)
+        {
+            return AlreadyOwner;
+        }
+
+        // Both rows change in one statement batch; the one-Owner constraint is checked at commit.
+        var newOwnerFormerRoleId = newOwner.RoleId;
+        previousOwner.ChangeRole(ProjectRole.Admin.Id);
+        newOwner.ChangeRole(ProjectRole.Owner.Id);
+        Revision++;
+        Raise(new OwnershipTransferred(Id, Name.Value, previousOwner.UserId, newOwner.UserId, newOwnerFormerRoleId));
+        return DomainResult.Success;
+    }
+
+    /// <summary>
+    /// Records the deletion of the project, which the repository then carries out with all its
+    /// content (requirements §7.1). The key stays retired.
+    /// </summary>
+    public void Delete() => Raise(new ProjectDeleted(Id, Key.Value, Name.Value, Owner.UserId));
 
     /// <summary>
     /// Invites a user with the role they get by accepting (requirements §7.4). Members can't be

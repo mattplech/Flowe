@@ -14,7 +14,7 @@ import {
   sourceCodeUrl,
 } from '../shared/testing/server';
 import { createQueryClient } from './queryClient';
-import { createAppRouter } from './router';
+import { createAppRouter, stringifySearch } from './router';
 
 function renderApp(path: string) {
   const queryClient = createQueryClient(() => undefined);
@@ -466,5 +466,12 @@ describe('the settings', () => {
     expect(screen.getByRole('link', { name: 'Regional' }).getAttribute('aria-current')).toBe(
       'page',
     );
+  });
+});
+
+describe('addresses', () => {
+  it('write a parameter without a value without an equals sign, as in /p/WEB?details', () => {
+    expect(stringifySearch({ details: '' })).toBe('?details');
+    expect(stringifySearch({ task: 'WEB-42', settings: '' })).toBe('?task=WEB-42&settings');
   });
 });

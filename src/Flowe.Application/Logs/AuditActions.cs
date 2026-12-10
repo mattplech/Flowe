@@ -12,4 +12,5 @@ public static class AuditActions
     public const string InviteLinkCreated = "invite.created";
     public const string InviteLinkRevoked = "invite.revoked";
     public const string InvitesListed = "invite.listed";
+    public const string ProjectDeleted = "project.deleted";
 }

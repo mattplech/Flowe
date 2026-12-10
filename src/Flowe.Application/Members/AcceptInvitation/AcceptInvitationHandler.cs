@@ -32,7 +32,7 @@ internal sealed class AcceptInvitationHandler(
         }
 
         await unitOfWork.CommitAsync(cancellationToken);
-        return await projectReader.FindSummaryAsync(project.Id, cancellationToken)
+        return await projectReader.FindSummaryAsync(project.Id, userId, cancellationToken)
             ?? throw new InvalidOperationException("A project that was just joined can be read.");
     }
 }

@@ -24,7 +24,7 @@ internal sealed class RemoveMemberHandler(
 
     public async Task<Result<Unit>> HandleAsync(RemoveMember command, CancellationToken cancellationToken)
     {
-        var project = await projects.GetForMembershipChangeAsync(projectAccess.Access.ProjectId, cancellationToken);
+        var project = await projects.GetForChangeAsync(projectAccess.Access.ProjectId, cancellationToken);
         if (Membership.ActingRole(project, Membership.UserIdOf(actorContext)) is not { } actingRole)
         {
             return Errors.ProjectNotFound;

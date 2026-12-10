@@ -7,7 +7,13 @@ import { useEffect, useState } from 'react';
 import { ApiError } from '../../shared/api';
 import { UndoPopups } from '../../shared/ui';
 import { sessionQuery } from '../auth';
-import { LeaveProjectDialog, MembersDialog } from '../projects';
+import {
+  canOpenSettings,
+  LeaveProjectDialog,
+  MembersDialog,
+  ProjectDetailsDialog,
+  ProjectSettingsDialog,
+} from '../projects';
 import { CreateTaskDialog, summaryOf, TaskDetailDialog } from '../task-detail';
 import {
   boardQuery,
@@ -39,15 +45,24 @@ export async function loadBoardPage(queryClient: QueryClient, projectKey: string
  * changed into the board's cached data.
  *
  * The header's members and "Invite" open the Members dialog, and the options menu offers "Leave
- * project" to every member but the Owner (requirements §7.4). Removals the user can still undo,
+ * project" to every member but the Owner (requirements §7.4). The project's icon and name, and
+ * "Project details" in the options menu, open Project details at `?details`; "Project settings"
+ * opens the settings at `?settings`, for users who may open them (requirements §7.1). Deleting the
+ * project, or leaving it, returns to the home page. Removals the user can still undo,
  * such as unassigning someone, show their popups here and are sent when the board is left (ADR 0041).
  */
 export function BoardPage({
   projectKey,
   taskKey,
+  details = false,
+  settings = false,
 }: {
   projectKey: string;
   taskKey?: string | undefined;
+  /** Project details are open, at `?details`. */
+  details?: boolean;
+  /** The project settings are open, at `?settings`; only for users who may open them. */
+  settings?: boolean;
 }) {
   const queryClient = useQueryClient();
   const navigate = useNavigate({ from: '/p/$key' });
@@ -62,6 +77,20 @@ export function BoardPage({
   const [members, setMembers] = useState<{ invite: boolean }>();
   const [leaving, setLeaving] = useState(false);
   const isOwner = board.members.some((member) => member.id === userId && member.role === 'owner');
+  const mayOpenSettings = canOpenSettings(board.permissions);
+
+  /** Leaves the board for the home page; the board goes from the cache once the page has left it. */
+  const leaveBoard = () => {
+    void navigate({ to: '/' }).then(() => {
+      queryClient.removeQueries({ queryKey: boardQuery(key).queryKey });
+    });
+  };
+  const openDetails = () => {
+    void navigate({ search: { details: '' } });
+  };
+  const openSettings = () => {
+    void navigate({ search: { settings: '' } });
+  };
 
   const addColumn = useAddColumn(key);
   const updateColumn = useUpdateColumn(key);
@@ -108,7 +137,8 @@ export function BoardPage({
     );
   };
 
-  const closeTask = () => {
+  /** Closes whatever the address opened over the board: a task, Project details or the settings. */
+  const closeDialog = () => {
     void navigate({ search: {} });
   };
 
@@ -120,6 +150,8 @@ export function BoardPage({
         onOpenMembers={(invite) => {
           setMembers({ invite });
         }}
+        onOpenDetails={openDetails}
+        onOpenSettings={mayOpenSettings ? openSettings : undefined}
         onLeave={
           isOwner
             ? undefined
@@ -227,12 +259,34 @@ export function BoardPage({
           onClose={() => {
             setLeaving(false);
           }}
-          onLeft={() => {
-            // The board goes from the cache once the page has left it, so it isn't loaded again.
-            void navigate({ to: '/' }).then(() => {
-              queryClient.removeQueries({ queryKey: boardQuery(key).queryKey });
-            });
+          onLeft={leaveBoard}
+        />
+      )}
+      {details && (
+        <ProjectDetailsDialog
+          project={board.project}
+          onClose={closeDialog}
+          onOpenSettings={mayOpenSettings ? openSettings : undefined}
+          onOpenMembers={() => {
+            closeDialog();
+            setMembers({ invite: false });
           }}
+        />
+      )}
+      {settings && mayOpenSettings && (
+        <ProjectSettingsDialog
+          project={board.project}
+          currentUserId={userId}
+          onClose={closeDialog}
+          onSaved={() => {
+            void cache.refresh();
+            openDetails();
+          }}
+          onOwnershipTransferred={() => {
+            closeDialog();
+            void cache.refresh();
+          }}
+          onDeleted={leaveBoard}
         />
       )}
       <UndoPopups />
@@ -259,13 +313,13 @@ export function BoardPage({
           canEdit={board.permissions.includes('updateTask')}
           canDelete={board.permissions.includes('deleteTask')}
           now={now}
-          onClose={closeTask}
+          onClose={closeDialog}
           onChanged={(task) => {
             cache.update((current) => withTask(current, summaryOf(task)));
           }}
           onDeleted={(task) => {
             cache.update((current) => withoutTask(current, task.id));
-            closeTask();
+            closeDialog();
           }}
         />
       )}

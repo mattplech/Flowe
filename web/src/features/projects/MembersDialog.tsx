@@ -15,7 +15,6 @@ import {
 } from 'react-aria-components';
 import { timeAgo } from '../../shared/lib';
 import {
-  accentClass,
   ArrowLeftIcon,
   Avatar,
   Button,
@@ -30,7 +29,6 @@ import {
   IconButton,
   phoneQuery,
   PlusIcon,
-  ProjectIcon,
   SearchField,
   Select,
   TrashIcon,
@@ -38,6 +36,7 @@ import {
   type AccentName,
 } from '../../shared/ui';
 import { ConfirmDialog, messageOf } from './ConfirmDialog';
+import { ProjectBadge } from './ProjectBadge';
 import {
   canBeAssigned,
   membersQuery,
@@ -290,14 +289,6 @@ export function MembersDialog({
 }
 
 /** The project's icon in its color, at the start of the dialog's header. */
-function ProjectBadge({ color }: { color: AccentName }) {
-  return (
-    <span className={clsx(styles.projectIcon, accentClass(color))}>
-      <ProjectIcon size={16} aria-hidden />
-    </span>
-  );
-}
-
 /** A member or an invited user: avatar, display name, username and more, and their role at the end. */
 function PersonRow({
   person,
