@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import clsx from 'clsx';
-import { dueStateOf, formatDateTime, timeUntilDue } from '../lib';
+import { dueStateOf, formatDateTime, timeUntilDue, useRegionalSettings } from '../lib';
 import styles from './DueDate.module.css';
 import { AlertIcon, CalendarIcon, ClockIcon } from './icons';
 import { VisuallyHidden } from './VisuallyHidden';
@@ -25,9 +25,10 @@ export function DueDate({
   isCompleted: boolean;
   className?: string | undefined;
 }) {
+  const regional = useRegionalSettings();
   const state = dueStateOf(dueAt, now, isCompleted);
   const Icon = state === 'overdue' ? AlertIcon : state === 'soon' ? ClockIcon : CalendarIcon;
-  const text = formatDateTime(dueAt, now);
+  const text = formatDateTime(dueAt, now, regional);
   return (
     <span
       className={clsx(styles.chip, styles[state], className)}

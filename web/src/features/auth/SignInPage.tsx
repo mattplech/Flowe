@@ -1,12 +1,13 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import { useNavigate } from '@tanstack/react-router';
+import { useSuspenseQuery } from '@tanstack/react-query';
+import { Link, useNavigate } from '@tanstack/react-router';
 import { Controller, useForm } from 'react-hook-form';
 import { limits } from '../../shared/api';
 import { Alert, Button, Form, PasswordField, TextField } from '../../shared/ui';
 import { AnonymousPage } from './AnonymousPage';
 import styles from './AnonymousPage.module.css';
-import { useSignIn, type SignInRequest } from './api';
+import { systemStatusQuery, useSignIn, type SignInRequest } from './api';
 import { fieldErrorsOf, formErrorOf } from '../../shared/api';
 import { safeReturnUrl } from './returnUrl';
 
@@ -17,10 +18,14 @@ export interface SignInPageProps {
   username?: string | undefined;
 }
 
-/** Sign-in with username and password (requirements §6.4). Every failure shows the same message. */
+/**
+ * Sign-in with username and password (requirements §6.4). Every failure shows the same message.
+ * While registration is open, it offers "Create account" (requirements §6.3).
+ */
 export function SignInPage({ returnUrl, username = '' }: SignInPageProps) {
   const navigate = useNavigate();
   const signIn = useSignIn();
+  const registration = useSuspenseQuery(systemStatusQuery).data.registration;
   const { control, handleSubmit } = useForm<SignInRequest>({
     defaultValues: { username, password: '' },
   });
@@ -65,6 +70,14 @@ export function SignInPage({ returnUrl, username = '' }: SignInPageProps) {
           Sign in
         </Button>
       </Form>
+      {registration === 'open' && (
+        <p className={styles.switch}>
+          No account yet?{' '}
+          <Link to="/register" className={styles.switchLink}>
+            Create account
+          </Link>
+        </p>
+      )}
     </AnonymousPage>
   );
 }

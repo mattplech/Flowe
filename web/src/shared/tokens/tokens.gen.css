@@ -5,6 +5,7 @@
   --color-background: #f6f7fd;
   --color-surface: #ffffff;
   --color-surface-raised: #eef1fb;
+  --color-surface-raised-on-surface: #f6f7fd;
   --color-line: #d8def0;
   --color-border: #7d86ab;
   --color-text: #121735;
@@ -73,6 +74,8 @@
   --layout-page-margin: clamp(2rem, 5.5vw, 6rem);
   --layout-page-margin-tablet: 2rem;
   --layout-page-margin-phone: 1rem;
+  --layout-edge-margin: 1.25rem;
+  --layout-edge-margin-phone: 1rem;
   --layout-card-min-width: 16.25rem;
   --layout-card-max-width: 27.5rem;
   --layout-card-gap: 1.25rem;
@@ -89,6 +92,7 @@
     --color-background: #0e1120;
     --color-surface: #161a2c;
     --color-surface-raised: #1f2439;
+    --color-surface-raised-on-surface: #242a41;
     --color-line: #2b3150;
     --color-border: #6e779c;
     --color-text: #e9ecf8;
@@ -134,6 +138,7 @@
   --color-background: #0e1120;
   --color-surface: #161a2c;
   --color-surface-raised: #1f2439;
+  --color-surface-raised-on-surface: #242a41;
   --color-line: #2b3150;
   --color-border: #6e779c;
   --color-text: #e9ecf8;

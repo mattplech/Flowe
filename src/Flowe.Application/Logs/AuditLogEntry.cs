@@ -40,4 +40,16 @@ public sealed class AuditLogEntry
     public string? TargetUsername { get; init; }
 
     public int? TargetRank { get; init; }
+
+    /// <summary>The project the action was about, if any. No foreign key: the entry outlives the project.</summary>
+    public Guid? TargetProjectId { get; init; }
+
+    /// <summary>The project's key when the event happened.</summary>
+    public string? TargetProjectKey { get; init; }
+
+    /// <summary>The project's name when the event happened: metadata, never project content (requirements §10.2).</summary>
+    public string? TargetProjectName { get; init; }
+
+    /// <summary>Old and new values where the action has any, as JSON, like the activity log's changes.</summary>
+    public string? Changes { get; init; }
 }

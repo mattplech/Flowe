@@ -1,38 +1,60 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import {
-  AvatarStack,
-  IconButton,
-  IconToggleButton,
-  MoreIcon,
-  StarIcon,
-  TagList,
-  VisuallyHidden,
-} from '../../shared/ui';
+import { AvatarStack, IconToggleButton, StarIcon, TagList, VisuallyHidden } from '../../shared/ui';
+import { canOpenSettings } from './api';
 import styles from './cards.module.css';
 import type { ProjectSummary } from './model';
 import { ProjectIdentity } from './ProjectIdentity';
+import { ProjectOptionsMenu } from './ProjectOptionsMenu';
 import { count, editedAgo } from './text';
 
 /**
  * A project on the home page (requirements §13.8): its identity, owner and number of tasks, its
  * tags, when it was last edited and who is viewing it. The card opens the project's board; the
- * star marks it as a favorite. Favorites and the project options menu arrive with later steps, so
- * their buttons are disabled until then.
+ * star marks it as a favorite, and the options button opens the project's options menu: Project
+ * details, Project settings and Leave project, each for those who may use it. Favorites arrive with
+ * a later step, so the star is disabled until then.
  */
 export function ProjectCard({
   project,
   userId,
   now,
   onFavoriteChange,
+  onOpen,
+  onLeave,
 }: {
   project: ProjectSummary;
   userId: string;
   now: Date;
   /** Without it, the star is disabled. */
   onFavoriteChange?: ((favorite: boolean) => void) | undefined;
+  /** Opens Project details or the project settings (requirements §7.1). */
+  onOpen?: ((dialog: 'details' | 'settings') => void) | undefined;
+  /** "Leave project", offered unless the user owns the project (requirements §7.4). */
+  onLeave?: (() => void) | undefined;
 }) {
-  const owner = project.owner.id === userId ? 'You' : project.owner.displayName;
+  const isOwner = project.owner.id === userId;
+  const options = (
+    <ProjectOptionsMenu
+      projectName={project.name}
+      onDetails={
+        onOpen === undefined
+          ? undefined
+          : () => {
+              onOpen('details');
+            }
+      }
+      onSettings={
+        onOpen === undefined || !canOpenSettings(project.permissions)
+          ? undefined
+          : () => {
+              onOpen('settings');
+            }
+      }
+      onLeave={isOwner ? undefined : onLeave}
+    />
+  );
+  const owner = isOwner ? 'You' : project.owner.displayName;
   const viewers = project.viewers;
 
   return (
@@ -57,9 +79,7 @@ export function ProjectCard({
             >
               <StarIcon size={18} fill={project.favorite ? 'currentColor' : 'none'} />
             </IconToggleButton>
-            <IconButton aria-label={`Options for ${project.name}`} isDisabled>
-              <MoreIcon size={18} />
-            </IconButton>
+            {options}
           </>
         }
       />

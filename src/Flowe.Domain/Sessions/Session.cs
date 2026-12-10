@@ -19,6 +19,9 @@ public sealed class Session : AggregateRoot
     /// <summary>Last activity is written at most once a minute, so most requests write nothing.</summary>
     public static readonly TimeSpan ActivityPrecision = TimeSpan.FromMinutes(1);
 
+    /// <summary>How long a confirmation of the user's identity counts for sensitive actions (requirements §6.4).</summary>
+    public static readonly TimeSpan ReauthenticationWindow = TimeSpan.FromMinutes(15);
+
     /// <summary>For EF Core, which sets the properties itself.</summary>
     private Session()
     {
@@ -87,6 +90,13 @@ public sealed class Session : AggregateRoot
     public bool IsValidAt(DateTimeOffset now) => RevokedAt is null && now < ExpiresAt;
 
     public bool IsActivityOutdatedAt(DateTimeOffset now) => now - LastActivityAt >= ActivityPrecision;
+
+    /// <summary>Whether the user confirmed their identity recently enough for a sensitive action (requirements §6.4).</summary>
+    public static bool IsRecentReauthentication(DateTimeOffset reauthenticatedAt, DateTimeOffset now) =>
+        now - reauthenticatedAt < ReauthenticationWindow;
+
+    /// <summary>The user confirmed their identity again, with their password or, from step 8 on, a 2FA code.</summary>
+    public void Reauthenticate(DateTimeOffset now) => ReauthenticatedAt = now;
 
     /// <summary>Ending a session twice changes nothing; the first time counts.</summary>
     public void Revoke(DateTimeOffset now) => RevokedAt ??= now;

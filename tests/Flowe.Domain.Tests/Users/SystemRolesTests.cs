@@ -1,27 +1,22 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 using Flowe.Domain.Users;
+using Flowe.Tests.Authorization;
 
 namespace Flowe.Domain.Tests.Users;
 
 /// <summary>
-/// The table of requirements §6.7, copied by hand rather than derived from the code, so a wrong
-/// entry in the code shows up as a difference (ADR 0024).
+/// The table of requirements §6.7, copied by hand into <see cref="SystemPermissionTable"/> rather
+/// than derived from the code, so a wrong entry in the code shows up as a difference (ADR 0024).
 /// </summary>
 public sealed class SystemRolesTests
 {
-    public static TheoryData<SystemPermission, bool, bool> RequirementsTable { get; } = new()
-    {
-        // Permission                              Super Admin  System Admin
-        { SystemPermission.ManageUsers,           true,        true },
-        { SystemPermission.ManageInvites,         true,        true },
-        { SystemPermission.ManageSettings,        true,        true },
-        { SystemPermission.ViewAuditLog,          true,        true },
-        { SystemPermission.ManageAllProjects,     true,        true },
-        { SystemPermission.ResetTwoFactor,        true,        false },
-        { SystemPermission.ManageSystemAdmins,    true,        false },
-        { SystemPermission.AccessProjectContent,  true,        false },
-    };
+    public static TheoryData<SystemPermission, bool, bool> RequirementsTable { get; } =
+        [.. SystemPermissionTable.Rows.Select(row => new TheoryDataRow<SystemPermission, bool, bool>(row.Permission, row.SuperAdmin, row.SystemAdmin))];
+
+    [Fact]
+    public void The_table_covers_every_system_permission() =>
+        SystemPermissionTable.Rows.Select(row => row.Permission).Order().ShouldBe(Enum.GetValues<SystemPermission>().Order());
 
     [Theory]
     [MemberData(nameof(RequirementsTable))]

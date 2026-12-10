@@ -7,6 +7,11 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- The rule and declaration tables, shared with the generated tests of the integration project. -->
+    <Compile Include="..\shared\Authorization\*.cs" Link="Shared\Authorization\%(Filename)%(Extension)" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\..\src\Flowe.Application\Flowe.Application.csproj" />
   </ItemGroup>
 </Project>

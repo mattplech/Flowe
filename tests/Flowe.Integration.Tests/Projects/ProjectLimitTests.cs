@@ -5,7 +5,7 @@ using Flowe.Integration.Tests.TestHost;
 
 namespace Flowe.Integration.Tests.Projects;
 
-/// <summary>Requirements §7.1 and architecture, Rate limiting: the project limit and the limit on key checks.</summary>
+/// <summary>Requirements §7.1 and architecture, Rate limiting: the project limit, also for ownership transfers, and the limit on key checks.</summary>
 public sealed class ProjectLimitTests(StrictProjectLimitsFloweApp app) : IClassFixture<StrictProjectLimitsFloweApp>, IAsyncLifetime
 {
     public async ValueTask InitializeAsync() => await app.EnsureSetUpAsync();
@@ -30,6 +30,30 @@ public sealed class ProjectLimitTests(StrictProjectLimitsFloweApp app) : IClassF
         {
             response.Dispose();
         }
+    }
+
+    [Fact]
+    public async Task Ownership_is_not_transferred_to_a_member_who_owns_the_most_projects_allowed()
+    {
+        var giver = await app.CreateUserAsync("giver");
+        var taker = await app.CreateUserAsync("taker");
+        using var giverBrowser = app.CreateBrowser();
+        await giverBrowser.SignInAsync(giver);
+        using var takerBrowser = app.CreateBrowser();
+        await takerBrowser.SignInAsync(taker);
+        for (var number = 0; number < StrictProjectLimitsFloweApp.MaxOwnedProjects; number++)
+        {
+            await takerBrowser.CreateProjectAsync($"Taken {number}");
+        }
+
+        var project = await giverBrowser.CreateProjectAsync("Given");
+        var key = project.GetProperty("key").GetString()!;
+        await app.AddMemberAsync(project.GetProperty("id").GetGuid(), taker, Flowe.Domain.Projects.ProjectRole.Admin.Id);
+
+        using var refused = await giverBrowser.TransferOwnershipAsync(key, await app.UserIdAsync(taker.Username));
+
+        refused.StatusCode.ShouldBe(HttpStatusCode.Conflict);
+        (await refused.ReadErrorCodeAsync()).ShouldBe("project.limit_reached");
     }
 
     [Fact]

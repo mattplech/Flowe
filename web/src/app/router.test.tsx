@@ -5,10 +5,16 @@ import { createMemoryHistory, RouterProvider } from '@tanstack/react-router';
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
-import { describe, expect, it } from 'vitest';
-import { handlers, problem, server, sourceCodeUrl } from '../shared/testing/server';
+import { afterEach, describe, expect, it } from 'vitest';
+import {
+  defaultPreferences,
+  handlers,
+  problem,
+  server,
+  sourceCodeUrl,
+} from '../shared/testing/server';
 import { createQueryClient } from './queryClient';
-import { createAppRouter } from './router';
+import { createAppRouter, stringifySearch } from './router';
 
 function renderApp(path: string) {
   const queryClient = createQueryClient(() => undefined);
@@ -22,6 +28,10 @@ function renderApp(path: string) {
 }
 
 describe('the app', () => {
+  afterEach(() => {
+    window.history.replaceState(null, '', '/');
+  });
+
   it('shows only the setup page until setup is complete', async () => {
     server.use(handlers.status(true));
 
@@ -45,7 +55,12 @@ describe('the app', () => {
   });
 
   it('shows the signed-in user in the app shell', async () => {
-    server.use(handlers.status(false), handlers.signedIn(), handlers.projects());
+    server.use(
+      handlers.status(false),
+      handlers.signedIn(),
+      handlers.invitations(),
+      handlers.projects(),
+    );
 
     renderApp('/');
 
@@ -85,6 +100,7 @@ describe('the app', () => {
     server.use(
       handlers.status(false),
       handlers.projects(),
+      handlers.invitations(),
       http.get('*/api/v1/session', () =>
         signedIn
           ? HttpResponse.json(signedInSession)
@@ -180,6 +196,7 @@ describe('the app', () => {
     server.use(
       handlers.status(false),
       handlers.signedIn(),
+      handlers.invitations(),
       http.get('*/api/v1/projects/WEB/board', () =>
         HttpResponse.json({
           project: {
@@ -216,6 +233,17 @@ describe('the app', () => {
             },
           ],
           tasks: [],
+          members: [
+            {
+              id: '0193a8a0-0000-7000-8000-000000000001',
+              username: 'jana',
+              displayName: 'Jana Nováková',
+              avatar: null,
+              role: 'viewer',
+              canBeAssigned: false,
+              joinedAt: '2026-12-01T09:00:00Z',
+            },
+          ],
           permissions: ['view'],
         }),
       ),
@@ -233,6 +261,7 @@ describe('the app', () => {
     server.use(
       handlers.status(false),
       handlers.signedIn(),
+      handlers.invitations(),
       http.get('*/api/v1/projects/NOPE/board', () =>
         problem(404, 'project.not_found', 'There is no such project, or you can’t view it.'),
       ),
@@ -250,6 +279,199 @@ const signedInSession = {
     id: '0193a8a0-0000-7000-8000-000000000001',
     username: 'jana',
     displayName: 'Jana Nováková',
+    systemPermissions: [],
+    avatar: null,
+    preferences: defaultPreferences,
   },
   csrfToken: 'csrf-token',
 };
+
+describe('registration', () => {
+  const lena = {
+    username: 'lena',
+    displayName: 'Lena Fischer',
+    password: 'violet pinecone harbor',
+  };
+
+  afterEach(() => {
+    window.history.replaceState(null, '', '/');
+  });
+
+  async function fillIn(user: ReturnType<typeof userEvent.setup>) {
+    await user.type(await screen.findByLabelText('Username', { exact: false }), lena.username);
+    await user.type(screen.getByLabelText('Display name', { exact: false }), lena.displayName);
+    await user.type(
+      screen.getByLabelText('Password', { exact: false, selector: 'input' }),
+      lena.password,
+    );
+    await user.click(screen.getByRole('button', { name: 'Create account' }));
+  }
+
+  it('registers with an invite link, which stays in the address, then goes to sign-in', async () => {
+    window.history.replaceState(null, '', '/register#invite=token-123');
+    const checked: unknown[] = [];
+    let sent: unknown;
+    server.use(
+      handlers.status(false),
+      handlers.signedOut(),
+      http.post('*/api/v1/registration/invite-check', async ({ request }) => {
+        checked.push(await request.json());
+        return HttpResponse.json({ usable: true });
+      }),
+      http.post('*/api/v1/registration', async ({ request }) => {
+        sent = await request.json();
+        return new HttpResponse(null, { status: 204 });
+      }),
+    );
+    const router = renderApp('/register');
+
+    expect(await screen.findByText(/You’ve been invited to Flowe/)).toBeDefined();
+    expect(window.location.hash).toBe('#invite=token-123');
+    expect(checked).toEqual([{ token: 'token-123' }]);
+
+    await fillIn(userEvent.setup());
+
+    await waitFor(() => {
+      expect(router.state.location.pathname).toBe('/sign-in');
+    });
+    expect(router.state.location.search).toEqual({ username: 'lena' });
+    expect(sent).toMatchObject({ ...lena, inviteToken: 'token-123' });
+  });
+
+  it('explains that registration is by invitation only, the same for an unusable link', async () => {
+    window.history.replaceState(null, '', '/register#invite=used-token');
+    server.use(
+      handlers.status(false),
+      handlers.signedOut(),
+      http.post('*/api/v1/registration/invite-check', () => HttpResponse.json({ usable: false })),
+    );
+
+    renderApp('/register');
+
+    expect(
+      await screen.findByRole('heading', { name: 'Registration is by invitation only' }),
+    ).toBeDefined();
+    expect(screen.queryByLabelText('Username', { exact: false })).toBeNull();
+  });
+
+  it('lets anyone register while registration is open, and says so on the sign-in page', async () => {
+    let sent: unknown;
+    server.use(
+      handlers.status(false, 3, 'open'),
+      handlers.signedOut(),
+      http.post('*/api/v1/registration', async ({ request }) => {
+        sent = await request.json();
+        return new HttpResponse(null, { status: 204 });
+      }),
+    );
+    renderApp('/sign-in');
+    const user = userEvent.setup();
+
+    await user.click(await screen.findByRole('link', { name: 'Create account' }));
+
+    expect(await screen.findByText(/Create an account on this Flowe/)).toBeDefined();
+    await fillIn(user);
+    await waitFor(() => {
+      expect(sent).toMatchObject({ ...lena, inviteToken: null });
+    });
+  });
+
+  it('offers no registration on the sign-in page while it is by invitation', async () => {
+    server.use(handlers.status(false), handlers.signedOut());
+
+    renderApp('/sign-in');
+
+    expect(await screen.findByRole('heading', { name: 'Sign in' })).toBeDefined();
+    expect(screen.queryByRole('link', { name: 'Create account' })).toBeNull();
+  });
+
+  it('shows a taken username on its field', async () => {
+    server.use(
+      handlers.status(false, 3, 'open'),
+      handlers.signedOut(),
+      http.post('*/api/v1/registration', () =>
+        problem(400, 'user.username_taken', 'One or more fields are invalid.', {
+          username: [{ code: 'taken', message: 'This username is taken. Try another one.' }],
+        }),
+      ),
+    );
+    renderApp('/register');
+
+    await fillIn(userEvent.setup());
+
+    expect(await screen.findByText('This username is taken. Try another one.')).toBeDefined();
+  });
+});
+
+describe('the admin area', () => {
+  it('opens at its Invites section from the user menu, with ManageInvites', async () => {
+    server.use(
+      handlers.status(false),
+      handlers.signedIn('Jana Nováková', ['manageInvites']),
+      handlers.invitations(),
+      handlers.projects(),
+      http.get('*/api/v1/admin/invites', () => HttpResponse.json({ active: [], used: [] })),
+    );
+    const router = renderApp('/');
+    const user = userEvent.setup();
+
+    await user.click(await screen.findByRole('button', { name: 'Account of Jana Nováková' }));
+    await user.click(await screen.findByRole('menuitem', { name: 'Admin area' }));
+
+    expect(await screen.findByRole('heading', { name: 'Invites' })).toBeDefined();
+    expect(router.state.location.pathname).toBe('/admin/invites');
+    expect(screen.getByText('No active invite links')).toBeDefined();
+  });
+
+  it('sends a user without system permissions home, and offers them no admin area', async () => {
+    server.use(
+      handlers.status(false),
+      handlers.signedIn(),
+      handlers.invitations(),
+      handlers.projects(),
+    );
+    const router = renderApp('/admin/invites');
+    const user = userEvent.setup();
+
+    expect(
+      await screen.findByRole('heading', { name: 'Welcome back, Jana Nováková.' }),
+    ).toBeDefined();
+    expect(router.state.location.pathname).toBe('/');
+    await user.click(screen.getByRole('button', { name: 'Account of Jana Nováková' }));
+    expect(await screen.findByRole('menuitem', { name: 'Sign out' })).toBeDefined();
+    expect(screen.queryByRole('menuitem', { name: 'Admin area' })).toBeNull();
+  });
+});
+
+describe('the settings', () => {
+  it('open at Profile from the user menu, and go from section to section', async () => {
+    server.use(
+      handlers.status(false),
+      handlers.signedIn(),
+      handlers.invitations(),
+      handlers.projects(),
+    );
+    const router = renderApp('/');
+    const user = userEvent.setup();
+
+    await user.click(await screen.findByRole('button', { name: 'Account of Jana Nováková' }));
+    await user.click(await screen.findByRole('menuitem', { name: 'Settings' }));
+
+    expect(await screen.findByRole('heading', { name: 'Profile' })).toBeDefined();
+    expect(router.state.location.pathname).toBe('/settings/profile');
+
+    await user.click(screen.getByRole('link', { name: 'Regional' }));
+
+    expect(await screen.findByRole('heading', { name: 'Regional' })).toBeDefined();
+    expect(screen.getByRole('link', { name: 'Regional' }).getAttribute('aria-current')).toBe(
+      'page',
+    );
+  });
+});
+
+describe('addresses', () => {
+  it('write a parameter without a value without an equals sign, as in /p/WEB?details', () => {
+    expect(stringifySearch({ details: '' })).toBe('?details');
+    expect(stringifySearch({ task: 'WEB-42', settings: '' })).toBe('?task=WEB-42&settings');
+  });
+});

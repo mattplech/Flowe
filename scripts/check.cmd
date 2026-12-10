@@ -116,6 +116,8 @@ set "FLOWE_HTTP_BIND=127.0.0.1"
 set "FLOWE_PUBLIC_BASE_URL=http://localhost:%FLOWE_CHECK_PORT%"
 rem Every browser signs in from the same address.
 set "FLOWE_RATE_LIMIT_ANONYMOUS_PER_MINUTE=1000"
+rem Every browser creates invite links as the same Super Admin.
+set "FLOWE_RATE_LIMIT_CREDENTIAL_CREATIONS_PER_HOUR=1000"
 rem The setup test reads the setup code from the JSON log.
 set "FLOWE_LOG_FORMAT=json"
 

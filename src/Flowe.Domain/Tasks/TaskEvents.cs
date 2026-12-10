@@ -26,6 +26,22 @@ public sealed record TaskMoved(
 /// <summary>A task was deleted for good, which the trash will turn into moving it there (requirements §8.11).</summary>
 public sealed record TaskDeleted(Guid ProjectId, Guid TaskId, string Key, string Title) : IDomainEvent;
 
+/// <summary>A member was assigned to a task (requirements §8.3).</summary>
+public sealed record TaskAssigneeAdded(Guid ProjectId, Guid TaskId, string Key, Guid UserId) : IDomainEvent;
+
+/// <summary>A member was unassigned from a task.</summary>
+public sealed record TaskAssigneeRemoved(Guid ProjectId, Guid TaskId, string Key, Guid UserId) : IDomainEvent;
+
+/// <summary>
+/// A member lost all of a project's task assignments at once, because they left, were removed or
+/// got a role that can't be assigned (requirements §7.4). One bulk event for every affected task,
+/// whose keys are listed (architecture: Hot paths and bulk changes).
+/// </summary>
+public sealed record MemberUnassigned(Guid ProjectId, Guid UserId, IReadOnlyList<UnassignedTask> Tasks) : IDomainEvent;
+
+/// <summary>A task a member was unassigned from in a bulk change.</summary>
+public sealed record UnassignedTask(Guid TaskId, string Key);
+
 /// <summary>
 /// One edited field of a task, with its values as text; a value that was or became empty is none.
 /// The description is recorded without its values, which can be long.

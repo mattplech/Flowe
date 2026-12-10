@@ -4,10 +4,12 @@ using Flowe.Api.Http;
 using Flowe.Application.Common.Requests;
 using Flowe.Application.Common.Results;
 using Flowe.Application.Tasks;
+using Flowe.Application.Tasks.AddTaskAssignee;
 using Flowe.Application.Tasks.CreateTask;
 using Flowe.Application.Tasks.DeleteTask;
 using Flowe.Application.Tasks.GetTask;
 using Flowe.Application.Tasks.MoveTask;
+using Flowe.Application.Tasks.RemoveTaskAssignee;
 using Flowe.Application.Tasks.UpdateTask;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
@@ -56,6 +58,18 @@ internal static class TaskEndpoints
             .WithDescription("Available in the browser only, until deleted tasks go to the trash.")
             .Produces(StatusCodes.Status204NoContent)
             .ProducesErrors(401, 403, 404, 409, 429, 503);
+
+        group.MapPut("/tasks/{task}/assignees/{userId:guid}", AddAssigneeAsync)
+            .WithName("AddTaskAssignee")
+            .WithSummary("Assigns a member whose role lets them edit tasks; assigning someone already assigned changes nothing.")
+            .Produces<TaskDetail>()
+            .ProducesErrors(401, 403, 404, 409, 429, 503);
+
+        group.MapDelete("/tasks/{task}/assignees/{userId:guid}", RemoveAssigneeAsync)
+            .WithName("RemoveTaskAssignee")
+            .WithSummary("Unassigns someone from a task; someone who isn't assigned changes nothing.")
+            .Produces<TaskDetail>()
+            .ProducesErrors(401, 403, 404, 409, 429, 503);
     }
 
     private static async Task<IResult> CreateAsync(
@@ -89,6 +103,22 @@ internal static class TaskEndpoints
         HttpContext http,
         CancellationToken cancellationToken) =>
         (await handler.HandleAsync(new MoveTask(task, target), cancellationToken)).ToHttpResult(http, Results.Ok);
+
+    private static async Task<IResult> AddAssigneeAsync(
+        string task,
+        Guid userId,
+        ICommandHandler<AddTaskAssignee, TaskDetail> handler,
+        HttpContext http,
+        CancellationToken cancellationToken) =>
+        (await handler.HandleAsync(new AddTaskAssignee(task, userId), cancellationToken)).ToHttpResult(http, Results.Ok);
+
+    private static async Task<IResult> RemoveAssigneeAsync(
+        string task,
+        Guid userId,
+        ICommandHandler<RemoveTaskAssignee, TaskDetail> handler,
+        HttpContext http,
+        CancellationToken cancellationToken) =>
+        (await handler.HandleAsync(new RemoveTaskAssignee(task, userId), cancellationToken)).ToHttpResult(http, Results.Ok);
 
     private static async Task<IResult> DeleteAsync(
         string task,

@@ -3,10 +3,41 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import { http, HttpResponse } from 'msw';
 import { describe, expect, it, vi } from 'vitest';
+import { flushPendingRemovals, usePendingRemovalsStore } from '../../shared/lib';
 import { problem, server } from '../../shared/testing/server';
-import type { TaskChanges, TaskDetail } from './api';
+import type { ProjectMember, TaskChanges, TaskDetail } from './api';
 import { TaskDetailDialog, type TaskDetailDialogProps } from './TaskDetailDialog';
 import { renderDialog } from './testing';
+
+const members: ProjectMember[] = [
+  {
+    id: 'user-jana',
+    username: 'jana',
+    displayName: 'Jana Nováková',
+    avatar: null,
+    role: 'owner',
+    canBeAssigned: true,
+    joinedAt: '2026-11-01T09:00:00+01:00',
+  },
+  {
+    id: 'user-tom',
+    username: 'tom',
+    displayName: 'Tom Reyes',
+    avatar: null,
+    role: 'member',
+    canBeAssigned: true,
+    joinedAt: '2026-11-02T09:00:00+01:00',
+  },
+  {
+    id: 'user-sofia',
+    username: 'sofia',
+    displayName: 'Sofia Ortiz',
+    avatar: null,
+    role: 'viewer',
+    canBeAssigned: false,
+    joinedAt: '2026-11-03T09:00:00+01:00',
+  },
+];
 
 const now = new Date('2026-12-04T12:00:00Z');
 
@@ -24,6 +55,7 @@ const task: TaskDetail = {
   createdBy: { id: 'user-jana', username: 'jana', displayName: 'Jana Nováková' },
   updatedAt: '2026-12-04T06:00:00+01:00',
   completedAt: null,
+  assignees: [],
   version: 3,
   revision: 5,
 };
@@ -43,6 +75,7 @@ async function open(props: Partial<TaskDetailDialogProps> = {}) {
     <TaskDetailDialog
       taskKey="WEB-42"
       columns={columns}
+      members={members}
       canEdit
       canDelete
       now={now}
@@ -200,6 +233,7 @@ describe('the task detail dialog', () => {
       <TaskDetailDialog
         taskKey="WEB-42"
         columns={columns}
+        members={members}
         canEdit
         canDelete
         now={now}
@@ -212,5 +246,110 @@ describe('the task detail dialog', () => {
     expect(
       await screen.findByText('This task doesn’t exist, or it has been deleted.'),
     ).toBeDefined();
+  });
+
+  it('unassigns someone only when the Undo popup has run out, hiding them meanwhile', async () => {
+    const tom = { id: 'user-tom', username: 'tom', displayName: 'Tom Reyes', avatar: null };
+    serve({ ...task, assignees: [tom] });
+    let removed = false;
+    server.use(
+      http.delete('*/api/v1/tasks/WEB-42/assignees/user-tom', () => {
+        removed = true;
+        return HttpResponse.json({ ...task, assignees: [], revision: 6 });
+      }),
+    );
+    const { user, onChanged } = await open();
+
+    await user.click(screen.getByRole('button', { name: 'Unassign Tom Reyes' }));
+
+    expect(screen.queryByText('Tom Reyes')).toBeNull();
+    expect(usePendingRemovalsStore.getState().removals.map((removal) => removal.message)).toEqual([
+      'Tom Reyes unassigned from WEB-42',
+    ]);
+    expect(removed).toBe(false);
+
+    await flushPendingRemovals();
+
+    expect(removed).toBe(true);
+    expect(onChanged).toHaveBeenCalledWith(expect.objectContaining({ assignees: [] }));
+  });
+
+  it('assigns members whose role can be assigned, from the picker', async () => {
+    serve();
+    let assigned: string | undefined;
+    server.use(
+      http.put('*/api/v1/tasks/WEB-42/assignees/:userId', ({ params }) => {
+        assigned = String(params.userId);
+        return HttpResponse.json({
+          ...task,
+          assignees: [{ id: 'user-tom', username: 'tom', displayName: 'Tom Reyes', avatar: null }],
+        });
+      }),
+    );
+    const { user, onChanged } = await open();
+
+    await user.click(screen.getByRole('button', { name: 'Assign' }));
+    const picker = await screen.findByRole('listbox', { name: 'Members' });
+    expect(within(picker).queryByRole('option', { name: /Sofia Ortiz/ })).toBeNull();
+    await user.click(within(picker).getByRole('option', { name: /Tom Reyes/ }));
+
+    await waitFor(() => {
+      expect(onChanged).toHaveBeenCalled();
+    });
+    expect(assigned).toBe('user-tom');
+  });
+
+  it('takes back an unassignment when the same person is chosen again while Undo shows', async () => {
+    const tom = { id: 'user-tom', username: 'tom', displayName: 'Tom Reyes', avatar: null };
+    serve({ ...task, assignees: [tom] });
+    let requests = 0;
+    server.use(
+      http.all('*/api/v1/tasks/WEB-42/assignees/user-tom', () => {
+        requests += 1;
+        return HttpResponse.json({ ...task, assignees: [tom] });
+      }),
+    );
+    const { user } = await open();
+
+    await user.click(screen.getByRole('button', { name: 'Unassign Tom Reyes' }));
+    await user.click(screen.getByRole('button', { name: 'Assign' }));
+    const picker = await screen.findByRole('listbox', { name: 'Members' });
+    await user.click(within(picker).getByRole('option', { name: /Tom Reyes/ }));
+    expect(
+      within(picker)
+        .getByRole('option', { name: /Tom Reyes/ })
+        .getAttribute('aria-selected'),
+    ).toBe('true');
+    await user.keyboard('{Escape}');
+
+    expect(await screen.findByRole('button', { name: 'Unassign Tom Reyes' })).toBeDefined();
+    expect(usePendingRemovalsStore.getState().removals).toEqual([]);
+    await flushPendingRemovals();
+    expect(requests).toBe(0);
+  });
+
+  it('closes the picker with Escape without unassigning anyone', async () => {
+    const tom = { id: 'user-tom', username: 'tom', displayName: 'Tom Reyes', avatar: null };
+    serve({ ...task, assignees: [tom] });
+    const { user } = await open();
+
+    await user.click(screen.getByRole('button', { name: 'Assign' }));
+    const picker = await screen.findByRole('listbox', { name: 'Members' });
+    await user.click(within(picker).getByRole('option', { name: /Jana Nováková/ }));
+    await user.keyboard('{Escape}');
+
+    expect(usePendingRemovalsStore.getState().removals).toEqual([]);
+  });
+
+  it('shows the assignees without the controls to a Viewer', async () => {
+    serve({
+      ...task,
+      assignees: [{ id: 'user-tom', username: 'tom', displayName: 'Tom Reyes', avatar: null }],
+    });
+    await open({ canEdit: false, canDelete: false });
+
+    expect(screen.getByText('Tom Reyes')).toBeDefined();
+    expect(screen.queryByRole('button', { name: 'Unassign Tom Reyes' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Assign' })).toBeNull();
   });
 });

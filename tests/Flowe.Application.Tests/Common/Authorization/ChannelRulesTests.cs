@@ -2,27 +2,22 @@
 
 using Flowe.Application.Common.Actors;
 using Flowe.Application.Common.Authorization;
+using Flowe.Tests.Authorization;
 
 namespace Flowe.Application.Tests.Common.Authorization;
 
 /// <summary>
-/// The channel table of requirements §6.10 and the architecture's Channels section, copied by
-/// hand, so the production rule is compared with the requirements rather than with itself (ADR 0024).
+/// The channel table of requirements §6.10 and the architecture's Channels section, copied by hand
+/// into <see cref="AuthorizationRuleTables"/>, so the production rule is compared with the
+/// requirements rather than with itself (ADR 0024).
 /// </summary>
 public sealed class ChannelRulesTests
 {
-    public static TheoryData<OperationCategory, bool, bool, bool, bool> RequirementsTable { get; } = new()
-    {
-        // Category                                       Browser  REST API  MCP    System
-        { OperationCategory.ProjectWork,                 true,    true,     true,  false },
-        { OperationCategory.PersonalSettings,            true,    true,     true,  false },
-        { OperationCategory.ReadOnlyAdministration,      true,    true,     true,  false },
-        { OperationCategory.Membership,                  true,    false,    false, false },
-        { OperationCategory.DestructiveAdministrative,   true,    false,    false, false },
-        { OperationCategory.SignInAndCredentials,        true,    false,    false, false },
-        { OperationCategory.Anonymous,                   true,    false,    false, false },
-        { OperationCategory.Internal,                    false,   false,    false, true },
-    };
+    public static TheoryData<OperationCategory, bool, bool, bool, bool> RequirementsTable { get; } =
+    [
+        .. AuthorizationRuleTables.Channels.Select(row =>
+            new TheoryDataRow<OperationCategory, bool, bool, bool, bool>(row.Category, row.Browser, row.RestApi, row.Mcp, row.System)),
+    ];
 
     [Theory]
     [MemberData(nameof(RequirementsTable))]

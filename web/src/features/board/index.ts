@@ -2,3 +2,4 @@
 
 export { BoardErrorPage } from './BoardErrorPage';
 export { BoardPage, loadBoardPage } from './BoardPage';
+export { validateBoardSearch, type BoardSearch } from './search';

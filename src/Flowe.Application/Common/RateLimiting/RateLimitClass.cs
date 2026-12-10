@@ -19,4 +19,13 @@ public enum RateLimitClass
 
     /// <summary>The daily allowance of the same checks.</summary>
     ProjectKeyChecksPerDay,
+
+    /// <summary>Creating invite links, and later tokens: each makes a credential that outlives the session (requirements §14.3).</summary>
+    CredentialCreations,
+
+    /// <summary>File uploads, such as avatars, whose processing is expensive (architecture: Rate limiting).</summary>
+    Uploads,
+
+    /// <summary>Searches, such as for users to invite; later also task searches, My tasks and full task lists.</summary>
+    Searches,
 }

@@ -25,6 +25,28 @@
   font-size: var(--font-size-small);
 }
 
+.profile {
+  width: 6rem;
+  height: 6rem;
+  font-size: 2.25rem;
+  font-weight: var(--font-weight-medium);
+}
+
+@media (max-width: 48rem) {
+  .profile {
+    width: 4.5rem;
+    height: 4.5rem;
+    font-size: 1.75rem;
+  }
+}
+
+.image {
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+  object-fit: cover;
+}
+
 .stack {
   display: inline-flex;
   flex: none;
@@ -37,4 +59,10 @@
 
 .stacked + .stacked {
   margin-left: -0.25rem;
+}
+
+/* The "+N" that stands for the people a stack leaves out. */
+.more {
+  background: var(--color-surface-raised);
+  color: var(--color-text-muted);
 }

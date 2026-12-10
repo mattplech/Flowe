@@ -2,6 +2,7 @@
 
 using Flowe.Application.Common.Actors;
 using Flowe.Application.Logs;
+using Flowe.Domain.Projects;
 using Flowe.Domain.Users;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
@@ -29,6 +30,9 @@ internal sealed class AuditLogEntryConfiguration : IEntityTypeConfiguration<Audi
         builder.Property(entry => entry.UserAgent).HasMaxLength(AuditLogEntry.UserAgentMaxLength);
         builder.Property(entry => entry.Action).HasMaxLength(AuditLogEntry.ActionMaxLength);
         builder.Property(entry => entry.TargetUsername).HasMaxLength(Username.MaxLength);
+        builder.Property(entry => entry.TargetProjectKey).HasMaxLength(ProjectKey.MaxLength);
+        builder.Property(entry => entry.TargetProjectName).HasMaxLength(ProjectName.MaxLength);
+        builder.Property(entry => entry.Changes).HasColumnType("jsonb");
 
         builder.HasIndex(entry => new { entry.OccurredAt, entry.Id });
         builder.HasIndex(entry => entry.ActorUserId);

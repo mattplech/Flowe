@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+using Flowe.Domain.Files;
 using Flowe.Domain.Users;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
@@ -30,5 +31,20 @@ internal sealed class UserConfiguration : IEntityTypeConfiguration<User>
         builder.Property(user => user.Status)
             .HasConversion<SnakeCaseEnumConverter<UserStatus>>()
             .HasMaxLength(SnakeCaseEnumConverter<UserStatus>.MaxLength);
+
+        // One column per setting, named without a prefix: date_format, time_format, first_day_of_week.
+        builder.ComplexProperty(user => user.Preferences, preferences =>
+        {
+            preferences.Property(value => value.DateFormat).HasColumnName("date_format")
+                .HasConversion<SnakeCaseEnumConverter<DateFormat>>().HasMaxLength(SnakeCaseEnumConverter<DateFormat>.MaxLength);
+            preferences.Property(value => value.TimeFormat).HasColumnName("time_format")
+                .HasConversion<SnakeCaseEnumConverter<TimeFormat>>().HasMaxLength(SnakeCaseEnumConverter<TimeFormat>.MaxLength);
+            preferences.Property(value => value.FirstDayOfWeek).HasColumnName("first_day_of_week")
+                .HasConversion<SnakeCaseEnumConverter<FirstDayOfWeek>>().HasMaxLength(SnakeCaseEnumConverter<FirstDayOfWeek>.MaxLength);
+        });
+
+        // Removing an avatar's records clears these first, in the same transaction.
+        builder.HasOne<StoredFile>().WithMany().HasForeignKey(user => user.AvatarFileId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<StoredFile>().WithMany().HasForeignKey(user => user.AvatarThumbnailFileId).OnDelete(DeleteBehavior.Restrict);
     }
 }

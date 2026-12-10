@@ -16,6 +16,7 @@ const textPairs: [foreground: keyof Palette, background: keyof Palette][] = [
   ['textMuted', 'background'],
   ['textMuted', 'surface'],
   ['textMuted', 'surfaceRaised'],
+  ['textMuted', 'surfaceRaisedOnSurface'],
   ['link', 'surface'],
   ['link', 'background'],
   ['link', 'primarySoft'],

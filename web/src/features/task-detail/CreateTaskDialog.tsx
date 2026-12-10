@@ -13,7 +13,8 @@ import {
   phoneQuery,
   useMediaQuery,
 } from '../../shared/ui';
-import { useCreateTask, type TaskDetail } from './api';
+import { useCreateTask, type ProjectMember, type TaskDetail } from './api';
+import { AssigneesField } from './AssigneesField';
 import { ColumnLabel, type TaskColumn } from './ColumnLabel';
 import { DiscardChangesDialog } from './DiscardChangesDialog';
 import styles from './TaskDialog.module.css';
@@ -25,25 +26,33 @@ const formId = 'create-task';
 /**
  * The create-task dialog (requirements §8.3), opened by a column's "New task". It looks like the
  * task detail dialog in edit mode, with "Create" instead of "Save" and no options menu. Nothing is
- * saved until "Create"; closing it with anything entered asks first.
+ * saved until "Create", assignees included, so removing one takes effect at once, without the
+ * "Undo" popup; closing it with anything entered asks first.
  */
 export function CreateTaskDialog({
   projectKey,
   column,
+  members,
   onClose,
   onCreated,
 }: {
   projectKey: string;
   /** The column the task is created in, at the top. */
   column: TaskColumn;
+  /** The project's members, whom the assignee picker offers. */
+  members: readonly ProjectMember[];
   onClose: () => void;
   onCreated: (task: TaskDetail) => void;
 }) {
   const isPhone = useMediaQuery(phoneQuery);
   const [values, setValues] = useState<TaskFormValues>(emptyTask);
   const [confirming, setConfirming] = useState(false);
+  const [assigneeIds, setAssigneeIds] = useState<readonly string[]>([]);
   const create = useCreateTask(projectKey);
-  const isDirty = differ(values, emptyTask);
+  const isDirty = differ(values, emptyTask) || assigneeIds.length > 0;
+  const assignees = assigneeIds
+    .map((id) => members.find((member) => member.id === id))
+    .filter((member) => member !== undefined);
 
   // Leaving the board with anything entered asks too, like closing the dialog.
   const blocker = useBlocker({
@@ -68,6 +77,7 @@ export function CreateTaskDialog({
         description: values.description === '' ? null : values.description,
         priority: values.priority,
         dueAt: dueAtOf(values),
+        assignees: [...assigneeIds],
       },
       {
         onSuccess: (task) => {
@@ -155,6 +165,19 @@ export function CreateTaskDialog({
           onChange={setValues}
           fieldErrors={fieldErrorsOf(create.error)}
           onSubmit={submit}
+          properties={
+            <AssigneesField
+              assignees={assignees}
+              members={members}
+              canEdit
+              onAdd={(userId) => {
+                setAssigneeIds((ids) => (ids.includes(userId) ? ids : [...ids, userId]));
+              }}
+              onRemove={(userId) => {
+                setAssigneeIds((ids) => ids.filter((id) => id !== userId));
+              }}
+            />
+          }
         />
       </TaskDialogFrame>
       <DiscardChangesDialog

@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import clsx from 'clsx';
-import { motion, useReducedMotion, useSpring } from 'motion/react';
+import { motion, useSpring } from 'motion/react';
+import { usePrefersReducedMotion } from '../../shared/lib';
 import { accentClass, CircleCheckIcon, VisuallyHidden } from '../../shared/ui';
 import type { BoardColumn, BoardTask } from './api';
 import styles from './Board.module.css';
@@ -17,7 +18,7 @@ import { DraggedTaskCard } from './TaskCard';
 export function CardOverlay({ tasks, now }: { tasks: ReadonlyMap<string, BoardTask>; now: Date }) {
   const overlay = useDragState((state) => state.overlay);
   const rotate = useSpring(overlayTilt, { stiffness: 260, damping: 18, mass: 0.6 });
-  const reducedMotion = useReducedMotion() === true;
+  const reducedMotion = usePrefersReducedMotion();
   const task = overlay ? tasks.get(overlay.taskId) : undefined;
   if (!overlay || !task) {
     return null;

@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+using Flowe.Application.Registration;
+
 namespace Flowe.Application.Setup.GetSystemStatus;
 
 /// <param name="SetupRequired">True until the first Super Admin exists; the web app then shows only the setup page.</param>
@@ -11,10 +13,15 @@ namespace Flowe.Application.Setup.GetSystemStatus;
 /// <param name="Version">The running version, shown in the footer of every page (requirements §13.2).</param>
 /// <param name="ChangelogUrl">The footer's "What's new" link: the changelog in the linked source.</param>
 /// <param name="DocumentationUrl">The footer's "Documentation" link: the documentation in the linked source.</param>
+/// <param name="Registration">
+/// Whether anyone may create an account, so the sign-in page offers "Create account" only then
+/// (requirements §6.3).
+/// </param>
 public sealed record SystemStatus(
     bool SetupRequired,
     Uri SourceCodeUrl,
     int PasswordMinStrength,
     string Version,
     Uri ChangelogUrl,
-    Uri DocumentationUrl);
+    Uri DocumentationUrl,
+    RegistrationMode Registration);

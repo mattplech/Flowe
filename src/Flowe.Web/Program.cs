@@ -44,6 +44,7 @@ if (!OpenApiDocumentGenerator.IsRunning)
 {
     DefaultPasswordCheck.Run(app.Services);
     PlainHttpWarning.Run(app.Services);
+    OpenRegistrationWarning.Run(app.Services);
     await app.Services.InitializeDatabaseAsync(CancellationToken.None);
     await using var scope = app.Services.CreateAsyncScope();
     await scope.ServiceProvider.GetRequiredService<SetupStartup>().RunAsync(CancellationToken.None);

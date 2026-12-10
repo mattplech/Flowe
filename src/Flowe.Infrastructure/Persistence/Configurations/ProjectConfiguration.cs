@@ -41,12 +41,27 @@ internal sealed class ProjectConfiguration : IEntityTypeConfiguration<Project>
             member.HasOne<ProjectRole>().WithMany().HasForeignKey(row => row.RoleId).OnDelete(DeleteBehavior.Restrict);
             member.HasIndex(row => row.UserId);
 
-            // Exactly one Owner per project; the use cases keep it so, and this is the backstop (ADR 0007).
-            member.HasIndex("ProjectId")
-                .IsUnique()
-                .HasDatabaseName("ix_project_members_one_owner")
-                .HasFilter($"role_id = '{ProjectRole.Owner.Id}'");
+            // Exactly one Owner per project: the use cases keep it so, and the backstop (ADR 0007) is
+            // the deferred exclusion constraint ck_project_members_one_owner, made by the
+            // OwnershipTransfer migration. It is checked at commit, because an ownership transfer
+            // changes two rows, and a partial unique index can't wait for the second.
         });
         builder.Navigation(project => project.Members).UsePropertyAccessMode(PropertyAccessMode.Field);
+
+        builder.OwnsMany(project => project.Invitations, invitation =>
+        {
+            invitation.ToTable("project_invitations");
+            invitation.WithOwner().HasForeignKey("ProjectId");
+            invitation.HasKey(row => row.Id);
+            invitation.Property(row => row.Id).ValueGeneratedNever();
+            invitation.HasOne<User>().WithMany().HasForeignKey(row => row.UserId).OnDelete(DeleteBehavior.Restrict);
+            invitation.HasOne<User>().WithMany().HasForeignKey(row => row.InvitedBy).OnDelete(DeleteBehavior.Restrict);
+            invitation.HasOne<ProjectRole>().WithMany().HasForeignKey(row => row.RoleId).OnDelete(DeleteBehavior.Restrict);
+
+            // One pending invitation per user and project (requirements §7.4); the use cases keep it so, under the project's lock.
+            invitation.HasIndex("ProjectId", nameof(ProjectInvitation.UserId)).IsUnique();
+            invitation.HasIndex(row => row.UserId);
+        });
+        builder.Navigation(project => project.Invitations).UsePropertyAccessMode(PropertyAccessMode.Field);
     }
 }

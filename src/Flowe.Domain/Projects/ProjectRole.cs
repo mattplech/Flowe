@@ -66,4 +66,15 @@ public sealed class ProjectRole
     public ProjectPermission[] Permissions { get; private set; } = [];
 
     public bool Has(ProjectPermission permission) => Permissions.Contains(permission);
+
+    /// <summary>A built-in role by its ID. Custom roles (requirements §7.5) will be looked up in their project.</summary>
+    public static ProjectRole ById(Guid id) =>
+        BuiltIn.FirstOrDefault(role => role.Id == id)
+            ?? throw new ArgumentException($"There is no built-in project role {id}.", nameof(id));
+
+    /// <summary>
+    /// Whether a member of this role may be assigned to tasks: only roles that may edit tasks
+    /// (requirements §8.3), so Viewers can't be.
+    /// </summary>
+    public bool CanBeAssigned => Has(ProjectPermission.UpdateTask);
 }

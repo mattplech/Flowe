@@ -9,17 +9,23 @@ using Flowe.Application.Common.Persistence;
 using Flowe.Application.Common.RateLimiting;
 using Flowe.Application.Common.Security;
 using Flowe.Application.Common.Work;
+using Flowe.Application.Files;
+using Flowe.Application.Invites;
 using Flowe.Application.Logs;
+using Flowe.Application.Members;
 using Flowe.Application.Projects;
+using Flowe.Application.Registration;
 using Flowe.Application.Setup;
 using Flowe.Application.Tasks;
 using Flowe.Application.Users;
 using Flowe.Infrastructure.Accounts;
+using Flowe.Infrastructure.Files;
 using Flowe.Infrastructure.Jobs;
 using Flowe.Infrastructure.Persistence;
 using Flowe.Infrastructure.Persistence.Repositories;
 using Flowe.Infrastructure.Projects;
 using Flowe.Infrastructure.RateLimiting;
+using Flowe.Infrastructure.Registration;
 using Flowe.Infrastructure.Security;
 using Flowe.Infrastructure.Tasks;
 using Flowe.Infrastructure.Work;
@@ -47,9 +53,19 @@ public static class InfrastructureServiceCollectionExtensions
         services.AddOptions<ProjectLimitOptions>().Bind(configuration).ValidateDataAnnotations().ValidateOnStart();
         services.AddSingleton(serviceProvider => new ProjectLimits(
             serviceProvider.GetRequiredService<IOptions<ProjectLimitOptions>>().Value.MaxOwnedProjectsPerUser));
+        services.AddOptions<RegistrationOptions>().Bind(configuration).ValidateDataAnnotations().ValidateOnStart();
+        services.AddSingleton(serviceProvider => new RegistrationSettings(
+            serviceProvider.GetRequiredService<IOptions<RegistrationOptions>>().Value.Mode));
         services.AddOptions<TaskLimitOptions>().Bind(configuration).ValidateDataAnnotations().ValidateOnStart();
         services.AddSingleton(serviceProvider => new TaskLimits(
             serviceProvider.GetRequiredService<IOptions<TaskLimitOptions>>().Value.MaxTasksPerProject));
+
+        services.AddOptions<FileStorageOptions>().Bind(configuration).ValidateDataAnnotations().ValidateOnStart();
+        services.AddSingleton(serviceProvider => new FileLimits(
+            serviceProvider.GetRequiredService<IOptions<FileStorageOptions>>().Value.MaxAvatarSizeMb * 1024L * 1024L));
+        services.AddSingleton<IFileStorage>(serviceProvider => new VolumeFileStorage(
+            FilesDirectory.Resolve(serviceProvider.GetRequiredService<IOptions<FileStorageOptions>>().Value, configuration)));
+        services.AddSingleton<IImageProcessor, SkiaImageProcessor>();
 
         DataProtectionKeys.Add(services, configuration);
 
@@ -70,10 +86,16 @@ public static class InfrastructureServiceCollectionExtensions
         services.AddScoped<IProjectRepository, ProjectRepository>();
         services.AddScoped<IProjectReader, ProjectReader>();
         services.AddScoped<IProjectAccessReader, ProjectAccessReader>();
+        services.AddScoped<IMemberReader, MemberReader>();
         services.AddScoped<IColumnRepository, ColumnRepository>();
         services.AddScoped<IBoardReader, BoardReader>();
         services.AddScoped<ITaskRepository, TaskRepository>();
         services.AddScoped<ITaskReader, TaskReader>();
+        services.AddScoped<IInviteLinkRepository, InviteLinkRepository>();
+        services.AddScoped<IInviteReader, InviteReader>();
+        services.AddScoped<IUserReader, UserReader>();
+        services.AddScoped<IStoredFileRepository, StoredFileRepository>();
+        services.AddScoped<IFileReader, FileReader>();
 
         services.AddScoped<IAccountCredentials, AccountCredentials>();
         services.AddSingleton<IPasswordHasher<Account>, PasswordHasher<Account>>();

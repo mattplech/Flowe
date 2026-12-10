@@ -32,6 +32,13 @@ internal sealed class TaskReader(FloweDbContext db, UnitOfWork unitOfWork) : ITa
         }
 
         var item = found.Task;
+        var assignees = await (
+            from assignee in db.TaskAssignees.AsNoTracking()
+            where assignee.TaskId == item.Id
+            join user in db.Users.AsNoTracking() on assignee.UserId equals user.Id
+            orderby assignee.AssignedAt, user.Id
+            select new { user.Id, user.Username, user.DisplayName, user.AvatarFileId, user.AvatarThumbnailFileId })
+            .ToListAsync(cancellationToken);
         return new TaskDetail(
             item.Id,
             KeyOf(found.Key, item.Number),
@@ -46,6 +53,7 @@ internal sealed class TaskReader(FloweDbContext db, UnitOfWork unitOfWork) : ITa
             new UserSummary(found.Id, found.Username.Value, found.DisplayName.Value),
             item.UpdatedAt,
             item.CompletedAt,
+            [.. assignees.Select(user => MemberReader.PersonOf(user.Id, user.Username, user.DisplayName, user.AvatarFileId, user.AvatarThumbnailFileId))],
             item.Version,
             item.Revision);
     }
@@ -73,6 +81,13 @@ internal sealed class TaskReader(FloweDbContext db, UnitOfWork unitOfWork) : ITa
                 task.Revision,
             })
             .ToListAsync(cancellationToken);
+        var assignees = (await db.TaskAssignees.AsNoTracking()
+                .Where(assignee => db.Tasks.Any(task => task.Id == assignee.TaskId && task.ProjectId == projectId))
+                .OrderBy(assignee => assignee.AssignedAt)
+                .ThenBy(assignee => assignee.UserId)
+                .Select(assignee => new { assignee.TaskId, assignee.UserId })
+                .ToListAsync(cancellationToken))
+            .ToLookup(assignee => assignee.TaskId, assignee => assignee.UserId);
         return
         [
             .. tasks.Select(task => new TaskSummary(
@@ -87,6 +102,7 @@ internal sealed class TaskReader(FloweDbContext db, UnitOfWork unitOfWork) : ITa
                 task.CreatedAt,
                 task.UpdatedAt,
                 task.CompletedAt,
+                [.. assignees[task.Id]],
                 task.Revision)),
         ];
     }

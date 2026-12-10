@@ -21,13 +21,13 @@ internal sealed class BoardReader(FloweDbContext db, UnitOfWork unitOfWork) : IB
                 row.Name,
                 row.Description,
                 row.Color,
-                MemberCount = row.Members.Count,
                 lastChange.ChangedAt,
                 row.Version,
             }).SingleAsync(cancellationToken);
         var columns = await db.Columns.AsNoTracking().Where(column => column.ProjectId == projectId).ToListAsync(cancellationToken);
         var tasks = await TaskReader.ListSummariesAsync(db, projectId, project.Key, cancellationToken);
         var counts = tasks.CountBy(task => task.ColumnId).ToDictionary();
+        var members = await MemberReader.ListMembersAsync(db, projectId, cancellationToken);
 
         return new Board(
             new BoardProject(
@@ -37,11 +37,12 @@ internal sealed class BoardReader(FloweDbContext db, UnitOfWork unitOfWork) : IB
                 project.Description.Value,
                 project.Color.ToContract(),
                 tasks.Count,
-                project.MemberCount,
+                members.Count,
                 project.ChangedAt,
                 project.Version),
             [.. columns.OrderBy(column => column.OrderKey).Select(column => ToBoardColumn(column, counts.GetValueOrDefault(column.Id)))],
             tasks,
+            members,
             []);
     }
 

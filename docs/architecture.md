@@ -172,7 +172,7 @@ flowchart BT
 |---|---|---|
 | Flowe.Domain | BCL only | any other project or package |
 | Flowe.Application | Domain; FluentValidation; Microsoft.Extensions.Logging.Abstractions | EF Core, ASP.NET Core, SignalR, MCP SDK, Identity, Infrastructure |
-| Flowe.Infrastructure | Application, Domain; EF Core, Npgsql, Identity, OpenIddict core and its EF Core stores, ImageSharp, Markdig | Api, Mcp, Web |
+| Flowe.Infrastructure | Application, Domain; EF Core, Npgsql, Identity, OpenIddict core and its EF Core stores, SkiaSharp, Markdig | Api, Mcp, Web |
 | Flowe.Api | Application; ASP.NET Core, SignalR, OpenIddict's ASP.NET Core server and validation integration | Infrastructure, Domain, OpenIddict's EF Core stores |
 | Flowe.Mcp | Application; MCP SDK | Infrastructure, Domain |
 | Flowe.Web | everything | — (contains only wiring) |
@@ -236,7 +236,7 @@ Flowe.Api/
 
 - `FloweDbContext`, entity configurations, migrations, the database roles, repositories and read services. These use EF projections, and raw SQL only where EF can't express a query efficiently, always with parameters (see [Persistence](#8-persistence)).
 - Accounts on ASP.NET Core Identity, the TOTP provider, token hashing, Data Protection, and the OpenIddict stores.
-- File storage on the volume, image re-encoding (ImageSharp), Markdown to plain text (Markdig), user-agent parsing.
+- File storage on the volume, image re-encoding (SkiaSharp), Markdown to plain text (Markdig), user-agent parsing.
 - The job scheduler, the in-memory rate limiter, and the work limiter that caps expensive work (see [Rate limiting](#20-rate-limiting)).
 
 ### Presentation: Flowe.Api and Flowe.Mcp
@@ -289,7 +289,7 @@ Handlers are wrapped in decorators, registered once in the composition root. Fro
 |---|---|---|
 | 1 | Logging | Logs the request name, outcome and duration. Never payloads or secrets. |
 | 2 | Rate limiting | Applies per-user and per-credential limits by cost class (see [Rate limiting](#20-rate-limiting)). It comes before authorization so that failed probing counts too. |
-| 3 | Authorization | Checks the channel against the category, the credential's scope, re-authentication, then the project or system permission (see [Authorization](#6-authorization)). Gives the handler the effective access. For read operations that use a system permission, writes the audit entry before the handler runs, in its own short transaction, so a query that fails is still recorded. |
+| 3 | Authorization | Checks the channel against the category, the credential's scope, the project or system permission, and last re-authentication (see [Authorization](#6-authorization)). Gives the handler the effective access. For read operations that use a system permission, writes the audit entry before the handler runs, in its own short transaction, so a query that fails is still recorded. |
 | 4 | Validation | FluentValidation; reports **every** invalid field (§5.5). |
 | 5 | Transaction | Commands only. Opens the unit of work with a lock timeout. The database transaction starts only when the handler first uses the database, so work that comes before it, such as processing an uploaded image, holds no connection and no lock. Nothing is retried: row locks keep concurrent commands from interfering (see [Concurrency](#9-concurrency)). |
 | 6 | Handler | Locks and loads what it changes, calls domain behaviour, commits. |
@@ -443,11 +443,12 @@ Every personal access token and OAuth connection stores the scope its user chose
 
 ### Re-authentication (§6.4)
 
-- **The session row records `reauthenticated_at`.** Signing in sets it. So does `POST /api/v1/session/reauthenticate` with a 2FA code, or with the password for a user without 2FA.
+- **The session row records `reauthenticated_at`.** Signing in sets it. So does `POST /api/v1/session/reauthenticate` with a 2FA code, or with the password for a user without 2FA. Recovery codes are refused there: they are only for account recovery (§6.5).
 - **The window is 15 minutes.** A request whose policy says `WithReauthentication()` is refused with `auth.reauthentication_required` when the time is older. The web app then asks for the code or password and sends the request again.
 - **Wrong codes and passwords** go through the same throttles as at sign-in (see [Rate limiting](#20-rate-limiting)).
 - **Only browser operations** need it. Everything that needs it is browser-only anyway, so tokens and agents never meet it.
 - **The operations** are those listed in §6.4. In the operation table below they are marked 🔒.
+- **In the web app,** sensitive actions go through `useReauthentication` (`features/auth`), which the app shell provides: on `auth.reauthentication_required` it shows the "Confirm it's you" dialog, naming the action and the signed-in user, sends the password, and repeats the request; Cancel ends the action without a message.
 - **System access** (`AccessProjectContent`, see Resolving project access below) needs it too, but per request, not per operation: whatever the operation's policy says, a request whose project access comes through system access is refused with `auth.reauthentication_required` when the window has passed. The same applies to `JoinProject` under system access. A live connection that has already joined isn't cut off when the window ends; the next HTTP request asks again.
 - **Why invite links:** with a stolen admin session, an invite link would give the attacker an account of their own, which outlives the session and every later password change of the victim.
 - **Why system access:** a stolen Super Admin session could otherwise read every project on the instance.
@@ -473,20 +474,21 @@ Every operation belongs to exactly one category. In the code, each handler's pol
 
 | Area | Operations | Category |
 |---|---|---|
-| Projects | List own projects; get project; create project; check key availability; update name and description | Project and board work |
+| Projects | List own projects; get project; create project; check key availability; update name, description and color | Project and board work |
 | Projects | Transfer ownership 🔒; delete project 🔒 | Destructive and administrative |
 | Board and tasks | Get board; get task; search tasks; list tasks with full content; task history; create, update and move tasks; add and remove tags and assignees; checklist items; add, remove and download attachments; archive, unarchive, archive all | Project and board work |
 | Trash | Delete a task, column or tag (moves it to the trash); list trash; restore | Project and board work. **Until the trash slice, deleting is physical and counts as Destructive and administrative (§8.11).** |
 | Trash | Permanently delete an item; empty the trash | Destructive and administrative |
 | Columns and tags | Create; rename; recolor; configure; reorder | Project and board work |
 | Members | List members; list pending invitations | Project and board work |
-| Members | Invite; change offered role; revoke invitation; change role; remove member | Membership |
+| Members | Search users to invite; invite; change offered role; revoke invitation; change role; remove member | Membership |
 | Own invitations | List pending | Project and board work |
 | Own invitations | Accept; decline; leave a project | Membership |
 | Logs | Project activity log | Project and board work |
-| Personal settings | Get current user; display name; avatar upload and removal; appearance; regional settings; personal sort modes | Personal settings |
+| Personal settings | Get current user; display name; avatar upload and removal; regional settings; personal sort modes | Personal settings |
+| Files | Download a file (an avatar; attachments **[Nice]** with their tasks) | Project and board work |
 | Administration (read) | List and search users; list invites; list all projects; read the audit log | Read-only administration |
-| Administration (write) | Create 🔒 and revoke invite links; registration mode (🔒 when opening registration); global and per-user 2FA requirement (🔒 when turning it off); deactivate 🔒, reactivate and delete 🔒 users; grant and revoke system roles 🔒; reassign project ownership 🔒; delete a project from the admin area 🔒 | Destructive and administrative |
+| Administration (write) | Create 🔒 and revoke invite links; global and per-user 2FA requirement (🔒 when turning it off); deactivate 🔒, reactivate and delete 🔒 users; grant and revoke system roles 🔒; reassign project ownership 🔒; delete a project from the admin area 🔒 | Destructive and administrative |
 | Own credentials | Sign out; re-authenticate; change password; enrol in 2FA 🔒 and disable 2FA; regenerate recovery codes; recovery code count; list sessions; sign out another session 🔒; login history; create 🔒, list and revoke tokens, revoke all tokens; list and revoke connected apps, revoke all connected apps; OAuth consent 🔒; delete own account | Sign-in and credentials |
 | Other users' credentials | Create a reset link 🔒 (optionally signing the user out everywhere at once); reset 2FA 🔒; change username 🔒; sign out everywhere; revoke their tokens | Sign-in and credentials |
 | No actor | System status; setup; sign-in (password and 2FA steps); registration and invite check; completing a password reset; OAuth token and client-registration endpoints | Anonymous |
@@ -502,14 +504,14 @@ Disabling 2FA, regenerating recovery codes, changing the password and deleting o
 
 | Aggregate | Contains | Invariants it protects |
 |---|---|---|
-| `User` | Username, display name, avatar, status, system role, per-user 2FA requirement, preferences (appearance, regional), device stamp, counters of wrong 2FA codes | Username format; status transitions; anonymization. "At least one active Super Admin" spans several users and is enforced by the use case under a lock (see [Authentication](#13-authentication)). |
+| `User` | Username, display name, avatar, status, system role, per-user 2FA requirement, regional preferences, device stamp, counters of wrong 2FA codes | Username format; status transitions; anonymization. "At least one active Super Admin" spans several users and is enforced by the use case under a lock (see [Authentication](#13-authentication)). |
 | `Project` | Name, description, key, color, icon, project tags, members, pending invitations | Project tag names unique (case-insensitive); colors from the tag palette; exactly one Owner; rank rules for invitations, removals and role changes (§7.3); one pending invitation per user; members can't be invited; the Owner can't leave |
 | `Column` | Project, name, color, ordering key, done marker, WIP limit, auto-archive days | Names unique in the project (case-insensitive); at most 100 per project. Exactly one done column per project, created with the project and marked for good: it can't be deleted, stays the last column and is always green (§8.2). `ProjectColumns`, a domain service over all of a project's columns, decides names ("Column N"), the limit and placement. The marker never changes, so no change of it can alter the tasks' "Completed at". Placing columns is checked under the project lock (see [Concurrency](#9-concurrency)); a partial unique index allows one done column per project. |
 | `TaskItem` | Project, number, column, ordering key, title, description and its preview, priority, due date, assignees, tags, checklist items (each with its own `version`), attachments; created, updated, completed and archived metadata | "Completed at" rules (§8.2); archived tasks can't be edited or moved; assignees must hold UpdateTask; checklist and attachment counters |
 | `Tag` | Project, name, color | Color from the palette |
 | `ProjectRole` | Name, rank, permissions | Built-in roles can't change |
 | Credentials | `Session`, `PendingSignIn`, `AccessToken`, `InviteLink`, `ResetLink`, `RecoveryCode`, `OAuthConnection`; tokens and connections with their `CredentialScope` | Single use, expiry, maximum lifetimes, failure counts |
-| `SystemSettings` | Registration mode, global 2FA requirement, audit and activity log retention (copied from the configuration at startup), setup completion time | Setup completes only once; retention periods within their range |
+| `SystemSettings` | Global 2FA requirement, audit and activity log retention (copied from the configuration at startup), setup completion time | Setup completes only once; retention periods within their range |
 | Records | `ActivityLogEntry`, `AuditLogEntry`. They live in Application, next to the recorders that write them from the actor context, because their channel is the actor's. | Append-only |
 | `ColumnSortPreference` | User, column, sort mode | |
 | `ProjectLastChange` | Project, time of the last change (§13.8) | Moves only forwards. Set by the activity log writer, not by use cases ([ADR 0042](adr/0042-project-last-change-time-in-its-own-row.md)). |
@@ -526,7 +528,7 @@ Aggregates are the unit of consistency, but loading a whole aggregate isn't alwa
   - "Archive all" and the auto-archive job;
   - changing a member's role to one that can't be assigned, and removing a member, which both remove the member's assignments.
 
-  Each runs as one SQL statement per table inside the use case's transaction, under the column or project lock (see [Concurrency](#9-concurrency)). Loading up to 5,000 aggregates would take seconds and send 5,000 live messages. The use case raises **one bulk domain event** listing the affected task IDs. From it, the activity log writer inserts one entry per task with a single `INSERT … SELECT`, and the live-update dispatcher sends one message (see [Real-time design](#14-real-time-design)).
+  Each runs as one SQL statement per table inside the use case's transaction, under the column or project lock (see [Concurrency](#9-concurrency)). Loading up to 5,000 aggregates would take seconds and send 5,000 live messages. The use case raises **one bulk domain event** listing the affected tasks. From it, the activity log writer adds one entry per task, which EF Core sends in batched inserts with the commit, and the live-update dispatcher sends one message (see [Real-time design](#14-real-time-design)). Removing a member's assignments, for example, is one `DELETE … RETURNING` of their assignment rows and one `UPDATE` of the affected tasks' "Updated at" and `revision`, under the project's lock.
 - **The rules stay in Domain.** A domain service computes what the set-based change must do, for example which tasks the auto-archive job takes (§8.9). Infrastructure only executes it. Unit tests compare the result with the per-task rules.
 
 ### Task numbers and project keys
@@ -588,7 +590,7 @@ Every text field has a maximum length (§5.5). The limits are constants on Domai
 |---|---|
 | WIP limit | 1–999 |
 | Auto-archive after | 1–365 days |
-| Invite link expiry | 1–30 days, default 7 |
+| Invite link expiry | 1, 3, 7, 14 or 30 days, default 7 |
 | Token expiry | 1–365 days, default 90 |
 | Audit log retention | 30–3,650 days or keep forever, default 180 days |
 | Activity log retention | 30–3,650 days or keep forever, default 365 days |
@@ -624,7 +626,7 @@ The app uses two PostgreSQL roles (§14.3):
 |---|---|---|
 | Superuser (Compose's `POSTGRES_USER`, `postgres`) | Only the database container's first initialization, which creates the owner role and the database. The app never receives its password, and it can sign in only from inside the database container, never over the network ([ADR 0033](adr/0033-development-database-passwords-only-for-local-use.md)). | Everything, including running programs inside the database container |
 | Owner (`FLOWE_DB_USER`, `flowe` by default) | Startup only: migrations, setting up the runtime role, writing the log retention periods. Also the CLI subcommands. | Owns the database and its tables; `CREATEROLE`, so it can create and manage the runtime role. Not a superuser. `pg_trgm` is a trusted extension, so the database owner can install it. |
-| Runtime (`<database>_app`, so `flowe_app` by default) | Serving requests and running background jobs | Read and write data. No DDL, no `TRUNCATE`, no ownership of any table. On the audit log only `SELECT`, `INSERT` and `DELETE`, and the trigger still refuses deleting recent entries. On `system_settings` only `SELECT`, and `UPDATE` of the columns the admin area changes (registration mode, global 2FA requirement, setup completion); no `INSERT` or `DELETE`, and no `UPDATE` of the retention columns. |
+| Runtime (`<database>_app`, so `flowe_app` by default) | Serving requests and running background jobs | Read and write data. No DDL, no `TRUNCATE`, no ownership of any table. On the audit log only `SELECT`, `INSERT` and `DELETE`, and the trigger still refuses deleting recent entries. On `system_settings` only `SELECT`, and `UPDATE` of the columns the admin area changes (global 2FA requirement, setup completion); no `INSERT` or `DELETE`, and no `UPDATE` of the retention columns. |
 
 - **`system_settings` has exactly one row,** enforced by a primary key column with a check constraint that allows only the value 1. The owner creates the row in a migration. The audit trigger reads the retention period from that row, so the runtime role must not be able to delete it, add a second one, or change the period.
 
@@ -663,7 +665,7 @@ Tasks, columns, tags and projects carry two counters; checklist items carry a `v
 
 | Counter | Increases on | Used for |
 |---|---|---|
-| `version` | Field edits only: task title, description, priority, due date; column name, color, WIP limit; tag name, color; project name, description; a checklist item's text | Conflict detection (§9.1). Sent to clients and back. |
+| `version` | Field edits only: task title, description, priority, due date; column name, color, WIP limit; tag name, color; project name, description, color; a checklist item's text | Conflict detection (§9.1). Sent to clients and back. |
 | `revision` | Every change, including moves, list edits, archive, delete and restore | Ordering live updates: clients ignore anything older than what they already have (see [Real-time design](#14-real-time-design)). |
 
 - **Field edits:** a request may carry `version`. The web app always sends it; REST and MCP clients may (§11). The domain compares it with the current value of the locked row. On a mismatch the server returns 409 `concurrency.conflict` with the current state, so the UI can show the other change and offer **Reload** or **Overwrite** (§9.1). Without `version`, the last write wins.
@@ -674,20 +676,21 @@ Tasks, columns, tags and projects carry two counters; checklist items carry a `v
 ### Row locks
 
 - **Only the selected rows are locked.** `SELECT … FOR NO KEY UPDATE` locks exactly the rows it returns; the rest of the table stays free. Plain reads are never blocked, not even on a locked row: PostgreSQL shows them the last committed version. Only another request that wants to lock or change the *same* row waits, for the few milliseconds the first transaction takes. `FOR NO KEY UPDATE` rather than `FOR UPDATE` lets other transactions keep inserting rows that refer to the locked row, such as new tasks in a locked column.
-- **A fixed lock order** prevents deadlocks: user → project → task counter → column → tag → task → last change. A request may skip levels, but never goes back up. Several rows of one level are locked in ID order. The last change row is locked implicitly, by the activity log writer's `UPDATE` just before the commit ([ADR 0042](adr/0042-project-last-change-time-in-its-own-row.md)).
+- **A fixed lock order** prevents deadlocks: user → invite link → project → task counter → column → tag → task → last change. A request may skip levels, but never goes back up. Several rows of one level are locked in ID order. The last change row is locked implicitly, by the activity log writer's `UPDATE` just before the commit ([ADR 0042](adr/0042-project-last-change-time-in-its-own-row.md)).
 - **What each kind of command locks:**
 
   | Command | Locks |
   |---|---|
-  | Membership and role changes, accepting an invitation, leaving, ownership transfer and reassignment | The project row |
+  | Membership and role changes, accepting an invitation, leaving, ownership transfer and reassignment, editing the project settings, deleting the project | The project row. A transfer first locks the new Owner's user row, for the project limit |
   | Creating, renaming, recoloring, reordering and restoring columns; creating, renaming and restoring tags | The project row, because column ordering keys, column and tag names, and the column and tag count limits (see [Domain model](#7-domain-model)) all apply to the whole project; then the changed column's row, so it can't be deleted meanwhile |
   | Assigning a user to a task | The project row with `FOR SHARE`, so membership can't change meanwhile but other assignments can run in parallel; then the task |
-  | Creating and unarchiving a task | The project's task counter row (for task numbers and the task limit), then the column, then the task |
+  | Creating and unarchiving a task | The project's task counter row (for task numbers and the task limit), then the column, then the task. A task created with assignees first locks the project row with `FOR SHARE`, as assigning does |
   | Moving tasks into or out of a column, archiving, deleting and restoring tasks | The affected columns, then the task |
   | Deleting or restoring a column, archive all | The column |
   | Adding a tag to a task | The tag with `FOR SHARE`, so it can't be deleted meanwhile; then the task |
   | Field edits and other list edits on a task | The task |
   | Demoting, deactivating or deleting a Super Admin | The active Super Admin user rows (see [Authentication](#13-authentication)) |
+  | Registering with an invite link; revoking an invite link | The invite link row, so a link is used once even by two registrations at the same moment, and a revocation can't delete it meanwhile. Invite links come right after their creator's user row, which deactivation and role changes will lock before revoking them (step 8) |
   | Completing setup | A transaction-scoped advisory lock (`pg_advisory_xact_lock`), outside the row lock order: setup takes no other lock, and nothing else takes this one. The `system_settings` row has no level of its own. |
   | Creating a project, ownership changes, uploads | The user row of the owner or uploader, for the project limit and the storage quota (see [Domain model](#7-domain-model)) |
 
@@ -697,7 +700,7 @@ Tasks, columns, tags and projects carry two counters; checklist items carry a `v
   - retries: no request is ever repeated with fresh data;
   - a database-generated `revision`: it is incremented in memory on the locked row, so two updates can't produce the same number;
   - collisions of ordering keys: moves into one column are serialized, so two can't compute the same key (see [Ordering algorithm](#10-ordering-algorithm)).
-- **Constraints remain the backstop:** unique indexes on ordering keys and names, and a partial unique index allowing one Owner membership per project. Hitting one of these in a locked path is a bug and fails the request.
+- **Constraints remain the backstop:** unique indexes on ordering keys and names, and an exclusion constraint allowing one Owner membership per project. Hitting one of these in a locked path is a bug and fails the request. The Owner constraint (`ck_project_members_one_owner`, a partial `EXCLUDE` on the project) is deferred to the commit: an ownership transfer changes two membership rows, in whatever order EF Core writes them, and a partial unique index can't wait for the second.
 - **Why this doesn't contradict optimistic editing:** locks are held for the milliseconds of one request, never while a user edits. Pessimistic locking during editing was rejected ([ADR 0007](adr/0007-versions-revisions-and-row-locks.md)).
 - **Lists are separate rows:** tags, assignees, checklist items and attachments. Two users adding different tags both succeed (§9.1).
 
@@ -793,7 +796,8 @@ The design is described in [ADR 0006](adr/0006-domain-events-and-transactional-l
 - **Append-only:** the application has no way to edit entries, and a database trigger rejects every `UPDATE`. The trigger also rejects every `DELETE` except of entries older than the audit log retention period (see Retention below). Until retention arrives with step 8 of the [Delivery plan](#31-delivery-plan), it rejects every `DELETE`. The runtime database role has no `UPDATE` or `TRUNCATE` right on the table and can't disable the trigger (see [Database roles](#database-roles)). There are no foreign keys, so entries survive project deletion and account anonymization unchanged.
 - **What writes entries:**
   - changes, through their domain events;
-  - read operations that use a system permission (listing users, …), through the authorization decorator, before the operation runs and in their own transaction;
+  - read operations that use a system permission (listing users, …), through the authorization decorator, before the operation runs and in their own transaction. Their policy names the action (`AuditedAs`), and the policy registry refuses a system query without one;
+  - the values an action recorded, such as the invite link a registration used, go into the entry's `changes`, in the activity log's format;
   - each HTTP request and each `JoinProject` call under `AccessProjectContent` (one entry each);
   - reading the audit log itself writes nothing (§6.7).
 - **What doesn't:** sign-in attempts that the throttle refuses before checking the password (see [Rate limiting](#20-rate-limiting)). They are counted in the application log instead, so password-guessing bots can't flood the audit log.
@@ -968,16 +972,19 @@ The design is described in [ADR 0013](adr/0013-oauth-authorization-server-for-mc
   - Only the code's hash is kept, in memory. It is compared regardless of letter case, spaces and hyphens. The code uses Crockford's Base32 alphabet, which leaves out letters that are easily confused.
   - After setup, the new Super Admin signs in on the normal sign-in page (§6.2).
 - **Registration** (§6.3): invite-only (the default) or open.
-  - Invite links look like `/register#invite=<token>`, with a 256-bit token stored as a hash. They are single-use and expire after 1–30 days.
-  - When the page opens, it checks whether the invite is still valid (rate-limited per IP). The invite is consumed only when the account is created, in the same transaction.
-  - New users start with the time zone their browser reports.
+  - Invite links look like `/register#invite=<token>`, with a 256-bit token stored as a hash. They are single-use and expire after 1, 3, 7, 14 or 30 days. Revoking one deletes it.
+  - When the page opens, it checks whether the invite is still valid (rate-limited per IP). The invite is consumed only when the account is created, in the same transaction, under a lock on the link's row (see [Concurrency](#9-concurrency)).
+  - Registration needs no usable link while registration is open. A link that can't be used then changes nothing: the account is created without it.
+  - `CreateInviteLink` returns the link built from the public URL (`{FLOWE_PUBLIC_BASE_URL}/register#invite=<token>`); the token exists only in that response.
+  - Any user with ManageInvites may revoke any unused link. A link isn't a user, so the rank rule of §6.7 doesn't apply to it.
+  - New users start with the time zone their browser reports, and the User role.
 - **Reset links** (§6.6): `/reset-password#token=<token>`, valid for 24 hours and single use. Creating a new link invalidates the previous one. The design is described in [ADR 0031](adr/0031-revoking-access-during-a-password-reset.md).
   - **Completing** the reset requires 2FA when it is enabled. It sets the password, then revokes all sessions, tokens and OAuth grants in the same transaction.
   - **Until then,** existing sessions and tokens keep working, because most resets are for a forgotten password.
   - **"Also sign the user out everywhere and revoke their tokens now"** is a checkbox in the dialog that creates the link, unchecked by default, for a suspected compromise. `CreateResetLink` then also runs the sign-out-everywhere domain operation in the same transaction. Both events are audited, and the user's live connections close after the commit.
 - **Why the token is in the `#` part of the link:**
   - Browsers never send the part after `#` to any server. The token therefore can't end up in server logs, reverse-proxy logs or link-preview bots' requests.
-  - The browser loads `/register` normally. The web app reads the token from the address, removes it from the address bar and history, and sends it in the body of the API request.
+  - The browser loads `/register` normally. The web app reads the token from the address and sends it in the body of the API request. The invite token stays in the address bar, so a reload keeps the invitation ([ADR 0044](adr/0044-invite-links-keep-their-token-in-the-address-bar.md)); the reset page removes its token from the address bar and history.
   - The alternatives are compared in [ADR 0029](adr/0029-secret-links-carry-tokens-in-the-url-fragment.md).
 
 ### Deactivation, deletion and the last Super Admin
@@ -1121,6 +1128,8 @@ The design is described in [ADR 0015](adr/0015-rest-api-conventions-and-versioni
 | Rename or recolor a column; move it | `PATCH /api/v1/projects/{project}/columns/{columnId}`; `POST …/columns/{columnId}/move` with `{ after?, before? }` |
 | Add or remove a tag | `PUT/DELETE /api/v1/tasks/{task}/tags/{tagId}` |
 | Accept an invitation | `POST /api/v1/me/invitations/{id}/accept` |
+| Invite a user; change a member's role | `POST /api/v1/projects/{project}/invitations` with `{ userId, role }`; `PATCH /api/v1/projects/{project}/members/{userId}` with `{ role }` |
+| Assign or unassign a member | `PUT/DELETE /api/v1/tasks/{task}/assignees/{userId}` |
 | Admin lists | `GET /api/v1/admin/users`, `GET /api/v1/admin/audit-log` |
 
 ### Partial updates
@@ -1236,25 +1245,26 @@ What remains: an agent with read and write access to a project can still edit an
 
 ## 18. File storage
 
-The design is described in [ADR 0019](adr/0019-file-storage.md).
+The design is described in [ADR 0019](adr/0019-file-storage.md); images are processed with SkiaSharp ([ADR 0045](adr/0045-images-processed-with-skiasharp.md)).
 
-- **Interface:** `IFileStorage` (save, open, delete), implemented on the volume at `/data/files/{kind}/{id}`. A table records each file's kind, detected type, size, hash, uploading user and creation time.
+- **Interface:** `IFileStorage` (save, open, delete, list), implemented on the volume at `/data/files/{kind}/{id}` (`VolumeFileStorage`). A file is written under a temporary name and then renamed, so a crash never leaves half a file under its real name. Outside a container, files go to `FLOWE_FILES_DIRECTORY`, by default the user profile's local application data; the integration tests give each app a directory of its own. The `files` table records each file's kind, detected type, size, SHA-256 hash, uploading user and creation time; a user's avatar is two rows, 256 and 64 pixels, referenced from the user's row.
 - **Uploads are checked by content** (§14.3):
   - The type is detected from the file's first bytes, never from its name or the type the browser claims.
   - Images may have at most 50 megapixels. The dimensions are read *before* decoding, so a tiny file that decodes into a huge image can't exhaust memory.
-  - Only the first frame is decoded (ImageSharp's `MaxFrames = 1`). An animated image with hundreds of frames would otherwise multiply the memory use, and Flowe stores still images only.
+  - Only the first frame is decoded. An animated image with hundreds of frames would otherwise multiply the memory use, and Flowe stores still images only.
   - Images are processed one at a time (configurable, see [Rate limiting](#20-rate-limiting)), which caps memory use at roughly 250 MB above normal.
-  - Images are re-encoded with ImageSharp, which also strips hidden metadata such as GPS location.
+  - Images are re-encoded from their pixels, which leaves out hidden metadata such as GPS location. `IImageProcessor` reads the header first (`Identify`, outside the work limiter), then crops and encodes (`CropAvatar`, inside it); `SkiaImageProcessor` implements it.
   - Attachments count towards the uploader's storage quota (§8.10, see [Domain model](#7-domain-model)).
-  - Avatars are cropped on the server from the original upload and the rectangle the user chose, and stored as WebP at 256 and 64 pixels.
+  - Avatars are cropped on the server from the original upload and the square the user chose, and stored as WebP at 256 and 64 pixels. The square is given in the image's pixels as the browser shows it, turned as its EXIF orientation says, so the server turns the image the same way before cutting it out.
+  - **The upload** is `PUT /api/v1/me/avatar`, a multipart form with `file`, `cropX`, `cropY` and `cropSize`. The endpoint raises the request's body limit to the avatar limit before it reads the form, so a larger upload is cut off while it arrives; refusals are field errors on `file` (`too_large`, `unsupported_type`, `too_many_pixels`) or `crop` (`outside_image`).
 - **Downloads:** `/api/v1/files/{id}`, authorized by what the file belongs to.
   - Avatars: any signed-in user.
   - Attachments **[Nice]**: View permission on the project. If the task is in the trash, also the permission to see it there.
 - **Download headers:**
-  - `X-Content-Type-Options: nosniff`, and `Content-Security-Policy: sandbox`, so a file can never run scripts in Flowe's name;
+  - `X-Content-Type-Options: nosniff`, and `Content-Security-Policy: sandbox; default-src 'none'`, so a file can never run scripts in Flowe's name. The host's security headers choose this policy for paths under `/api/v1/files`, and the pages' policy for everything else;
   - non-images are always downloaded, never displayed (`Content-Disposition: attachment`);
   - file names are cleaned and encoded safely.
-- **Caching:** avatar addresses include a content hash, so they are served with `Cache-Control: private, max-age=31536000, immutable` and browsers can cache them forever. `private` keeps shared caches from storing them, because they still require a signed-in user. Attachments are `no-store`, like the rest of the API.
+- **Caching:** an avatar's address is its file's, and a new avatar is a new file, so the content behind an address never changes. Avatars are served with `Cache-Control: private, max-age=31536000, immutable`, which the API's `no-store` default leaves in place, and browsers can cache them forever. `private` keeps shared caches from storing them, because they still require a signed-in user. Attachments are `no-store`, like the rest of the API.
 - **Consistency:**
   - **Uploads do their file work before the transaction.** The handler first checks the type and the quota without locking, which refuses most bad uploads cheaply. It then processes the image (waiting for the work limiter if needed) and writes the file. Only then does it touch the database: it locks the user row, checks the quota again, and records the file. Image processing therefore never holds a database connection or a lock, and can't run into the 5-second lock timeout.
   - If the second quota check fails or the commit fails, the file is deleted; anything left behind by a crash is an orphan, which a daily job removes.
@@ -1297,7 +1307,7 @@ Counters live in memory, because there is only one app instance (§4.2), and res
 | Token-authenticated requests | Token | 600 per minute | Pipeline |
 | Writes | User, across all channels | 120 at once, refilling at 3 per second | Pipeline |
 | Board loads | User | 60 per minute | Pipeline |
-| Search, My tasks, full task lists | User | 60 per minute | Pipeline |
+| Searches (users to invite, and later task search), My tasks, full task lists | User | 60 per minute | Pipeline |
 | Activity and audit log queries | User | 60 per minute | Pipeline |
 | Uploads | User | 30 per minute | Pipeline |
 | Creating tokens and invites | User | 20 per hour | Pipeline |
@@ -1382,7 +1392,7 @@ This section summarises how Flowe protects itself, organised by threat. Details 
 | Leaked tokens | Recognisable prefix and checksum for secret scanners; stored as hashes; bound to one channel; limited by their scope; never accepted in URLs; required expiry; revocable one by one or all at once |
 | Agents misled by text they read (prompt injection) | Scopes, read-only by default; membership, destructive and credential operations browser-only; write rate limits; trash; activity log (see [Agents](#agents)) |
 | Consent phishing (tricking a user into approving an attacker's OAuth client) | The consent page shows where access will be sent and warns about links from others; re-authentication; optional list of allowed redirect hosts; scope chosen by the user (see [Authentication](#13-authentication)) |
-| Leaked invite and reset links | Token after `#`, so it is never sent to servers; removed from the address bar after use; `Referrer-Policy: no-referrer`; single use; short expiry; never consumed by merely opening the link |
+| Leaked invite and reset links | Token after `#`, so it is never sent to servers; reset tokens removed from the address bar after use; `Referrer-Policy: no-referrer`; single use; short expiry; never consumed by merely opening the link |
 | An attacker still signed in while an admin prepares a reset | "Sign out everywhere now" checkbox when creating the reset link ([ADR 0031](adr/0031-revoking-access-during-a-password-reset.md)) |
 | Covering tracks by deleting audit entries | No edits ever; a database trigger allows deleting only entries past the retention period, and the runtime database role can't bypass it; only the operator can shorten the period, through the server configuration, with a 30-day minimum, and the change is itself audited ([ADR 0030](adr/0030-log-retention.md)) |
 | Hiding entries by changing roles | Ranks are recorded when the entry is written, so a later demotion or promotion doesn't change who sees it ([ADR 0027](adr/0027-audit-log-visibility-and-integrity.md)) |
@@ -1419,6 +1429,7 @@ Supporting rules:
 
 - **The app refuses to start** when the database owner password is the development default from `docker-compose.yml` and the public URL isn't a loopback address. The default is published, so it is good only for trying Flowe on one's own machine ([ADR 0033](adr/0033-development-database-passwords-only-for-local-use.md)). The app doesn't know the superuser password; the superuser can't sign in over the network at all (see [Database roles](#database-roles)).
 - **The app logs a prominent warning** when the public URL is plain HTTP on anything other than `localhost` — cookies and passwords would travel unencrypted.
+- **The app logs a warning** when registration is open (`FLOWE_REGISTRATION=open`): anyone who can reach the server can create an account (§6.3).
 
 While running, it logs a warning, at most once an hour, when a request carries `X-Forwarded-For` but comes from an address outside `FLOWE_TRUSTED_PROXIES`. That almost always means a reverse proxy that isn't configured as trusted, so every user appears to come from the proxy's address and shares its rate limits.
 
@@ -1484,7 +1495,7 @@ web/src/
   - unchanged data keeps the same object identity, so React skips it;
   - the React Compiler adds memoization automatically;
   - a test checks that updating one task re-renders only that card.
-- **Links with tokens** (invite, reset): the page reads the token, removes it from the address bar with `history.replaceState`, and sends it in the request body.
+- **Links with tokens** (invite, reset): the page reads the token and sends it in the request body. The reset page removes its token from the address bar with `history.replaceState`; the registration page keeps the invite token there, so a reload keeps the invitation ([ADR 0044](adr/0044-invite-links-keep-their-token-in-the-address-bar.md)).
 
 ### Board, dragging and animation
 
@@ -1508,6 +1519,9 @@ The tokens follow the Figma design ([ADR 0037](adr/0037-design-tokens-follow-the
 - **Tokens** (colors, spacing, radii, typography, layout, motion, shadows) are defined once in TypeScript (`shared/tokens/tokens.ts`) and turned into CSS variables for the light and dark theme. A small Vite plugin writes them to `tokens.gen.css` whenever Vite starts, like the router plugin writes its route tree; the file is committed and compared in CI. A static file works under the Content Security Policy, which allows no styles injected at runtime.
 - **Semantic names, taken from the design's variables:** `--color-text`, `--color-text-muted`, `--color-surface`, `--color-surface-raised`, `--color-line`, `--color-border`, `--color-primary` (with hover, pressed, soft and on-primary), `--color-favorite` and so on. Components use only these variables, never a color of their own, so a theme is nothing but a second set of values.
 - **Themes:** the design's color variables have a Light and a Dark mode, and `tokens.ts` copies both ([ADR 0038](adr/0038-dark-theme-in-the-figma-design.md)); the dark values keep the light theme's contrast relationships. The dark theme applies when the system asks for it, unless the root element says `data-theme="light"`, and whenever it says `data-theme="dark"`; the Appearance setting (§13.3) overrides the system by setting that attribute.
+- **Appearance on the root element** (§13.3): the appearance belongs to the device and never reaches the server. `applyAppearance` in `shared/lib/appearance.ts` keeps it in `localStorage` and sets `data-theme`, `data-density="compact"` and `data-reduce-motion` (`on` or `off`), leaving out each one that follows the system; `useAppearance` gives components the current one. `main.tsx` restores it before the first render, so every page, signed in or not, paints in it from the start.
+- **Reduced motion** follows the user's setting when it is On or Off, otherwise the system's. `global.css` shortens every animation and transition under `data-reduce-motion="on"`, or under the system's `prefers-reduced-motion: reduce` unless the setting is Off; components rely on that rule rather than repeating it. Code that animates asks `prefersReducedMotion()` or, in components, `usePrefersReducedMotion()` (smooth scrolling, the drag swing).
+- **Compact density** tightens the task card's padding and gaps and clamps its preview to one line (`TaskCard.module.css`, under `data-density="compact"`); columns measure their cards, so their layout follows.
 - **The accent palette** (blue, violet, teal, green, amber, rose, slate), each a soft fill and a strong text color of the same hue, solid per theme (§8.6). Project tags, task tags, project icons and initials avatars use it; a component picks an accent with one class (`shared/ui/accents.module.css`), which sets `--accent-soft` and `--accent-strong`. Due dates use it too: amber when due within 24 hours, rose when overdue.
 - **The priority palette** is separate, so a priority never looks like a tag (§8.3): `--priority-low`, `-normal`, `-high` and `-critical`, plus `--priority-empty` for the bars a level leaves unfilled, with the design's light and dark values. `shared/ui/PriorityIcon.tsx` draws signal bars (one for Low, two for Normal, three for High) and a red badge with "!" for Critical, named by the level for screen readers and as its tooltip. The contrast test holds each level to 3:1 on every background a card or the task dialog puts it on.
 - **A contrast test** computes WCAG contrast in both themes and fails below 4.5:1 for text (on every background it is used on, and each accent's strong color on its soft fill) and below 3:1 for control borders, the focus ring and meaningful icons.
@@ -1516,7 +1530,8 @@ The tokens follow the Figma design ([ADR 0037](adr/0037-design-tokens-follow-the
 
 ### Home page and card layout
 
-- **The home page** (§13.8) is `features/projects/HomeView.tsx`, which gets all of its data as props, and `HomePage.tsx`, which supplies it from the API: the user's projects, loaded before the page opens, and "New project", which opens the creation dialog (`CreateProjectDialog.tsx`). On phones its Cancel and Create are in the sheet's header, as in the task dialogs, through `Dialog`'s `sheetAction`, with an error below the header (`sheetNotice`). Parts whose features come later get no data and stay hidden or disabled: invitations, recent projects, favorites and the tasks due this week. The view's tests use the made-up projects and invitations of `fixtures.ts`.
+- **The home page** (§13.8) is `features/projects/HomeView.tsx`, which gets all of its data as props, and `HomePage.tsx`, which supplies it from the API: the user's projects and pending invitations, loaded before the page opens, Accept and Decline, the options menu of each project with Project details, Project settings (with the permission the summary lists) and "Leave project" for projects they don't own, whose dialogs open over the home page, and "New project", which opens the creation dialog (`CreateProjectDialog.tsx`). On phones its Cancel and Create are in the sheet's header, as in the task dialogs, through `Dialog`'s `sheetAction`, with an error below the header (`sheetNotice`). Parts whose features come later get no data and stay hidden or disabled: recent projects, favorites, and the tasks due this week. The view's tests use the made-up projects and invitations of `fixtures.ts`.
+- **The navigation menu** (§13.2) is `features/projects/NavigationMenu.tsx`, a panel inside the header, below its bottom border, that reaches to the bottom of the window; `AppShell` owns its menu button and whether it is open. It is not a React Aria `Modal`, which makes everything outside it inert, the menu button included, while the menu button must close the panel again. Instead the shell makes the page and the footer inert while the panel is open, keeps the header in view on phones, and the panel closes on Escape and on a click outside itself and the menu button, returning focus to the menu button when it was inside. The panel is made the first time it opens, so pages that never open it don't load its projects; the filter starts empty each time. Its lists use `listMenuInvitations` and `listMenuProjects` of `projectList.ts`, which match the filter text like the home page's filter field. Pending invitations come first, with Decline and Accept; the shell loads them on every page, for their count on the menu button. Parts whose features come later stay hidden or disabled: My tasks is hidden, the stars disabled.
 - **The creation dialog** generates the project key from the name while the user types, checking it after a pause of 400 ms so the checks stay within their limit, and sends no key unless the user typed one, so the server takes the next free key if the one shown was taken meanwhile (§7.1).
 - **Card widths** come from container queries on the page's content: one column below two minimum card widths, then two, three and at most four, each card between 16.25 rem and 27.5 rem wide, so four cards fill the widest content. The rows that scroll sideways use the same width, so their cards line up with the grid; on phones, a row's card leaves room for the next one to peek in.
 - **Sideways rows** (`features/projects/CardRow.tsx`, the pattern for every row of cards that scrolls sideways, §13.1) reach into the page margin and pad themselves by the same amount, so their cards scroll to the window's edge while the first one lines up with the page. They snap cards to the start and contain their overscroll, so a sideways swipe never moves the page.
@@ -1533,7 +1548,20 @@ The tokens follow the Figma design ([ADR 0037](adr/0037-design-tokens-follow-the
 - **Tasks on the board:** the board query holds every task's summary (§14.5); each column lists its cards in manual order, sorted by ordering key like the columns, in a list that scrolls on its own below "New task" (every column but the done column, with CreateTask, §8.1). A card (`TaskCard.tsx`) is one control, a `role="button"` element opened by a click or Enter; its top part shows the priority, the task key and "Edited …", or "Completed …" in the done column, whose cards are compact (§8.3). The board renews its idea of the current time every minute, so these times and the due-date highlights stay current.
 - **Moving tasks:** with UpdateTask, the whole card is the drag source (see [Board, dragging and animation](#board-dragging-and-animation)); without it, a card only opens, and isn't announced as draggable. A drop is saved with `POST /tasks/{task}/move` and shown at once: the cached task gets a key between its new neighbours', computed with the TypeScript port of the ordering keys in `shared/lib/orderKeys.ts`, and "Completed at" and "Updated at" as the server will set them. The moves of one board are one mutation scope, so they reach the server in the order they were made. An answer replaces the cached task only if no later move of the same task is waiting; if the server placed it elsewhere than shown, as after a rebalance, the board is loaded again. A refused move puts the task back and says why, with Reload when its column or the task is gone.
 - **Moving columns:** with ManageColumns, a column's header is dragged with the mouse or a long press; presses on the header's controls stay with them. The column stays in place, dimmed, while a copy of its header follows the pointer and a bar in the gap shows where it would land; the done column's header isn't draggable, and no place lies after it. The drop is saved like "Move left" and "Move right", which remain the keyboard's way (§13.6).
-- **Hidden until their steps:** members, Invite and the options menu (step 4), favorites and sorting (step 5, the star is disabled), presence and "Live" (step 6), and filters (step 10).
+- **Members:** the header shows the members' avatars, which open the Members dialog, "Invite" (ManageMembers), which opens it on its invite step, and the options menu (`ProjectOptionsMenu`, shared with the project card) with "Leave project" for every member but the Owner. Cards show their assignees' avatars from the board query's members, which `BoardMembersProvider` hands to every card, the dragged one included.
+- **Hidden until their steps:** favorites and sorting (step 5, the star is disabled), presence and "Live" (step 6), and filters (step 10).
+
+### Members dialog
+
+- **Where it lives:** `features/projects/MembersDialog.tsx`, with its queries and mutations in `membersApi.ts`; the board opens it and refreshes its query after every change. It lists the members, and with ManageMembers the pending invitations, each loaded with its own query; the user's own role, from the members, decides whose role they may change and which roles they may give (§7.3). A role is a menu on desktops and a sheet at the bottom on phones; the removal is its last item.
+- **Confirmations** (§8.11) use `ConfirmDialog`: removing a member, making one a role that can't be assigned, revoking an invitation and leaving a project (`LeaveProjectDialog`, used by the board and the home page).
+- **Inviting** replaces the list with the invite step in the same dialog: a search field, whose text is sent once typing pauses for 250 ms, the results as a single-choice list in which members and invited users are disabled, the role (Viewer unless changed) and "Send invitation", which returns to the list.
+
+### Project details and settings
+
+- **Where they live:** `features/projects/ProjectDetailsDialog.tsx` and `ProjectSettingsDialog.tsx`, with `TransferOwnershipDialog.tsx` and `DeleteProjectDialog.tsx`; both load the project with `GET /projects/{project}` (`projectDetailsQuery`), which carries the user's permissions. On the board they open at `?details` and `?settings` (§7.1): the router writes a parameter without a value without its `=` (`stringifySearch` in `app/router.ts`). The project card opens them over the home page, whose project summaries carry the user's permissions for the options menu.
+- **Opening them on the board:** the project's name in the header is the button that opens Project details; its target stretches over the icon, which sits in a grid cell of its own, so icon and name are one control (§8.1). The options menu offers Project details, and Project settings to users who may open them (`canOpenSettings`: ManageProject until step 5 adds the task tags, and ManageTags with them).
+- **Settings:** sections are React Aria `Tabs`, a vertical list on desktops and a row on phones. General saves only the fields that changed, with the `version` it was opened on; a `concurrency.conflict` offers Reload, which drops the edits. A successful save closes the settings and opens Project details (`onSaved`): on the board by replacing `?settings` with `?details`, on the home page in place. While General has unsaved changes, Esc and a click beside the dialog don't close it. The Danger zone opens the transfer, which picks among the other members, and the deletion, which waits for the project's name; both go through `useReauthentication`. After a transfer the dialog closes and the board reloads; after a deletion the page returns home.
 
 ### Task dialogs
 
@@ -1541,8 +1569,26 @@ The tokens follow the Figma design ([ADR 0037](adr/0037-design-tokens-follow-the
 - **The address:** the route `/p/{key}` takes `?task=WEB-42` as a search parameter, and `BoardPage` opens the task detail dialog for it; a card adds the parameter, and closing removes it (§8.3). The dialog loads the full task with its own query, `['task', key]`.
 - **Unsaved changes:** closing the dialog removes the parameter, so every way of leaving it, its close button, Esc, a click beside it and the browser's back button, is a navigation. TanStack Router's `useBlocker` holds it while the form differs from the task it was opened on, and the "Discard" or "Keep editing" dialog then lets it go on or cancels it; the browser's own prompt covers closing the tab. The create-task dialog, which has no parameter, asks the same way when closed or when the board is left with anything entered.
 - **Saving:** edit mode sends only the fields that changed, with the `version` the form was opened on. A `concurrency.conflict` keeps the form and offers Reload, which loads the task again and drops the edits; until step 5 offers Overwrite, the user's changes are never sent over someone else's (§9.1).
+- **Assignees** (`AssigneesField.tsx`) change in place in both modes of the detail dialog, and are part of the create-task dialog's form, saved with "Create". The picker offers the board's members whose role can be assigned and toggles: choosing an assignee unassigns them. On phones the assignees are one line of avatars that opens a sheet, and the picker is a sheet too.
+- **Undo for removals** ([ADR 0041](adr/0041-client-side-undo-for-removing-task-list-items.md)): a removal goes into the pending removals of `shared/lib/pendingRemovals.ts`, a Zustand store, and the dialog and the card leave the item out while it waits. `UndoPopups`, which the board page renders, shows a popup per removal with a line that shrinks over 5 seconds and pauses while the popup is hovered or focused; the popups are marked as React Aria's top layer, so they stay usable above an open dialog. The board page sends what is pending when it is left, signing out sends it first, and `pagehide` sends it with `keepalive`. A removal on its way keeps its item hidden until the answer updates the caches. Choosing the item again in its picker while its popup shows takes the removal back, as "Undo" does, without a request (`takeBackRemoval`); once the removal is on its way, the item is added again after its answer.
 - **Times:** the server writes timestamps in the user's stored time zone with its offset (see [Time and time zones](#21-time-and-time-zones)), so the part before the offset is the user's clock, whatever zone the browser is in. The web app reads that part with `@internationalized/date` for display and for the date picker, and sends a due date back without an offset, which the server reads in the user's zone. Picking a date preselects 23:59 (§14.4).
 - **Phones:** both dialogs are full-screen sheets. The properties form a card between the title and the description, and in edit mode Cancel and Save, or Cancel and Create, move into the sheet's header (§8.3). The "Discard changes?" question is a sheet at the bottom of the screen (`Dialog`'s `phoneSheet="bottom"`), which takes focus from the field typed in so that the keyboard closes (§13.5).
+
+### Admin area and registration
+
+- **The admin area** (§6.8) is `features/admin`, at `/admin`, which opens its first section; until step 8 that is Invites, at `/admin/invites`. The user menu offers it to users with a system permission, from the current session's `systemPermissions`, and each route checks the permission of its section before it loads; the server checks again (§5.2). Desktops list the sections on the left; with a single section, phones show none.
+- **Invites:** tables on desktops, a card per link on phones. Creating a link is a dialog in two steps: the expiry, then the link to copy, shown once; while it is shown, Esc and a click beside the dialog don't close it.
+- **Registration** (`features/auth/RegisterPage.tsx`, at `/register`): the page reads the token from `#invite=`, leaves it in the address bar so a reload keeps the invitation ([ADR 0044](adr/0044-invite-links-keep-their-token-in-the-address-bar.md)), and checks it. The system status's `registration` decides what a visitor without a usable link sees: the form while registration is open, otherwise "Registration is by invitation only". The sign-in page offers "Create account" only while registration is open.
+
+### Settings
+
+- **The settings page** (§13.3) is `features/settings`, at `/settings`, which opens Profile (`/settings/profile`); Appearance and Regional follow, and Security, Access tokens and Account join with the features they hold. The user menu offers it. Desktops list the sections on the left; phones show them as a row of tabs above the open one.
+- **The session is the source:** the current session's user carries the avatar and the regional preferences, and every change answers with the user as they are now (`CurrentUser`), which replaces the session's cached copy. The header's avatar and name and the formats of every date follow at once.
+- **Profile:** the avatar and the Name card. "Upload image" (or "Change avatar") opens the file chooser, then "Crop your avatar", a dialog with `react-easy-crop` under a round window and a zoom slider; "Save avatar" sends the original file and the square, in the image's own pixels, rounded and kept inside the image (`squareWithin`). The server's reason for a refused image shows in the dialog. "Remove" brings back the initials. The display name is saved with Save; the username is a locked, read-only field.
+- **Appearance and Regional** apply each choice at once, without a Save button. Appearance only changes this browser's copy (`applyAppearance`). A regional change goes into the cached session before the request (`useUpdatePreferences`), goes back with a message if the server refuses it, and the changes reach the server in the order they were made. The time zone is a searchable combo box of the browser's IANA zones with their current offsets (`timeZones.ts`), which the server checks against its own database; the example shows the user's formats on the design's sample day.
+- **Dates and times everywhere** follow the regional settings. The app shell provides them through `RegionalSettingsProvider` (`shared/lib/regional.tsx`); `formatDateTime` and `formatDate` take them, and leave out the year within the current year on the user's clock (§13.3). The date picker (`DateTimeField`) orders its parts by the date format (through an English locale with the same order), uses the user's clock and starts its weeks on their first day.
+- **Starting values:** setup and registration send the browser's time zone and, from its language, the date format, the clock and the first day of the week (`browserRegion.ts`), which the server stores; missing ones take the server's defaults. The first day of the week is Monday or Sunday, so a language that starts weeks on another day sends none.
+- **Avatars** (`shared/ui/Avatar.tsx`) show the 64-pixel file in small places and the 256-pixel one elsewhere, from `/api/v1/files/{id}`, and the initials without an avatar.
 
 ### Accessibility and phones
 
@@ -1574,7 +1620,7 @@ All versions are pinned exactly, with lock files for NuGet and npm. Dependabot p
 | MCP | ModelContextProtocol.AspNetCore | Required (§4.1) |
 | Validation | FluentValidation | Validation belongs in Application; reports all errors at once |
 | Decorators and scanning | Scrutor | Registers the pipeline decorators and handlers |
-| Images | SixLabors.ImageSharp | Pure .NET, no native libraries; re-encodes JPEG, PNG and WebP |
+| Images | SkiaSharp, with SkiaSharp.NativeAssets.Linux.NoDependencies | Reads image headers without decoding, decodes JPEG, PNG and WebP, encodes WebP; MIT, no license key to build ([ADR 0045](adr/0045-images-processed-with-skiasharp.md)) |
 | Markdown to plain text | Markdig | Card previews (§8.3) |
 | Device names | MyCSharp.HttpUserAgentParser | "Firefox on Windows" in the session list |
 | Password strength | zxcvbn-core | Offline estimate of how easy a password is to guess ([ADR 0036](adr/0036-password-strength-estimated-with-zxcvbn.md)); the only .NET port of zxcvbn in wide use |
@@ -1665,6 +1711,8 @@ The design is described in [ADR 0024](adr/0024-testing-strategy.md).
   1. **The rules, as small tables.** The expected outcome is a pure function of the operation's declaration and the actor: category × channel (§6.10, 8 categories × 5 channels: browser, REST API token, MCP token, OAuth, System), permission × project role (§7.2, 40 rows), system permission × system role (§6.7), plus the rules for 2FA enrolment, scopes, re-authentication, rank and system access. The tables are copied from the requirements by hand, and the production decision function (`AuthorizationRules`) is tested exhaustively against them.
   2. **What each operation declares.** One hand-written row per operation: kind, category, permission, query or command, re-authentication. This is the operation table of [Authorization](#6-authorization) in test form. A test compares it with the policies in the code, and reviewers compare it with the document. A new operation without a row fails the build.
   3. **The wiring, generated.** For every operation, every actor and every channel, the expected outcome is computed from layers 1 and 2, and the request is sent through REST, MCP or both. Each operation has one hand-written factory that builds a valid request; allowed changes run against objects created for that case. This proves the policies are actually enforced at every entry point.
+
+  The tables of layers 1 and 2 are source files in `tests/shared/Authorization`, compiled into the Application, Domain and integration test projects, so all three layers read the same hand-written rows. Layer 3 is `AuthorizationMatrixTests` in the integration tests: each case gets a session of its own, written straight into the database, with a re-authentication that is recent or an hour old.
 
   Handwritten integration tests cover what doesn't fit a table: ranks among members, the Owner rules, trash visibility, assignability, and the mandatory cases of §14.2:
   - System Admins and Super Admins without 2FA are refused every system permission, on every channel.
@@ -1764,7 +1812,8 @@ Environment variables, documented in `.env.example`:
 | Compose and network | HTTP bind address (`FLOWE_HTTP_BIND`) and port (`FLOWE_HTTP_PORT`); the Compose files (`COMPOSE_FILE`, which adds `docker-compose.https.yml` for HTTPS); domain for Caddy (`FLOWE_DOMAIN`); trusted proxies (`FLOWE_TRUSTED_PROXIES`: addresses or networks, separated by commas, empty by default) |
 | Database | host (`FLOWE_DB_HOST`, default `db`), port (`FLOWE_DB_PORT`, default 5432), database name (`FLOWE_DB_NAME`, default `flowe`), owner role and its password (`FLOWE_DB_USER`, default `flowe`, and `FLOWE_DB_PASSWORD`, given to the app and to the database container's first initialization); superuser password (`FLOWE_DB_SUPERUSER_PASSWORD`, given only to the database container). The defaults point at Compose's `db` service; the others let Flowe use a PostgreSQL server of its operator's. |
 | OAuth | allowed redirect hosts (`FLOWE_OAUTH_ALLOWED_REDIRECT_HOSTS`, empty by default) |
-| Limits and logging | upload size limits; storage quota per user (`FLOWE_STORAGE_QUOTA_PER_USER_MB`, default 2048); projects owned per user (`FLOWE_MAX_OWNED_PROJECTS_PER_USER`, default 100); tasks per project (`FLOWE_MAX_TASKS_PER_PROJECT`, default 10,000); rate-limit overrides (`FLOWE_RATE_LIMIT_ANONYMOUS_PER_MINUTE`, default 10; `FLOWE_RATE_LIMIT_WRITES_BURST`, default 120; `FLOWE_RATE_LIMIT_WRITES_PER_SECOND`, default 3; `FLOWE_RATE_LIMIT_BOARD_LOADS_PER_MINUTE`, default 60; `FLOWE_RATE_LIMIT_PROJECT_KEY_CHECKS_PER_MINUTE`, default 30; `FLOWE_RATE_LIMIT_PROJECT_KEY_CHECKS_PER_DAY`, default 300; the others join with their operations); work-limiter overrides (`FLOWE_WORK_LIMIT_PASSWORD_HASHING`, default the number of CPU cores; `FLOWE_WORK_QUEUE_PASSWORD_HASHING`, default 50); audit and activity log retention; log level (`FLOWE_LOG_LEVEL`, default `Information`); log format (`FLOWE_LOG_FORMAT`, `json` or `text`, default `json`) |
+| Limits and logging | upload size limits (`FLOWE_MAX_AVATAR_SIZE_MB`, default 5); storage quota per user (`FLOWE_STORAGE_QUOTA_PER_USER_MB`, default 2048); projects owned per user (`FLOWE_MAX_OWNED_PROJECTS_PER_USER`, default 100); tasks per project (`FLOWE_MAX_TASKS_PER_PROJECT`, default 10,000); rate-limit overrides (`FLOWE_RATE_LIMIT_ANONYMOUS_PER_MINUTE`, default 10; `FLOWE_RATE_LIMIT_WRITES_BURST`, default 120; `FLOWE_RATE_LIMIT_WRITES_PER_SECOND`, default 3; `FLOWE_RATE_LIMIT_BOARD_LOADS_PER_MINUTE`, default 60; `FLOWE_RATE_LIMIT_PROJECT_KEY_CHECKS_PER_MINUTE`, default 30; `FLOWE_RATE_LIMIT_PROJECT_KEY_CHECKS_PER_DAY`, default 300; `FLOWE_RATE_LIMIT_CREDENTIAL_CREATIONS_PER_HOUR`, default 20; `FLOWE_RATE_LIMIT_UPLOADS_PER_MINUTE`, default 30; `FLOWE_RATE_LIMIT_SEARCHES_PER_MINUTE`, default 60; the others join with their operations); work-limiter overrides (`FLOWE_WORK_LIMIT_PASSWORD_HASHING`, default the number of CPU cores; `FLOWE_WORK_QUEUE_PASSWORD_HASHING`, default 50; `FLOWE_WORK_LIMIT_IMAGE_PROCESSING`, default 1; `FLOWE_WORK_QUEUE_IMAGE_PROCESSING`, default 10); audit and activity log retention; log level (`FLOWE_LOG_LEVEL`, default `Information`); log format (`FLOWE_LOG_FORMAT`, `json` or `text`, default `json`) |
+| Registration | the registration mode (`FLOWE_REGISTRATION`: `invite-only` or `open`, default `invite-only`; §6.3); any other value stops the app at startup with an error that names the setting |
 | Passwords | the zxcvbn score a new password needs (`FLOWE_PASSWORD_MIN_STRENGTH`: 2, 3 or 4, default 3; [ADR 0036](adr/0036-password-strength-estimated-with-zxcvbn.md)) |
 | AGPL | the source code URL (`FLOWE_SOURCE_URL`, see below) |
 
@@ -1772,7 +1821,7 @@ Environment variables, documented in `.env.example`:
 
 The AGPL license requires offering the source code to everyone who uses Flowe over the network.
 
-- **Where the link appears:** the user menu, and the footer of every page, signed in or not, show a **Source code** link (§13.2).
+- **Where the link appears:** the footer of every page, signed in or not, shows a **Source code** link (§13.2).
 - **The footer's other links** point into the same source: "What's new" to `CHANGELOG.md` and "Documentation" to `docs`, appended to the source code URL. The footer also shows the running version, without the commit. `GET /api/v1/system/status`, which needs no sign-in, returns all four (`ISourceCodeLink`). The version is no secret: the Source code link already names the exact commit.
 - **Default target:** the public repository (`RepositoryUrl` in `Directory.Build.props`), at the exact commit the image was built from. The .NET SDK reads the commit from the repository's `.git` directory and records it in the app's version information, as it does for every build with Source Link. The `.git` directory is copied into the backend build stage only, never into the runtime image. Without it (for example, a build from a source archive), the link points to the repository's release tag for the app's version, and the app logs a warning.
 - **Modified installations** must point the link to their own source through `FLOWE_SOURCE_URL`.
@@ -1874,7 +1923,7 @@ The plan follows §16.3, with two additions marked ➕.
 | 1 | Architecture | This document and the ADRs, reviewed and accepted |
 | 2 | Skeleton | See the list below |
 | 3 | First demo | §16.2, including the home page with all projects and the project color (§13.8). Columns and tasks with ordering keys, versions and revisions from the start. The server checks `version` and answers a stale edit with `concurrency.conflict`; until step 5 adds the choice between Reload and Overwrite (§9.1), the web app says the item was changed by someone else and offers Reload. Deleting is physical (§8.11). |
-| 4 | Teams | As in §16.3, including the authorization pieces it needs: system roles with ManageInvites and ManageSettings, and re-authentication with the password (§6.4), which creating invite links, transferring ownership and deleting projects require. Step 8 adds 2FA codes as a way to re-authenticate and the remaining system permissions. File storage arrives with avatars in the profile settings, which member lists need. |
+| 4 | Teams | As in §16.3, including the authorization pieces it needs: system roles with ManageInvites, and re-authentication with the password (§6.4), which creating invite links, transferring ownership and deleting projects require. Step 8 adds 2FA codes as a way to re-authenticate and the remaining system permissions, ManageSettings and the admin area's Settings section with them. File storage arrives with avatars in the profile settings, which member lists need. The settings page (§13.3) starts with its Profile, Appearance and Regional sections; the other sections arrive with the features they hold. |
 | 5 | Full board | As in §16.3, including the trash (soft delete becomes visible) and the activity log viewer |
 | 6 | Live | Hub, messages, cache updates, glide animations, popups, presence |
 | 7 | Tokens and MCP | Tokens with scopes, channel rules, the MCP server and tools for every existing feature. From here on, every slice includes its MCP tools (§16.1). |
@@ -1897,7 +1946,7 @@ The skeleton (increment 2) contains:
 
 The transport protections of [Security](#22-security) and [Deployment and operations](#28-deployment-and-operations) — forwarded headers believed only from the proxies in `FLOWE_TRUSTED_PROXIES`, the HTTPS redirect, HSTS and host-name filtering — complete the skeleton as a task of their own, together with Caddy's move into `docker-compose.https.yml` ([ADR 0040](adr/0040-transport-protections-behind-a-trusted-proxy.md)). They depend on each other: behind Caddy, an HTTPS redirect without trusted forwarded headers would loop, and Compose has to give the proxy an address the app can trust.
 
-The generated wiring tests of the authorization (layer 3 in [Testing strategy](#25-testing-strategy)) need more than one channel and system role to vary; they arrive with the second system role in step 4. The skeleton has the rule tables (layer 1) and the declaration table (layer 2).
+The generated wiring tests of the authorization (layer 3 in [Testing strategy](#25-testing-strategy)) need more than one channel and system role to vary. The skeleton has the rule tables (layer 1) and the declaration table (layer 2); the wiring tests arrive with the second system role in step 4, and vary the channel once tokens arrive in step 7.
 
 ---
 

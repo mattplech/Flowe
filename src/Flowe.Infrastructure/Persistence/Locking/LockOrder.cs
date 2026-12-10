@@ -17,7 +17,7 @@ public sealed class LockOrder
         {
             throw new InvalidOperationException(
                 $"A {level} lock was requested after a {deepest} lock. Locks are taken in the order "
-                + "user → project → task counter → column → tag → task (ADR 0007).");
+                + "user → invite link → project → task counter → column → tag → task (ADR 0007).");
         }
 
         _deepest = level;

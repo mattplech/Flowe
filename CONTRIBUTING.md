@@ -61,12 +61,12 @@ npm run build
 
 ### End-to-end tests
 
-The Playwright tests run against the app as Compose builds it from source. Every browser signs in from the same address, so the per-IP limit on signing in is raised for them.
+The Playwright tests run against the app as Compose builds it from source. Every browser signs in from the same address, so the per-IP limit on signing in is raised for them, and every browser creates invite links as the same Super Admin, so the hourly limit on creating them is raised too.
 
 Linux:
 
 ```sh
-export FLOWE_RATE_LIMIT_ANONYMOUS_PER_MINUTE=1000 FLOWE_LOG_FORMAT=json
+export FLOWE_RATE_LIMIT_ANONYMOUS_PER_MINUTE=1000 FLOWE_RATE_LIMIT_CREDENTIAL_CREATIONS_PER_HOUR=1000 FLOWE_LOG_FORMAT=json
 docker compose up --detach --build --wait
 cd web
 npx playwright install    # once, to download the browsers
@@ -78,7 +78,7 @@ docker compose down --volumes
 Windows:
 
 ```bat
-set "FLOWE_RATE_LIMIT_ANONYMOUS_PER_MINUTE=1000" && set "FLOWE_LOG_FORMAT=json"
+set "FLOWE_RATE_LIMIT_ANONYMOUS_PER_MINUTE=1000" && set "FLOWE_RATE_LIMIT_CREDENTIAL_CREATIONS_PER_HOUR=1000" && set "FLOWE_LOG_FORMAT=json"
 docker compose up --detach --build --wait
 cd web
 npx playwright install

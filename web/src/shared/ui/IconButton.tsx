@@ -7,6 +7,7 @@ import {
   type ButtonProps as AriaButtonProps,
   type ToggleButtonProps,
 } from 'react-aria-components';
+import type { Ref } from 'react';
 import styles from './IconButton.module.css';
 
 interface Shape {
@@ -17,7 +18,11 @@ interface Shape {
   className?: string | undefined;
 }
 
-export type IconButtonProps = Omit<AriaButtonProps, 'className'> & Shape;
+export type IconButtonProps = Omit<AriaButtonProps, 'className'> &
+  Shape & {
+    /** The button element, for whoever needs to focus it or tell it apart. */
+    ref?: Ref<HTMLButtonElement> | undefined;
+  };
 
 /**
  * A button that shows only an icon. On touch screens its target grows to 44 px without changing

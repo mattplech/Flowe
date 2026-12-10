@@ -43,6 +43,20 @@ public interface ITaskRepository
     /// </summary>
     Task<IReadOnlyList<TaskItem>> GetColumnForRebalanceAsync(Guid projectId, Guid columnId, CancellationToken cancellationToken);
 
+    /// <summary>Locks and loads a task of the project with its assignees, for changing them.</summary>
+    Task<TaskItem?> GetWithAssigneesAsync(Guid projectId, TaskLocator task, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Removes every assignment of the user in the project in one statement, and marks the tasks
+    /// changed (architecture: Hot paths and bulk changes). The project's row is locked already.
+    /// </summary>
+    /// <returns>The tasks the user was unassigned from, with their numbers.</returns>
+    Task<IReadOnlyList<(Guid TaskId, long Number)>> UnassignEverywhereAsync(
+        Guid projectId,
+        Guid userId,
+        DateTimeOffset now,
+        CancellationToken cancellationToken);
+
     void Add(TaskItem task);
 
     void Remove(TaskItem task);

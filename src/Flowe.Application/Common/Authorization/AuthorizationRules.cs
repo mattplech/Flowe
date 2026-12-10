@@ -3,6 +3,8 @@
 using Flowe.Application.Common.Actors;
 using Flowe.Application.Common.Results;
 using Flowe.Domain.Projects;
+using Flowe.Domain.Sessions;
+using Flowe.Domain.Users;
 
 namespace Flowe.Application.Common.Authorization;
 
@@ -28,7 +30,7 @@ public static class AuthorizationRules
             return Errors.SetupRequired;
         }
 
-        if ((kind == AuthorizationKind.User || kind == AuthorizationKind.Project) && actor?.UserId is null)
+        if (kind.NeedsUser && actor?.UserId is null)
         {
             return Errors.Unauthenticated;
         }
@@ -52,4 +54,26 @@ public static class AuthorizationRules
             : access.Has(permission) ? null
             : Errors.Forbidden;
     }
+
+    /// <summary>
+    /// The second half of a system request's check: the actor's effective system permissions must
+    /// include the policy's (requirements §6.7), otherwise the request is forbidden.
+    /// </summary>
+    public static Error? CheckSystem(OperationPolicy policy, IReadOnlySet<SystemPermission> permissions)
+    {
+        var permission = policy.SystemPermission
+            ?? throw new ArgumentException("Only policies of system requests name a system permission.", nameof(policy));
+        return permissions.Contains(permission) ? null : Errors.SystemPermissionMissing;
+    }
+
+    /// <summary>
+    /// The last check, so the web app asks for the password only when the action would otherwise be
+    /// allowed: an operation that needs re-authentication runs only within 15 minutes of the last
+    /// confirmation (requirements §6.4).
+    /// </summary>
+    public static Error? CheckReauthentication(OperationPolicy policy, Actor actor, DateTimeOffset now) =>
+        !policy.RequiresReauthentication
+        || (actor.ReauthenticatedAt is { } confirmedAt && Session.IsRecentReauthentication(confirmedAt, now))
+            ? null
+            : Errors.ReauthenticationRequired;
 }

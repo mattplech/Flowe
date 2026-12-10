@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import clsx from 'clsx';
-import { useLayoutEffect, type ReactNode } from 'react';
+import { useLayoutEffect, useRef, type ReactNode } from 'react';
 import { Dialog as AriaDialog, Heading, Modal, ModalOverlay } from 'react-aria-components';
 import { Button } from './Button';
 import styles from './Dialog.module.css';
@@ -12,6 +12,12 @@ import { editable, useOverlayAboveKeyboard } from './useOnScreenKeyboard';
 
 export interface DialogProps {
   title: string;
+  /** A line below the title, such as the project a dialog is about. */
+  subtitle?: ReactNode;
+  /** Before the title, such as an icon or a back button. */
+  leading?: ReactNode;
+  /** Buttons between the title and the close button, such as "Invite". */
+  headerActions?: ReactNode;
   isOpen: boolean;
   /** Called by the close button, Esc and a click on the backdrop. */
   onClose: () => void;
@@ -44,6 +50,9 @@ export interface DialogProps {
  */
 export function Dialog({
   title,
+  subtitle,
+  leading,
+  headerActions,
   isOpen,
   onClose,
   children,
@@ -58,11 +67,16 @@ export function Dialog({
   const isPhone = useMediaQuery(phoneQuery);
   const actionInHeader = isPhone && !isBottomSheet && sheetAction !== undefined;
   const aboveKeyboard = useOverlayAboveKeyboard();
+  const dialogRef = useRef<HTMLElement>(null);
   useLayoutEffect(() => {
     // The on-screen keyboard would cover a sheet at the bottom, so it closes: the field typed in
-    // loses focus, which returns to it when the dialog closes. The dialog has no fields itself.
+    // loses focus, which returns to it when the dialog closes. A field of the dialog itself, such
+    // as a password it asks for, keeps its focus; the sheet then sits above the keyboard.
     if (isOpen && isBottomSheet && document.activeElement instanceof HTMLElement) {
-      if (document.activeElement.matches(editable)) {
+      if (
+        document.activeElement.matches(editable) &&
+        dialogRef.current?.contains(document.activeElement) !== true
+      ) {
         document.activeElement.blur();
       }
     }
@@ -82,7 +96,7 @@ export function Dialog({
       {...(aboveKeyboard === undefined ? {} : { style: aboveKeyboard })}
     >
       <Modal className={clsx(styles.modal, className)}>
-        <AriaDialog className={clsx(styles.dialog)}>
+        <AriaDialog ref={dialogRef} className={clsx(styles.dialog)}>
           {actionInHeader ? (
             <header className={clsx(styles.header, styles.sheetHeader)}>
               <Button variant="quiet" onPress={onClose}>
@@ -95,9 +109,20 @@ export function Dialog({
             </header>
           ) : (
             <header className={clsx(styles.header)}>
-              <Heading slot="title" className={clsx(styles.title)}>
-                {title}
-              </Heading>
+              {leading}
+              {subtitle === undefined ? (
+                <Heading slot="title" className={clsx(styles.title)}>
+                  {title}
+                </Heading>
+              ) : (
+                <div className={clsx(styles.titles)}>
+                  <Heading slot="title" className={clsx(styles.title)}>
+                    {title}
+                  </Heading>
+                  <p className={clsx(styles.subtitle)}>{subtitle}</p>
+                </div>
+              )}
+              {headerActions}
               <IconButton aria-label="Close" onPress={onClose}>
                 <CloseIcon size={16} />
               </IconButton>

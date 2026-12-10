@@ -4,6 +4,7 @@ using Flowe.Application.Common.Authorization;
 using Flowe.Application.Common.Requests;
 using Flowe.Application.Common.Results;
 using Flowe.Domain.Projects;
+using Flowe.Domain.Users;
 using FluentValidation;
 
 namespace Flowe.Application.Tests.Common.Pipeline;
@@ -39,5 +40,29 @@ internal sealed class TestProjectCommandHandler : ICommandHandler<TestProjectCom
     public static OperationPolicy Policy { get; } = OperationPolicy.Project(ProjectPermission.ManageColumns, OperationCategory.ProjectWork);
 
     public Task<Result<string>> HandleAsync(TestProjectCommand command, CancellationToken cancellationToken) =>
+        Task.FromResult<Result<string>>("handled");
+}
+
+/// <summary>A read-only system operation that exists only for the pipeline's tests.</summary>
+public sealed record TestSystemQuery : IQuery<string>, ISystemRequest;
+
+internal sealed class TestSystemQueryHandler : IQueryHandler<TestSystemQuery, string>, IHasPolicy
+{
+    public static OperationPolicy Policy { get; } =
+        OperationPolicy.System(SystemPermission.ManageInvites, OperationCategory.ReadOnlyAdministration).AuditedAs("test.listed");
+
+    public Task<Result<string>> HandleAsync(TestSystemQuery query, CancellationToken cancellationToken) =>
+        Task.FromResult<Result<string>>("handled");
+}
+
+/// <summary>A system operation needing re-authentication, which exists only for the pipeline's tests.</summary>
+public sealed record TestSystemCommand : ICommand<string>, ISystemRequest;
+
+internal sealed class TestSystemCommandHandler : ICommandHandler<TestSystemCommand, string>, IHasPolicy
+{
+    public static OperationPolicy Policy { get; } =
+        OperationPolicy.System(SystemPermission.ManageInvites, OperationCategory.DestructiveAdministrative).WithReauthentication();
+
+    public Task<Result<string>> HandleAsync(TestSystemCommand command, CancellationToken cancellationToken) =>
         Task.FromResult<Result<string>>("handled");
 }

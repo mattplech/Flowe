@@ -20,4 +20,14 @@ public sealed class WorkLimitOptions
     [ConfigurationKeyName("FLOWE_WORK_QUEUE_PASSWORD_HASHING")]
     [Range(0, 10_000)]
     public int PasswordHashingQueue { get; init; } = 50;
+
+    /// <summary>Images decoded and re-encoded at the same time; each may need about 250 MB (ADR 0019).</summary>
+    [ConfigurationKeyName("FLOWE_WORK_LIMIT_IMAGE_PROCESSING")]
+    [Range(1, 1_000)]
+    public int ImageProcessing { get; init; } = 1;
+
+    /// <summary>Images that may wait for a free slot before further ones are refused at once.</summary>
+    [ConfigurationKeyName("FLOWE_WORK_QUEUE_IMAGE_PROCESSING")]
+    [Range(0, 10_000)]
+    public int ImageProcessingQueue { get; init; } = 10;
 }

@@ -2,7 +2,10 @@
 
 using Flowe.Domain.Columns;
 using Flowe.Domain.Common;
+using Flowe.Domain.Invites;
+using Flowe.Domain.Projects;
 using Flowe.Domain.Settings;
+using Flowe.Domain.Tasks;
 
 namespace Flowe.Application.Common.Results;
 
@@ -36,6 +39,16 @@ public static class Errors
     public static Error Forbidden { get; } =
         Define("access.forbidden", ErrorKind.Forbidden, "Your role in this project doesn't allow this.");
 
+    /// <summary>The actor's system role lacks the system permission the operation needs (requirements §6.7).</summary>
+    public static Error SystemPermissionMissing => Forbidden with { Message = "Your system role doesn't allow this." };
+
+    /// <summary>
+    /// The user last confirmed their identity more than 15 minutes ago (requirements §6.4). The web
+    /// app asks for the password and sends the request again.
+    /// </summary>
+    public static Error ReauthenticationRequired { get; } =
+        Define("auth.reauthentication_required", ErrorKind.Forbidden, "Confirm it's you: this needs your password.");
+
     public static Error CsrfTokenInvalid { get; } =
         Define("csrf.token_invalid", ErrorKind.Forbidden, "The request's X-CSRF-Token header is missing or doesn't match the session.");
 
@@ -46,6 +59,30 @@ public static class Errors
         Define("setup.required", ErrorKind.Conflict, "Flowe hasn't been set up yet. Complete setup first.");
 
     public static Error SetupAlreadyCompleted { get; } = Define(SystemSettings.SetupAlreadyCompleted, ErrorKind.Conflict);
+
+    /// <summary>
+    /// The username, or an old username that still works as a sign-in name, belongs to another
+    /// account (requirements §6.1). Reported on the field, like any other invalid value.
+    /// </summary>
+    public static Error UsernameTaken { get; } = DefineFieldError(
+        "user.username_taken",
+        "username",
+        new FieldError("taken", "This username is taken. Try another one."));
+
+    /// <summary>
+    /// Registration needs a usable invite link, and there is none. Missing, expired, used and
+    /// revoked links get this same answer, so it never tells which (requirements §6.3).
+    /// </summary>
+    public static Error RegistrationByInvitationOnly { get; } = Define(
+        "registration.invitation_only",
+        ErrorKind.Forbidden,
+        "Registration is by invitation only. To create an account, you need an invite link from someone who manages invites on this Flowe.");
+
+    /// <summary>The invite link doesn't exist: it never did, or it has been revoked.</summary>
+    public static Error InviteLinkNotFound { get; } =
+        Define("invite.not_found", ErrorKind.NotFound, "There is no such invite link. It may have been revoked.");
+
+    public static Error InviteLinkAlreadyUsed { get; } = Define(InviteLink.AlreadyUsed, ErrorKind.Conflict);
 
     /// <summary>
     /// The key is in use or was used by a project that has been deleted. It says nothing more, so
@@ -85,8 +122,42 @@ public static class Errors
     public static Error TaskLimitReached { get; } =
         Define("project.task_limit_reached", ErrorKind.Conflict, "This project has the most tasks allowed. Delete some to add more.");
 
+    /// <summary>The user isn't a member of the project, or of the project the request is authorized for.</summary>
+    public static Error MemberNotFound { get; } = Define(Project.MemberNotFound, ErrorKind.NotFound);
+
+    /// <summary>The invitation doesn't exist, isn't the user's own, or was accepted, declined or revoked meanwhile.</summary>
+    public static Error InvitationNotFound { get; } = Define(Project.InvitationNotFound, ErrorKind.NotFound);
+
+    public static Error AlreadyMember { get; } = Define(Project.AlreadyMember, ErrorKind.Conflict);
+
+    public static Error AlreadyInvited { get; } = Define(Project.AlreadyInvited, ErrorKind.Conflict);
+
+    /// <summary>The rank rules of requirements §7.3 refuse the change.</summary>
+    public static Error RankNotAllowed { get; } = Define(Project.RankNotAllowed, ErrorKind.Forbidden);
+
+    public static Error OwnerCannotLeave { get; } = Define(Project.OwnerCannotLeave, ErrorKind.Conflict);
+
+    /// <summary>Ownership can only be transferred to another member (requirements §7.1).</summary>
+    public static Error AlreadyOwner { get; } = Define(Project.AlreadyOwner, ErrorKind.Conflict);
+
+    /// <summary>There is no active user with the ID: only active users can be invited (requirements §7.4).</summary>
+    public static Error UserNotFound { get; } =
+        Define("user.not_found", ErrorKind.NotFound, "There is no active user with this ID.");
+
+    /// <summary>The member's role can't be assigned to tasks, as a Viewer's can't (requirements §8.3).</summary>
+    public static Error AssigneeNotAssignable { get; } = Define(TaskItem.NotAssignable, ErrorKind.Conflict);
+
+    public static Error AssigneeLimitReached { get; } = Define(TaskItem.AssigneeLimitReached, ErrorKind.Conflict);
+
     /// <summary>A field edit made on an older version (requirements §9.1). Answers carry the current state.</summary>
     public static Error ConcurrencyConflict { get; } = Define(Versions.Conflict, ErrorKind.ConcurrencyConflict);
+
+    /// <summary>
+    /// There is no such file, or it belongs to nothing the actor may see. Replaced and removed
+    /// avatars are gone for good.
+    /// </summary>
+    public static Error FileNotFound { get; } =
+        Define("file.not_found", ErrorKind.NotFound, "There is no such file. It may have been replaced or removed.");
 
     public static Error RateLimitExceeded { get; } =
         Define("rate_limit.exceeded", ErrorKind.RateLimited, "Too many requests. Try again later.");
@@ -127,6 +198,17 @@ public static class Errors
     private static Error Define(string code, ErrorKind kind, string message)
     {
         var error = new Error(code, message, kind);
+        Catalog.Add(error);
+        return error;
+    }
+
+    /// <summary>A validation error of its own code, for a field rule a unique constraint is the final arbiter of.</summary>
+    private static Error DefineFieldError(string code, string field, FieldError fieldError)
+    {
+        var error = new Error(code, ValidationFailed.Message, ErrorKind.Validation)
+        {
+            FieldErrors = new Dictionary<string, IReadOnlyList<FieldError>> { [field] = [fieldError] },
+        };
         Catalog.Add(error);
         return error;
     }

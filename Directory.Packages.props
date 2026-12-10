@@ -27,6 +27,9 @@
     <PackageVersion Include="Npgsql.EntityFrameworkCore.PostgreSQL" Version="10.0.4" />
     <PackageVersion Include="Scrutor" Version="7.0.0" />
     <PackageVersion Include="Serilog.AspNetCore" Version="10.0.0" />
+    <PackageVersion Include="SkiaSharp" Version="4.159.0" />
+    <!-- Skia's Linux library linked with its dependencies, so the chiseled image needs nothing more (ADR 0045). -->
+    <PackageVersion Include="SkiaSharp.NativeAssets.Linux.NoDependencies" Version="4.159.0" />
     <PackageVersion Include="zxcvbn-core" Version="7.0.92" />
   </ItemGroup>
 

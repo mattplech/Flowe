@@ -8,6 +8,11 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- The rule and declaration tables the generated authorization tests derive their cases from. -->
+    <Compile Include="..\shared\Authorization\*.cs" Link="Shared\Authorization\%(Filename)%(Extension)" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\..\src\Flowe.Web\Flowe.Web.csproj" />
   </ItemGroup>
 </Project>

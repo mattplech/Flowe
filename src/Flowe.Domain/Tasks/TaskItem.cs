@@ -3,6 +3,7 @@
 using System.Globalization;
 using Flowe.Domain.Common;
 using Flowe.Domain.Ordering;
+using Flowe.Domain.Projects;
 
 namespace Flowe.Domain.Tasks;
 
@@ -10,11 +11,19 @@ namespace Flowe.Domain.Tasks;
 /// A task (requirements §8.3). The C# type isn't called <c>Task</c>, which would clash with
 /// <see cref="System.Threading.Tasks.Task"/>; everywhere else it is "task" (architecture: Domain
 /// model). Its column and place change only by moving it; "Completed at" follows the done column
-/// (requirements §8.2). Tags, assignees, checklist items and attachments join it with their steps.
+/// (requirements §8.2). Its lists are loaded only when a use case needs them, and a list that
+/// wasn't loaded can't be changed (architecture: Hot paths and bulk changes). Tags, checklist items
+/// and attachments join it with their steps.
 /// </summary>
 public sealed class TaskItem : AggregateRoot
 {
     public const int DescriptionMaxLength = 50_000;
+
+    /// <summary>The most assignees a task can have (architecture: Limits).</summary>
+    public const int MaxAssignees = 20;
+
+    private readonly List<TaskAssignee> _assignees = [];
+    private bool _assigneesLoaded;
 
     /// <summary>For EF Core, which sets the properties itself.</summary>
     private TaskItem()
@@ -65,6 +74,16 @@ public sealed class TaskItem : AggregateRoot
     /// <summary>Increases with every change, moves included, for ordering live updates (ADR 0007).</summary>
     public long Revision { get; private set; }
 
+    public static DomainError NotAssignable { get; } =
+        new("task.assignee_not_assignable", "Only members whose role lets them edit tasks can be assigned. Viewers can't be.");
+
+    public static DomainError AssigneeLimitReached { get; } = new(
+        "task.assignee_limit_reached",
+        string.Create(CultureInfo.InvariantCulture, $"A task can have at most {MaxAssignees} assignees."));
+
+    /// <summary>The assigned members, in the order they were assigned; empty unless they were loaded.</summary>
+    public IReadOnlyList<TaskAssignee> Assignees => _assignees;
+
     /// <summary>
     /// A new task at the given place in its column. Created in the done column, it is completed at
     /// once (requirements §8.2).
@@ -97,6 +116,7 @@ public sealed class TaskItem : AggregateRoot
             CompletedAt = column.IsDone ? now : null,
             Version = 1,
             Revision = 1,
+            _assigneesLoaded = true,
         };
         task.Raise(new TaskCreated(projectId, id, key.Value, fields.Title.Value, column.Id));
         return task;
@@ -211,6 +231,62 @@ public sealed class TaskItem : AggregateRoot
         Revision++;
     }
 
+    /// <summary>The repository loaded the assignees with the task, so they can be changed.</summary>
+    public void AssigneesWereLoaded() => _assigneesLoaded = true;
+
+    /// <summary>
+    /// Assigns a member of the task's project (requirements §8.3). Assigning someone already
+    /// assigned changes nothing.
+    /// </summary>
+    /// <param name="key">The task's key, for the event that records the change.</param>
+    /// <param name="userId">The member to assign.</param>
+    /// <param name="role">The member's role in the project, or none when the user isn't a member.</param>
+    /// <param name="now">The time of the change, which becomes "Updated at".</param>
+    public DomainResult Assign(TaskKey key, Guid userId, ProjectRole? role, DateTimeOffset now)
+    {
+        EnsureAssigneesLoaded();
+        if (role is null)
+        {
+            return Project.MemberNotFound;
+        }
+
+        if (_assignees.Exists(assignee => assignee.UserId == userId))
+        {
+            return DomainResult.Success;
+        }
+
+        if (!role.CanBeAssigned)
+        {
+            return NotAssignable;
+        }
+
+        if (_assignees.Count >= MaxAssignees)
+        {
+            return AssigneeLimitReached;
+        }
+
+        _assignees.Add(new TaskAssignee(Id, userId, now));
+        UpdatedAt = now;
+        Revision++;
+        Raise(new TaskAssigneeAdded(ProjectId, Id, key.Value, userId));
+        return DomainResult.Success;
+    }
+
+    /// <summary>Unassigns a member. Someone who isn't assigned, perhaps unassigned by someone else meanwhile, changes nothing.</summary>
+    public void Unassign(TaskKey key, Guid userId, DateTimeOffset now)
+    {
+        EnsureAssigneesLoaded();
+        if (_assignees.Find(assignee => assignee.UserId == userId) is not { } assignee)
+        {
+            return;
+        }
+
+        _assignees.Remove(assignee);
+        UpdatedAt = now;
+        Revision++;
+        Raise(new TaskAssigneeRemoved(ProjectId, Id, key.Value, userId));
+    }
+
     /// <summary>Deletes the task for good, until the trash exists (requirements §8.11).</summary>
     public void Delete(TaskKey key) => Raise(new TaskDeleted(ProjectId, Id, key.Value, Title.Value));
 
@@ -219,6 +295,15 @@ public sealed class TaskItem : AggregateRoot
 
     private static string? TimeText(DateTimeOffset? time) =>
         time?.ToUniversalTime().ToString("O", CultureInfo.InvariantCulture);
+
+    /// <summary>Changing a list that wasn't loaded would lose its rows, so it is a programming error.</summary>
+    private void EnsureAssigneesLoaded()
+    {
+        if (!_assigneesLoaded)
+        {
+            throw new InvalidOperationException("The task's assignees weren't loaded, so they can't be changed.");
+        }
+    }
 }
 
 /// <summary>

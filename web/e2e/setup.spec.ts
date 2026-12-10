@@ -27,6 +27,9 @@ test('first-run setup creates the Super Admin with the code from the log', async
   await page.getByLabel('Username').fill(superAdmin.username);
   await page.getByLabel('Display name').fill(superAdmin.displayName);
   await page.getByLabel('Password', { exact: true }).fill(superAdmin.password);
+  // The strength meter appears once the estimate has loaded, and moves the button down: a click
+  // made just before would land on the meter instead.
+  await expect(page.getByRole('meter', { name: 'Password strength' })).toBeVisible();
   await page.getByRole('button', { name: 'Complete setup' }).click();
 
   const error = page.getByRole('alert');

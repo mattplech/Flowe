@@ -11,16 +11,9 @@ internal sealed class SessionReader(FloweDbContext db) : ISessionReader
     {
         var found = await db.Sessions.AsNoTracking()
             .Where(session => session.Id == sessionId)
-            .Join(
-                db.Users.AsNoTracking(),
-                session => session.UserId,
-                user => user.Id,
-                (session, user) => new { user.Id, user.Username, user.DisplayName, session.CsrfToken })
+            .Join(db.Users.AsNoTracking(), session => session.UserId, user => user.Id, (session, user) => new { user, session.CsrfToken })
             .SingleOrDefaultAsync(cancellationToken);
 
-        // The value objects are stored through converters, so their text is read after the query.
-        return found is null
-            ? null
-            : new CurrentSession(new CurrentUser(found.Id, found.Username.Value, found.DisplayName.Value), found.CsrfToken);
+        return found is null ? null : new CurrentSession(UserReader.CurrentUserOf(found.user), found.CsrfToken);
     }
 }

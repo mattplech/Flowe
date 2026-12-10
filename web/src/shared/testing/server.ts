@@ -4,6 +4,14 @@ import { http, HttpResponse, type JsonBodyType } from 'msw';
 import { setupServer } from 'msw/node';
 import type { ApiProblem, ErrorCode } from '../api';
 
+/** The preferences of a new account, as the session reports them. */
+export const defaultPreferences = {
+  timeZone: 'Europe/Prague',
+  dateFormat: 'monthNameDayYear',
+  timeFormat: 'twentyFourHour',
+  firstDayOfWeek: 'monday',
+} as const;
+
 /** The API as the tests see it: each test sets the answers it needs (Vitest only). */
 export const server = setupServer();
 
@@ -30,7 +38,11 @@ export function problem(
 }
 
 export const handlers = {
-  status: (setupRequired: boolean, passwordMinStrength = 3) =>
+  status: (
+    setupRequired: boolean,
+    passwordMinStrength = 3,
+    registration: 'inviteOnly' | 'open' = 'inviteOnly',
+  ) =>
     http.get('*/api/v1/system/status', () =>
       HttpResponse.json({
         setupRequired,
@@ -39,15 +51,27 @@ export const handlers = {
         version,
         changelogUrl: `${sourceCodeUrl}/CHANGELOG.md`,
         documentationUrl: `${sourceCodeUrl}/docs`,
+        registration,
       }),
     ),
-  signedIn: (displayName = 'Jana Nováková') =>
+  /** A signed-in user with the User role and the default preferences; `systemPermissions` makes them an admin. */
+  signedIn: (displayName = 'Jana Nováková', systemPermissions: string[] = []) =>
     http.get('*/api/v1/session', () =>
       HttpResponse.json({
-        user: { id: '0193a8a0-0000-7000-8000-000000000001', username: 'jana', displayName },
+        user: {
+          id: '0193a8a0-0000-7000-8000-000000000001',
+          username: 'jana',
+          displayName,
+          systemPermissions,
+          avatar: null,
+          preferences: defaultPreferences,
+        },
         csrfToken: 'csrf-token',
       }),
     ),
+  /** The signed-in user's pending project invitations; none by default. */
+  invitations: (invitations: JsonBodyType[] = []) =>
+    http.get('*/api/v1/me/invitations', () => HttpResponse.json(invitations)),
   /** The signed-in user's projects; none by default. */
   projects: (projects: JsonBodyType[] = []) =>
     http.get('*/api/v1/projects', () => HttpResponse.json(projects)),

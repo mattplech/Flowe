@@ -26,6 +26,9 @@ public class FloweApp(PostgresServer postgres) : IAsyncLifetime
 
     public IServiceProvider Services => Factory.Services;
 
+    /// <summary>Where this app keeps its files.</summary>
+    public string FilesDirectory => Factory.FilesDirectory;
+
     /// <summary>Settings on top of the defaults, for fixtures that need other limits.</summary>
     protected virtual IReadOnlyDictionary<string, string> Settings { get; } = new Dictionary<string, string>();
 
@@ -105,7 +108,8 @@ public class FloweApp(PostgresServer postgres) : IAsyncLifetime
 
     /// <summary>
     /// Adds an ordinary user with <see cref="SuperAdmin"/>'s password, straight into the database,
-    /// until registration exists (requirements §6.3). Needs setup to be completed.
+    /// which is faster than registering with an invite link (requirements §6.3) and hashes no
+    /// password. Needs setup to be completed.
     /// </summary>
     public async Task<TestUser> CreateUserAsync(string username)
     {
@@ -125,12 +129,28 @@ public class FloweApp(PostgresServer postgres) : IAsyncLifetime
         return user;
     }
 
-    /// <summary>Makes a user a member of a project with a role, until invitations exist (requirements §7.4).</summary>
+    /// <summary>
+    /// Gives a user a system role, until granting roles exists (requirements §6.7). The role is
+    /// written as the database stores it: <c>user</c>, <c>system_admin</c> or <c>super_admin</c>.
+    /// </summary>
+    public Task<int> SetSystemRoleAsync(TestUser user, string role) =>
+        ExecuteAsAppAsync($"UPDATE users SET system_role = {role} WHERE username = {user.Username}");
+
+    /// <summary>
+    /// Makes a user a member of a project with a role straight away, faster than an invitation that
+    /// the user accepts (requirements §7.4).
+    /// </summary>
     public Task<int> AddMemberAsync(Guid projectId, TestUser user, Guid roleId) =>
         ExecuteAsAppAsync($"""
             INSERT INTO project_members (project_id, user_id, role_id, joined_at)
             SELECT {projectId}, id, {roleId}, now() FROM users WHERE username = {user.Username}
             """);
+
+    /// <summary>The ID of the user with the username.</summary>
+    public Task<Guid> UserIdAsync(string username) =>
+        QueryAsAppAsync(db => db.Database
+            .SqlQuery<Guid>($"SELECT id AS \"Value\" FROM users WHERE username = {username}")
+            .SingleAsync(TestContext.Current.CancellationToken));
 
     /// <summary>Runs a query on the app's own connection pool, as the role that serves requests.</summary>
     public async Task<T> QueryAsAppAsync<T>(Func<FloweDbContext, Task<T>> query)

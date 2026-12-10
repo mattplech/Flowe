@@ -2,7 +2,7 @@
 
 - **Status:** Accepted (2026-11-22)
 - **Date:** 2026-11-20
-- **Revised:** 2026-12-03 (examples: a column's done flag no longer exists, since every project has exactly one done column, §8.2; the decision is unchanged) · 2026-12-03 (lock order: a project's last change row becomes the last level, after the task; [ADR 0042](0042-project-last-change-time-in-its-own-row.md) records that decision)
+- **Revised:** 2026-12-03 (examples: a column's done flag no longer exists, since every project has exactly one done column, §8.2; the decision is unchanged) · 2026-12-03 (lock order: a project's last change row becomes the last level, after the task; [ADR 0042](0042-project-last-change-time-in-its-own-row.md) records that decision) · 2026-12-10 (the one-Owner backstop is a partial exclusion constraint checked at commit instead of a partial unique index, because an ownership transfer changes two membership rows in an order EF Core chooses; the decision to keep a constraint as the backstop is unchanged)
 - **Related:** requirements §5.4, §7.2, §8.2, §8.3, §9.1, §9.2, §11, §12, §14.5 · architecture: [Concurrency](../architecture.md#9-concurrency), [Ordering algorithm](../architecture.md#10-ordering-algorithm), [Real-time design](../architecture.md#14-real-time-design) · ADR 0008
 
 ## Context
@@ -59,7 +59,7 @@ PostgreSQL's `xmin` system column is the usual EF concurrency token, but it chan
 - **A lock timeout** of 5 seconds turns a stuck lock into a `server.busy` error.
 - **`version` is compared by the domain** on the locked row, not by EF as a concurrency token.
 - **Nothing is retried.** Writers to the same rows are serialized, so `revision` can be incremented in memory, and moves into one column can't compute the same ordering key.
-- **Constraints stay as the backstop:** unique indexes on ordering keys and names, and a partial unique index allowing one Owner membership per project. Hitting one in a locked path is a bug.
+- **Constraints stay as the backstop:** unique indexes on ordering keys and names, and an exclusion constraint, checked at commit, allowing one Owner membership per project. Hitting one in a locked path is a bug.
 
 ## Alternatives considered
 

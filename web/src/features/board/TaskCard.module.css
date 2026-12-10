@@ -167,3 +167,25 @@
   gap: 0.375rem var(--space-2);
   align-items: center;
 }
+
+/* The assignees' avatars, at the end of the footer's line. */
+.assignees {
+  margin-inline-start: auto;
+}
+
+/*
+ * Compact card density (requirements §13.3): the same content with less room around it, and a
+ * one-line preview. Slots measure their cards, so the column's layout follows.
+ */
+:global(:root[data-density='compact']) .top {
+  padding: 0.25rem var(--space-2) 0.25rem 0.25rem;
+}
+
+:global(:root[data-density='compact']) .body {
+  gap: var(--space-1);
+  padding: 0.375rem var(--space-2) var(--space-2);
+}
+
+:global(:root[data-density='compact']) .preview {
+  -webkit-line-clamp: 1;
+}

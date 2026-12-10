@@ -48,6 +48,22 @@ export function sampleProjects(now: Date, user: AvatarUser): ProjectSummary[] {
     favorite,
     lastEditedAt: minutesAgo(now, editedMinutesAgo),
     viewers,
+    // The Owner may manage the project; anyone else here is a Member.
+    permissions:
+      owner.id === user.id
+        ? [
+            'view',
+            'createTask',
+            'updateTask',
+            'deleteTask',
+            'manageTags',
+            'manageColumns',
+            'manageMembers',
+            'viewActivityLog',
+            'purgeTrash',
+            'manageProject',
+          ]
+        : ['view', 'createTask', 'updateTask', 'deleteTask', 'manageTags'],
   });
 
   return [

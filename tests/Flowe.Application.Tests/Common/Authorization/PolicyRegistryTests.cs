@@ -4,6 +4,7 @@ using Flowe.Application.Common.Authorization;
 using Flowe.Application.Common.Requests;
 using Flowe.Application.Common.Results;
 using Flowe.Domain.Projects;
+using Flowe.Domain.Users;
 
 namespace Flowe.Application.Tests.Common.Authorization;
 
@@ -24,6 +25,16 @@ public sealed class PolicyRegistryTests
     }
 
     [Fact]
+    public void System_requests_and_only_they_name_a_system_permission() =>
+        Should.Throw<InvalidOperationException>(() => PolicyRegistry.FromTypes([typeof(SystemWithoutPermissionHandler)]))
+            .Message.ShouldContain("don't fit");
+
+    [Fact]
+    public void System_queries_and_only_they_name_an_audit_action() =>
+        Should.Throw<InvalidOperationException>(() => PolicyRegistry.FromTypes([typeof(UnauditedSystemQueryHandler)]))
+            .Message.ShouldContain("audit action");
+
+    [Fact]
     public void Never_runs_a_request_whose_handler_declares_no_policy() =>
         Should.Throw<InvalidOperationException>(() => PolicyRegistry.FromTypes([typeof(UndeclaredHandler)]).For(typeof(Undeclared)))
             .Message.ShouldContain("declares no policy");
@@ -38,6 +49,27 @@ public sealed class PolicyRegistryTests
     }
 
     internal sealed record UserWithPermission : IQuery<Unit>, IUserRequest;
+
+    internal sealed record SystemWithoutPermission : IQuery<Unit>, ISystemRequest;
+
+    internal sealed record UnauditedSystemQuery : IQuery<Unit>, ISystemRequest;
+
+    private sealed class SystemWithoutPermissionHandler : IQueryHandler<SystemWithoutPermission, Unit>, IHasPolicy
+    {
+        public static OperationPolicy Policy { get; } = OperationPolicy.User(OperationCategory.ReadOnlyAdministration).AuditedAs("test.listed");
+
+        public Task<Result<Unit>> HandleAsync(SystemWithoutPermission query, CancellationToken cancellationToken) =>
+            Task.FromResult<Result<Unit>>(Unit.Value);
+    }
+
+    private sealed class UnauditedSystemQueryHandler : IQueryHandler<UnauditedSystemQuery, Unit>, IHasPolicy
+    {
+        public static OperationPolicy Policy { get; } =
+            OperationPolicy.System(SystemPermission.ManageInvites, OperationCategory.ReadOnlyAdministration);
+
+        public Task<Result<Unit>> HandleAsync(UnauditedSystemQuery query, CancellationToken cancellationToken) =>
+            Task.FromResult<Result<Unit>>(Unit.Value);
+    }
 
     private sealed class ProjectWithoutPermissionHandler : IQueryHandler<ProjectWithoutPermission, Unit>, IHasPolicy
     {

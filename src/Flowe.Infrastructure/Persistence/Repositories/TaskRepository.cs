@@ -145,6 +145,53 @@ internal sealed class TaskRepository(FloweDbContext db, UnitOfWork unitOfWork) :
             .ToListAsync(cancellationToken);
     }
 
+    public async Task<TaskItem?> GetWithAssigneesAsync(Guid projectId, TaskLocator task, CancellationToken cancellationToken)
+    {
+        var found = await GetForEditAsync(projectId, task, cancellationToken);
+        if (found is null)
+        {
+            return null;
+        }
+
+        await db.Entry(found).Collection(row => row.Assignees).Query().OrderBy(row => row.AssignedAt).LoadAsync(cancellationToken);
+        found.AssigneesWereLoaded();
+        return found;
+    }
+
+    public async Task<IReadOnlyList<(Guid TaskId, long Number)>> UnassignEverywhereAsync(
+        Guid projectId,
+        Guid userId,
+        DateTimeOffset now,
+        CancellationToken cancellationToken)
+    {
+        await unitOfWork.EnsureTransactionAsync(cancellationToken);
+
+        // Both statements lock the task rows they change; the lock order is checked as for a locking query.
+        db.LockOrder.Enter(LockLevel.Task);
+        var taskIds = await db.Database
+            .SqlQuery<Guid>($"""
+                DELETE FROM task_assignees AS assignee
+                USING tasks AS task
+                WHERE assignee.task_id = task.id AND task.project_id = {projectId} AND assignee.user_id = {userId}
+                RETURNING assignee.task_id AS "Value"
+                """)
+            .ToListAsync(cancellationToken);
+        if (taskIds.Count == 0)
+        {
+            return [];
+        }
+
+        // Losing an assignee changes the task (requirements §8.3), in the trash too.
+        var changed = db.Tasks.IgnoreQueryFilters([SoftDelete.Filter]).Where(row => taskIds.Contains(row.Id));
+        await changed.ExecuteUpdateAsync(
+            setters => setters
+                .SetProperty(row => row.UpdatedAt, now)
+                .SetProperty(row => row.Revision, row => row.Revision + 1),
+            cancellationToken);
+        var numbers = await changed.OrderBy(row => row.Number).Select(row => new { row.Id, row.Number }).ToListAsync(cancellationToken);
+        return [.. numbers.Select(row => (row.Id, row.Number))];
+    }
+
     public void Add(TaskItem task) => db.Tasks.Add(task);
 
     public void Remove(TaskItem task) => db.Tasks.Remove(task);

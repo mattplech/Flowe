@@ -10,4 +10,7 @@ public static class ActivityTargetTypes
     public const string Column = "column";
 
     public const string Task = "task";
+
+    /// <summary>A person: a member, or someone invited; the label is their username.</summary>
+    public const string Member = "member";
 }

@@ -4,7 +4,7 @@ Everything the Flowe web app does is also available through a REST API, for scri
 
 The reference for every endpoint is the OpenAPI document. A running Flowe serves it at `/api/v1/openapi.json` to signed-in users, and the repository keeps it in [web/openapi/flowe-v1.json](../web/openapi/flowe-v1.json).
 
-> **Status.** Flowe is in development. The API so far covers first-run setup and signing in, projects, boards, columns and tasks, which the web app uses. Personal access tokens for scripts and the MCP server arrive in later releases; this guide grows with them.
+> **Status.** Flowe is in development. The API so far covers first-run setup and signing in, projects and their settings, boards, columns, tasks and members, which the web app uses. Personal access tokens for scripts and the MCP server arrive in later releases; this guide grows with them.
 
 ## Contents
 
@@ -35,8 +35,9 @@ Requests with a bearer token need neither, because another website can't make a 
 - **JSON** uses camelCase field names and strings for enumerations. Numbers are always JSON numbers, never strings.
 - **Unknown fields and values:** a version only ever *adds* endpoints, optional fields and enumeration values (see [Versions and deprecations](#versions-and-deprecations)). Ignore fields you don't know, and handle enumeration values you don't know.
 - **Identifiers:** every object has an `id`, a UUID that never changes. Projects and tasks also have a `key` that people use, such as `WEB` and `WEB-42`; wherever a path names a project or a task, either form works.
-- **Times** are ISO 8601, in the signed-in user's time zone, with its offset.
-- **Responses are never cached:** every API response carries `Cache-Control: no-store`.
+- **Times** are ISO 8601, in the signed-in user's time zone, with its offset. The zone is the user's Regional setting, which `PATCH /api/v1/me/preferences` changes with `timeZone`.
+- **Responses are never cached:** every API response carries `Cache-Control: no-store`, except files: an avatar, `GET /api/v1/files/{id}`, never changes behind its address and may be cached for good.
+- **Uploads** are multipart forms. An avatar is `PUT /api/v1/me/avatar` with the image as `file` (JPEG, PNG or WebP, 5 MB by default) and the square it shows as `cropX`, `cropY` and `cropSize`, in the image's pixels.
 - **Text** is trimmed and normalized to Unicode NFC. Each field's limits are in the OpenAPI document (`minLength`, `maxLength`); lengths count Unicode characters, not bytes.
 
 ## Errors
@@ -64,12 +65,14 @@ Every error is a [Problem Details](https://www.rfc-editor.org/rfc/rfc9457) respo
 |---|---|---|
 | 400 | The request is invalid; nothing changed | `validation.failed`, `request.malformed` |
 | 401 | Not signed in, or the credentials are wrong | `auth.unauthenticated`, `auth.sign_in_failed` |
-| 403 | Signed in, but not allowed this way | `access.forbidden` (your project role lacks the permission), `access.channel_not_allowed`, `csrf.token_invalid`, `csrf.cross_origin` |
-| 404 | It doesn't exist, or you can't see it | `project.not_found`, `column.not_found`, `task.not_found` |
-| 409 | The request conflicts with the current state | `concurrency.conflict`, `column.name_taken`, `project.task_limit_reached`, `setup.required` |
+| 403 | Signed in, but not allowed this way | `access.forbidden` (your project role or system role lacks the permission), `member.rank_not_allowed` (the rank rules: you can only change people ranked below you, and give roles ranked below your own), `access.channel_not_allowed`, `auth.reauthentication_required`, `csrf.token_invalid`, `csrf.cross_origin` |
+| 404 | It doesn't exist, or you can't see it | `project.not_found`, `column.not_found`, `task.not_found`, `invite.not_found`, `invitation.not_found`, `member.not_found`, `user.not_found` |
+| 409 | The request conflicts with the current state | `concurrency.conflict`, `column.name_taken`, `project.task_limit_reached`, `invite.already_used`, `member.already_member`, `invitation.already_pending`, `member.owner_cannot_leave`, `task.assignee_not_assignable`, `setup.required` |
 | 429 | Too many requests; see below | `rate_limit.exceeded` |
 | 500 | A fault on the server; the response contains no details | `server.error` |
 | 503 | The server is busy; see below | `server.busy` |
+
+**Confirming your identity.** A few browser-only actions, such as creating an invite link, transferring a project's ownership and deleting a project, need you to have entered your password within the last 15 minutes; signing in counts. Otherwise they answer 403 `auth.reauthentication_required`: send the password to `POST /api/v1/session/reauthenticate` and repeat the request. The web app does this for you with its "Confirm it's you" dialog.
 
 A project you can't see answers 404, like one that doesn't exist, so the API never reveals which projects exist. A task path such as `/api/v1/tasks/WEB-42` names its project too: if you can't see the project, or no project has the task's ID, the answer is `project.not_found`; `task.not_found` means the project is yours to see but has no such task.
 
@@ -81,8 +84,8 @@ A project you can't see answers 404, like one that doesn't exist, so the API nev
 
 ## Rate limits and a busy server
 
-- **429 `rate_limit.exceeded`:** you sent more requests than allowed. Opening a board has a limit of its own, 60 a minute by default, and so has checking project keys, 30 checks a minute and 300 a day. Wait the number of seconds in the `Retry-After` header, then try again. Limits count per user across the web app, the REST API and MCP together, so switching channels doesn't reset them. Requests that need no sign-in, such as signing in, are limited per IP address.
-- **503 `server.busy`:** the server is doing as much expensive work as it allows at once, for example checking passwords. Wait the number of seconds in `Retry-After`, then try again.
+- **429 `rate_limit.exceeded`:** you sent more requests than allowed. Opening a board has a limit of its own, 60 a minute by default, and so have checking project keys, 30 checks a minute and 300 a day, creating invite links, 20 an hour, uploads, 30 a minute, and searching for people to invite, 60 a minute. Wait the number of seconds in the `Retry-After` header, then try again. Limits count per user across the web app, the REST API and MCP together, so switching channels doesn't reset them. Requests that need no sign-in, such as signing in, are limited per IP address.
+- **503 `server.busy`:** the server is doing as much expensive work as it allows at once, for example checking passwords or processing images. Wait the number of seconds in `Retry-After`, then try again.
 
 Every limit is set by the operator of the Flowe installation; the defaults are in [.env.example](../.env.example). Normal work, such as changing 20 tasks in a row, stays well within them.
 

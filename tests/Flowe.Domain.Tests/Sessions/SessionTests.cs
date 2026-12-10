@@ -22,6 +22,19 @@ public sealed class SessionTests
     }
 
     [Fact]
+    public void Re_authenticating_records_the_time_which_counts_for_15_minutes()
+    {
+        var session = Start(TestData.SuperAdmin());
+        var later = TestData.Now.AddHours(2);
+
+        session.Reauthenticate(later);
+
+        session.ReauthenticatedAt.ShouldBe(later);
+        Session.IsRecentReauthentication(later, later.AddMinutes(15).AddTicks(-1)).ShouldBeTrue();
+        Session.IsRecentReauthentication(later, later.AddMinutes(15)).ShouldBeFalse();
+    }
+
+    [Fact]
     public void Is_valid_until_it_expires_however_active_it_is()
     {
         var session = Start(TestData.SuperAdmin());

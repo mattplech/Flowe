@@ -55,6 +55,7 @@ function sampleBoard(permissions: Permission[] = owner): Board {
       column('3', 'Done', { color: 'green', isDone: true }),
     ],
     tasks: [],
+    members: [],
     permissions,
   };
 }
@@ -72,6 +73,7 @@ function task(key: string, columnId: string, overrides: Partial<BoardTask> = {})
     createdAt: '2026-12-01T09:00:00+01:00',
     updatedAt: '2026-12-04T10:00:00+01:00',
     completedAt: null,
+    assignees: [],
     revision: 1,
     ...overrides,
   };
@@ -113,6 +115,65 @@ function menuItems(menu: HTMLElement) {
 describe('the board', () => {
   beforeEach(() => {
     localStorage.clear();
+  });
+
+  it('shows the members, which open the Members dialog, and Invite with ManageMembers', async () => {
+    const members = ['Jana Nováková', 'Tom Reyes'].map((displayName, index) => ({
+      id: `user-${String(index)}`,
+      username: `user${String(index)}`,
+      displayName,
+      avatar: null,
+      role: index === 0 ? ('owner' as const) : ('member' as const),
+      canBeAssigned: true,
+      joinedAt: '2026-12-01T09:00:00Z',
+    }));
+    const onOpenMembers = vi.fn();
+    renderBoard({ board: { ...sampleBoard(), members }, onOpenMembers });
+
+    await userEvent.click(screen.getByRole('button', { name: 'Members: 2 members' }));
+    expect(onOpenMembers).toHaveBeenLastCalledWith(false);
+    await userEvent.click(screen.getByRole('button', { name: 'Invite' }));
+    expect(onOpenMembers).toHaveBeenLastCalledWith(true);
+  });
+
+  it('offers no Invite without ManageMembers', () => {
+    renderBoard({ board: sampleBoard(['view']), onOpenMembers: vi.fn() });
+
+    expect(screen.getByRole('button', { name: 'Members: 0 members' })).toBeDefined();
+    expect(screen.queryByRole('button', { name: 'Invite' })).toBeNull();
+  });
+
+  it('offers Leave project in the options menu to everyone but the Owner', async () => {
+    const onLeave = vi.fn();
+    const { unmount } = render(<BoardView board={sampleBoard()} now={now} {...handlers()} />);
+    expect(screen.queryByRole('button', { name: 'Options for Website relaunch' })).toBeNull();
+    unmount();
+
+    renderBoard({ onLeave });
+    await userEvent.click(screen.getByRole('button', { name: 'Options for Website relaunch' }));
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Leave project' }));
+
+    expect(onLeave).toHaveBeenCalled();
+  });
+
+  it('opens Project details from the project’s name and the options menu, and the settings from the menu', async () => {
+    const onOpenDetails = vi.fn();
+    const onOpenSettings = vi.fn();
+    renderBoard({ onOpenDetails, onOpenSettings });
+
+    // The name is one button with the icon; the key isn't part of it.
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Project details, Website relaunch' }),
+    );
+    expect(onOpenDetails).toHaveBeenCalledOnce();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Options for Website relaunch' }));
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Project details' }));
+    expect(onOpenDetails).toHaveBeenCalledTimes(2);
+
+    await userEvent.click(screen.getByRole('button', { name: 'Options for Website relaunch' }));
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Project settings' }));
+    expect(onOpenSettings).toHaveBeenCalledOnce();
   });
 
   it('shows the project with its key and a line about it, but not its description', () => {

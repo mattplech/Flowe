@@ -19,4 +19,30 @@ public interface IProjectRepository
 
     /// <summary>How many projects the user owns, for the project limit (requirements §7.1).</summary>
     Task<int> CountOwnedAsync(Guid userId, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Locks the project's row and loads the project with its members and pending invitations, for
+    /// a change of its fields, its membership or its ownership, or its deletion (architecture: Concurrency).
+    /// </summary>
+    Task<Project> GetForChangeAsync(Guid projectId, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Deletes the locked project with everything in it, in one statement whose cascades remove its
+    /// columns, tasks, members, invitations and activity log; its key stays claimed, retired at
+    /// <paramref name="now"/> (requirements §7.1). The project's events are still committed.
+    /// </summary>
+    Task DeleteAsync(Project project, DateTimeOffset now, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Finds the project a user's own pending invitation belongs to, then locks and loads it like
+    /// <see cref="GetForChangeAsync"/>; none when the user has no such invitation.
+    /// </summary>
+    Task<Project?> GetForInvitationAnswerAsync(Guid invitationId, Guid userId, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Locks the project's row for share, so its memberships can't change until the transaction
+    /// ends while other assignments run in parallel, and returns the roles of the given users who
+    /// are members (architecture: Concurrency). Given no users, it locks nothing.
+    /// </summary>
+    Task<IReadOnlyDictionary<Guid, Guid>> LockMemberRolesAsync(Guid projectId, IReadOnlyCollection<Guid> userIds, CancellationToken cancellationToken);
 }

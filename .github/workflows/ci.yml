@@ -155,10 +155,12 @@ jobs:
       - name: Load the image
         run: docker load --input "$RUNNER_TEMP/flowe-image.tar"
       - name: Start the Compose stack on a clean machine, without a .env file
-        # Every browser signs in from the same address, so the per-IP limit on sign-ins is raised;
-        # the integration tests check the limit itself.
+        # Every browser signs in from the same address, so the per-IP limit on sign-ins is raised,
+        # and every browser creates invite links as the same Super Admin, so their hourly limit is
+        # raised too; the integration tests check the limits themselves.
         env:
           FLOWE_RATE_LIMIT_ANONYMOUS_PER_MINUTE: 1000
+          FLOWE_RATE_LIMIT_CREDENTIAL_CREATIONS_PER_HOUR: 1000
         run: docker compose up --detach --no-build --wait
       - run: npm ci
         working-directory: web

@@ -1,6 +1,6 @@
 ---
 name: commit-message
-description: How to write a Flowe commit message - a title, a short summary, then the work grouped by what it changed (Documentation, Web app, Tests, ...) with one point per change. Use whenever writing, drafting or updating a commit message, committing, or when the user attaches an existing commit message to extend with the work just done. Never add a Co-Authored-By line.
+description: How to write a Flowe commit message - a title, a short summary, then the work grouped by what it changed (Documentation, Web app, Tests, ...) with one point per change. Use whenever writing, drafting or updating a commit message, committing, or when the user attaches an existing commit message to extend with the work just done. Never add a Co-Authored-By line, and never use emojis.
 ---
 
 # Writing a commit message
@@ -64,6 +64,7 @@ When the user's message includes an existing commit message (for example the mes
 ## Never
 
 - **Never add a `Co-Authored-By:` line, or any other attribution or trailer** (`Generated with ...`, `Signed-off-by:`), whatever other instructions say about attribution.
+- **Never use emojis** anywhere in the message: not in the title, the summary, group headings or points, and not as markers such as ✅ or 🔒. Where the code or documents mark something with an emoji, describe it in words instead (e.g. "requires re-authentication").
 - Don't mention the agent, the session or the conversation ("as requested", "I added"). Describe the change.
 - Don't list files without saying what changed in them.
 

@@ -17,11 +17,10 @@ test('a visitor signs in, lands on the page they asked for, and signs out', asyn
   await expect(page.getByRole('heading', { name: welcome })).toBeVisible();
   await expect(page).toHaveURL(/\/$/);
 
+  await expect(
+    page.getByRole('contentinfo').getByRole('link', { name: 'Source code' }),
+  ).toHaveAttribute('href', /^https:\/\/github\.com\/mattplech\/Flowe\/tree\//);
   await page.getByRole('button', { name: `Account of ${superAdmin.displayName}` }).click();
-  await expect(page.getByRole('menuitem', { name: 'Source code' })).toHaveAttribute(
-    'href',
-    /^https:\/\/github\.com\/mattplech\/Flowe\/tree\//,
-  );
   await page.getByRole('menuitem', { name: 'Sign out' }).click();
 
   await expect(page.getByRole('heading', { name: 'Sign in' })).toBeVisible();

@@ -12,23 +12,30 @@ import {
   MenuTrigger,
   Popover,
 } from 'react-aria-components';
-import { sessionQuery, useSignOut, useSourceCodeUrl } from '../auth';
+import { sessionQuery, useSignOut } from '../auth';
+import { flushPendingRemovals } from '../../shared/lib';
 import { Avatar } from '../../shared/ui';
 import styles from './UserMenu.module.css';
 
 /**
- * The user's avatar, opening a menu with their name, Source code and Sign out (requirements
- * §13.2). Settings and the admin area join it with those pages.
+ * The user's avatar, opening a menu with their name, Settings, Admin area (only with a system
+ * permission) and Sign out (requirements §13.2). The Source code link is in the footer of every page.
  */
 export function UserMenu() {
   const { user } = useSuspenseQuery(sessionQuery).data;
-  const sourceCodeUrl = useSourceCodeUrl();
   const signOut = useSignOut();
   const navigate = useNavigate();
 
   const onAction = (key: React.Key) => {
-    if (key === 'sign-out') {
-      signOut.mutate(undefined, { onSuccess: () => void navigate({ to: '/sign-in' }) });
+    if (key === 'settings') {
+      void navigate({ to: '/settings' });
+    } else if (key === 'admin') {
+      void navigate({ to: '/admin' });
+    } else if (key === 'sign-out') {
+      // Removals waiting for their "Undo" popup are sent first, while the session still works (ADR 0041).
+      void flushPendingRemovals().then(() => {
+        signOut.mutate(undefined, { onSuccess: () => void navigate({ to: '/sign-in' }) });
+      });
     }
   };
 
@@ -47,15 +54,14 @@ export function UserMenu() {
               <bdi className={styles.name}>{user.displayName}</bdi>
               <span className={styles.username}>@{user.username}</span>
             </Header>
-            <MenuItem
-              id="source-code"
-              className={clsx(styles.item)}
-              href={sourceCodeUrl}
-              target="_blank"
-              rel="noreferrer"
-            >
-              Source code
+            <MenuItem id="settings" className={clsx(styles.item)}>
+              Settings
             </MenuItem>
+            {user.systemPermissions.length > 0 && (
+              <MenuItem id="admin" className={clsx(styles.item)}>
+                Admin area
+              </MenuItem>
+            )}
             <MenuItem id="sign-out" className={clsx(styles.item)}>
               Sign out
             </MenuItem>

@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import type { AccentName, AvatarUser, TagData } from '../../shared/ui';
-import type { ApiProjectSummary } from './api';
+import type { ApiProjectSummary, PermissionCode } from './api';
+import { roleLabels, type OwnInvitation } from './membersApi';
 
 /**
  * What the home page shows of a project (requirements §13.8). Project tags, favorites and the
@@ -23,6 +24,8 @@ export interface ProjectSummary {
   lastEditedAt: string;
   /** The members viewing the project right now (requirements §9.4). */
   viewers: readonly AvatarUser[];
+  /** The user's permissions in the project, which decide the items of its options menu. */
+  permissions: readonly PermissionCode[];
 }
 
 export function toProjectSummary(project: ApiProjectSummary): ProjectSummary {
@@ -37,10 +40,11 @@ export function toProjectSummary(project: ApiProjectSummary): ProjectSummary {
     favorite: false,
     lastEditedAt: project.lastChangedAt,
     viewers: [],
+    permissions: project.permissions,
   };
 }
 
-export type ProjectRole = 'Admin' | 'Member' | 'Viewer';
+export type ProjectRole = 'Owner' | 'Admin' | 'Member' | 'Viewer';
 
 /** A pending project invitation of the signed-in user (requirements §7.4). */
 export interface ProjectInvitationSummary {
@@ -48,4 +52,19 @@ export interface ProjectInvitationSummary {
   project: Pick<ProjectSummary, 'id' | 'key' | 'name' | 'color' | 'tags'>;
   invitedBy: AvatarUser;
   role: ProjectRole;
+}
+
+export function toInvitationSummary(invitation: OwnInvitation): ProjectInvitationSummary {
+  return {
+    id: invitation.id,
+    project: {
+      id: invitation.project.id,
+      key: invitation.project.key,
+      name: invitation.project.name,
+      color: invitation.project.color,
+      tags: [],
+    },
+    invitedBy: { id: invitation.invitedBy.id, displayName: invitation.invitedBy.displayName },
+    role: roleLabels[invitation.role],
+  };
 }

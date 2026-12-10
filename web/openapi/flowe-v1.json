@@ -348,6 +348,385 @@
         }
       }
     },
+    "/api/v1/projects/{project}": {
+      "get": {
+        "tags": [
+          "Projects"
+        ],
+        "summary": "A project as Project details shows it, with your permissions in it.",
+        "operationId": "GetProject",
+        "parameters": [
+          {
+            "name": "project",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "tags": [
+          "Projects"
+        ],
+        "summary": "Changes the project's name, description or color; a field left out stays as it is. The key never changes.",
+        "description": "With version, an edit of a project changed since is refused with 409 concurrency.conflict, whose current field holds the project as it is now.",
+        "operationId": "UpdateProject",
+        "parameters": [
+          {
+            "name": "project",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProjectChanges"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectDetails"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Projects"
+        ],
+        "summary": "Deletes the project for good, with all its content and its activity log. Its key is never used again.",
+        "description": "Needs a recent re-authentication. Available in the browser only (requirements §6.10).",
+        "operationId": "DeleteProject",
+        "parameters": [
+          {
+            "name": "project",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/projects/{project}/ownership": {
+      "post": {
+        "tags": [
+          "Projects"
+        ],
+        "summary": "Makes another member the Owner; you become an Admin.",
+        "description": "Needs a recent re-authentication. Available in the browser only (requirements §6.10).",
+        "operationId": "TransferOwnership",
+        "parameters": [
+          {
+            "name": "project",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OwnershipTransfer"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/projects/{project}/board": {
       "get": {
         "tags": [
@@ -1344,6 +1723,1338 @@
         }
       }
     },
+    "/api/v1/tasks/{task}/assignees/{userId}": {
+      "put": {
+        "tags": [
+          "Tasks"
+        ],
+        "summary": "Assigns a member whose role lets them edit tasks; assigning someone already assigned changes nothing.",
+        "operationId": "AddTaskAssignee",
+        "parameters": [
+          {
+            "name": "task",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "userId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TaskDetail"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Tasks"
+        ],
+        "summary": "Unassigns someone from a task; someone who isn't assigned changes nothing.",
+        "operationId": "RemoveTaskAssignee",
+        "parameters": [
+          {
+            "name": "task",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "userId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TaskDetail"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/projects/{project}/members": {
+      "get": {
+        "tags": [
+          "Members"
+        ],
+        "summary": "The project's members with their roles, highest role first.",
+        "operationId": "ListMembers",
+        "parameters": [
+          {
+            "name": "project",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/MemberSummary"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/projects/{project}/members/{userId}": {
+      "patch": {
+        "tags": [
+          "Members"
+        ],
+        "summary": "Gives a member ranked below you a role ranked below yours.",
+        "description": "A role that can't be assigned to tasks, such as viewer, also unassigns the member from every task of the project. Available in the browser only (requirements §6.10).",
+        "operationId": "ChangeMemberRole",
+        "parameters": [
+          {
+            "name": "project",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "userId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RoleChange"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MemberSummary"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Members"
+        ],
+        "summary": "Removes a member ranked below you, and unassigns them from every task of the project.",
+        "description": "Available in the browser only (requirements §6.10).",
+        "operationId": "RemoveMember",
+        "parameters": [
+          {
+            "name": "project",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "userId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/projects/{project}/leave": {
+      "post": {
+        "tags": [
+          "Members"
+        ],
+        "summary": "You leave the project, and are unassigned from its tasks. The Owner can't leave.",
+        "description": "Available in the browser only (requirements §6.10).",
+        "operationId": "LeaveProject",
+        "parameters": [
+          {
+            "name": "project",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/projects/{project}/invitations": {
+      "get": {
+        "tags": [
+          "Members"
+        ],
+        "summary": "The project's pending invitations; needs ManageMembers.",
+        "operationId": "ListProjectInvitations",
+        "parameters": [
+          {
+            "name": "project",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/PendingInvitation"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Members"
+        ],
+        "summary": "Invites an active user with a role ranked below yours; viewer when left out.",
+        "description": "The user becomes a member only by accepting. Available in the browser only (requirements §6.10).",
+        "operationId": "InviteMember",
+        "parameters": [
+          {
+            "name": "project",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewInvitation"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PendingInvitation"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/projects/{project}/invitees": {
+      "get": {
+        "tags": [
+          "Members"
+        ],
+        "summary": "Active users whose username or display name contains the text, marked as members or invited ones; at most 20.",
+        "description": "Rate-limited per user: 60 searches a minute by default. Available in the browser only (requirements §6.10).",
+        "operationId": "SearchInvitees",
+        "parameters": [
+          {
+            "name": "project",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "text",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Invitee"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/projects/{project}/invitations/{invitationId}": {
+      "patch": {
+        "tags": [
+          "Members"
+        ],
+        "summary": "Changes the role a pending invitation offers, within the rank rules.",
+        "description": "Available in the browser only (requirements §6.10).",
+        "operationId": "ChangeInvitationRole",
+        "parameters": [
+          {
+            "name": "project",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "invitationId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RoleChange"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PendingInvitation"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Members"
+        ],
+        "summary": "Revokes a pending invitation that offers a role ranked below yours.",
+        "description": "Available in the browser only (requirements §6.10).",
+        "operationId": "RevokeInvitation",
+        "parameters": [
+          {
+            "name": "project",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "invitationId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/me/invitations": {
+      "get": {
+        "tags": [
+          "Members"
+        ],
+        "summary": "Your pending project invitations, newest first.",
+        "operationId": "ListOwnInvitations",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/OwnInvitation"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/me/invitations/{invitationId}/accept": {
+      "post": {
+        "tags": [
+          "Members"
+        ],
+        "summary": "Accepts one of your invitations: you become a member with the offered role.",
+        "description": "Available in the browser only (requirements §6.10).",
+        "operationId": "AcceptInvitation",
+        "parameters": [
+          {
+            "name": "invitationId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectSummary"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/me/invitations/{invitationId}/decline": {
+      "post": {
+        "tags": [
+          "Members"
+        ],
+        "summary": "Declines one of your invitations, which removes it. Nobody is notified.",
+        "description": "Available in the browser only (requirements §6.10).",
+        "operationId": "DeclineInvitation",
+        "parameters": [
+          {
+            "name": "invitationId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/auth/sign-in": {
       "post": {
         "tags": [
@@ -1531,10 +3242,925 @@
           }
         }
       }
+    },
+    "/api/v1/session/reauthenticate": {
+      "post": {
+        "tags": [
+          "Session"
+        ],
+        "summary": "Confirms the signed-in user's identity with their password, for sensitive actions in the next 15 minutes.",
+        "operationId": "Reauthenticate",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Reauthenticate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/registration": {
+      "post": {
+        "tags": [
+          "Registration"
+        ],
+        "summary": "Creates an account with the User role, using up the invite link if one is given.",
+        "description": "Without a usable invite link, works only while registration is open (FLOWE_REGISTRATION=open).",
+        "operationId": "Register",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Register"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          }
+        },
+        "security": [ ]
+      }
+    },
+    "/api/v1/registration/invite-check": {
+      "post": {
+        "tags": [
+          "Registration"
+        ],
+        "summary": "Whether an invite link can still be used. Checking never uses it up.",
+        "operationId": "CheckInviteLink",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CheckInviteLink"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InviteLinkCheck"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          }
+        },
+        "security": [ ]
+      }
+    },
+    "/api/v1/admin/invites": {
+      "get": {
+        "tags": [
+          "Admin"
+        ],
+        "summary": "Active invite links, newest first, and used ones with who used them, most recently used first.",
+        "description": "Needs ManageInvites. Every call is recorded in the audit log.",
+        "operationId": "ListInvites",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InviteList"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Admin"
+        ],
+        "summary": "Creates a single-use invite link. The link is in this response only; Flowe keeps just a hash of it.",
+        "description": "Needs ManageInvites and re-authentication within the last 15 minutes. Browser only.",
+        "operationId": "CreateInviteLink",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateInviteLink"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NewInviteLink"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/invites/{inviteLinkId}": {
+      "delete": {
+        "tags": [
+          "Admin"
+        ],
+        "summary": "Revokes an unused invite link, which deletes it.",
+        "description": "Needs ManageInvites. Browser only.",
+        "operationId": "RevokeInviteLink",
+        "parameters": [
+          {
+            "name": "inviteLinkId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/me/profile": {
+      "patch": {
+        "tags": [
+          "Profile"
+        ],
+        "summary": "Changes the signed-in user's display name.",
+        "operationId": "UpdateProfile",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateProfile"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CurrentUser"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/me/preferences": {
+      "patch": {
+        "tags": [
+          "Profile"
+        ],
+        "summary": "Changes the signed-in user's appearance and regional settings; a field left out stays as it is.",
+        "description": "The time zone, an IANA ID such as Europe/Prague, decides the offset of every time the API writes for the user, and how times without an offset are read.",
+        "operationId": "UpdatePreferences",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdatePreferences"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CurrentUser"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/me/avatar": {
+      "put": {
+        "tags": [
+          "Profile"
+        ],
+        "summary": "Gives the signed-in user a new avatar, cut from a JPEG, PNG or WebP image.",
+        "description": "A multipart form with the image as file, and the square the avatar shows as cropX, cropY and cropSize, in the image's pixels as it is displayed (turned as its EXIF orientation says). The avatar is stored as WebP at 256 and 64 pixels; the one it replaces is deleted.",
+        "operationId": "UploadAvatar",
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/AvatarUploadForm"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CurrentUser"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Profile"
+        ],
+        "summary": "Removes the signed-in user's avatar; their initials stand in again.",
+        "operationId": "RemoveAvatar",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CurrentUser"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/files/{id}": {
+      "get": {
+        "tags": [
+          "Files"
+        ],
+        "summary": "A file's content, such as an avatar, which any signed-in user may see.",
+        "description": "A file's content never changes; a new avatar is a new file. Avatars may therefore be cached for good.",
+        "operationId": "GetFile",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "image/webp": {
+                "schema": {
+                  "type": "string",
+                  "format": "byte"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
     "schemas": {
+      "ActiveInvite": {
+        "required": [
+          "id",
+          "createdBy",
+          "createdAt",
+          "expiresAt"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "createdBy": {
+            "$ref": "#/components/schemas/UserSummary"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "expiresAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "description": "An invite link that can still be used, and so revoked."
+      },
       "ApiProblem": {
         "required": [
           "type",
@@ -1566,10 +4192,15 @@
               "auth.sign_in_failed",
               "access.channel_not_allowed",
               "access.forbidden",
+              "auth.reauthentication_required",
               "csrf.token_invalid",
               "csrf.cross_origin",
               "setup.required",
               "setup.already_completed",
+              "user.username_taken",
+              "registration.invitation_only",
+              "invite.not_found",
+              "invite.already_used",
               "project.key_unavailable",
               "project.limit_reached",
               "project.not_found",
@@ -1581,7 +4212,18 @@
               "column.done_column_color_fixed",
               "task.not_found",
               "project.task_limit_reached",
+              "member.not_found",
+              "invitation.not_found",
+              "member.already_member",
+              "invitation.already_pending",
+              "member.rank_not_allowed",
+              "member.owner_cannot_leave",
+              "member.already_owner",
+              "user.not_found",
+              "task.assignee_not_assignable",
+              "task.assignee_limit_reached",
               "concurrency.conflict",
+              "file.not_found",
               "rate_limit.exceeded",
               "server.busy",
               "server.error"
@@ -1612,11 +4254,61 @@
         },
         "description": "Every error response: Problem Details (RFC 9457) with Flowe's stable error code, every invalid\nfield, and the trace ID that links an error report to the log (architecture: REST API, Errors)."
       },
+      "Avatar": {
+        "required": [
+          "fileId",
+          "thumbnailFileId"
+        ],
+        "type": "object",
+        "properties": {
+          "fileId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "thumbnailFileId": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "description": "A user's avatar (requirements §6.1): the files of its two sizes, 256 and 64 pixels square, each\ndownloaded from `/api/v1/files/{id}`. A new avatar has new files, so their content never changes."
+      },
+      "AvatarUploadForm": {
+        "required": [
+          "file",
+          "cropX",
+          "cropY",
+          "cropSize"
+        ],
+        "type": "object",
+        "properties": {
+          "file": {
+            "description": "A JPEG, PNG or WebP image.",
+            "$ref": "#/components/schemas/IFormFile"
+          },
+          "cropX": {
+            "type": "integer",
+            "description": "The left edge of the square the avatar shows.",
+            "format": "int32"
+          },
+          "cropY": {
+            "type": "integer",
+            "description": "Its top edge.",
+            "format": "int32"
+          },
+          "cropSize": {
+            "type": "integer",
+            "description": "Its side.",
+            "format": "int32"
+          }
+        },
+        "description": "The avatar upload's form, for the OpenAPI document."
+      },
       "Board": {
         "required": [
           "project",
           "columns",
           "tasks",
+          "members",
           "permissions"
         ],
         "type": "object",
@@ -1639,6 +4331,13 @@
             },
             "description": "Every task on the board, column by column in manual order; full details load when a task is opened."
           },
+          "members": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MemberSummary"
+            },
+            "description": "The project's members, highest role first, whom tasks' assignees name by ID."
+          },
           "permissions": {
             "type": "array",
             "items": {
@@ -1647,7 +4346,7 @@
             "description": "The user's permissions in the project, which decide the controls shown."
           }
         },
-        "description": "What opening a project's board loads (requirements §8.1, §14.5): the project, its columns in\nboard order, a summary of every task on the board and what the user may do there."
+        "description": "What opening a project's board loads (requirements §8.1, §14.5): the project, its columns in\nboard order, a summary of every task on the board, the members and what the user may do there."
       },
       "BoardColumn": {
         "required": [
@@ -1759,6 +4458,18 @@
         },
         "description": "The project at the top of its board."
       },
+      "CheckInviteLink": {
+        "required": [
+          "token"
+        ],
+        "type": "object",
+        "properties": {
+          "token": {
+            "type": "string"
+          }
+        },
+        "description": "Whether an invite link can still be used, asked when the registration page opens (architecture:\nSetup, registration and reset links). It never consumes the link. The token travels in the body,\nnever in the address (ADR 0029)."
+      },
       "Color": {
         "enum": [
           "blue",
@@ -1837,9 +4548,54 @@
             "maxLength": 64,
             "minLength": 1,
             "type": "string"
+          },
+          "dateFormat": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/DateFormat"
+              }
+            ]
+          },
+          "timeFormat": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/TimeFormat"
+              }
+            ]
+          },
+          "firstDayOfWeek": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/FirstDayOfWeek"
+              }
+            ]
           }
         },
-        "description": "Creates the first user as Super Admin, with the setup code from the log (requirements §6.2).\nThe time zone is the IANA zone the browser reports, the user's zone from then on (requirements\n§13.3). The new Super Admin then signs in. 2FA enrolment joins setup with step 8 of the\ndelivery plan."
+        "description": "Creates the first user as Super Admin, with the setup code from the log (requirements §6.2).\nThe time zone is the IANA zone the browser reports, the user's zone from then on (requirements\n§13.3); the date format, clock and first day of the week are those of the browser's language,\nor the defaults when left out. The new Super Admin then signs in. 2FA enrolment joins setup with step 8 of the\ndelivery plan."
+      },
+      "CreateInviteLink": {
+        "required": [
+          "expiresInDays"
+        ],
+        "type": "object",
+        "properties": {
+          "expiresInDays": {
+            "type": "integer",
+            "description": "1, 3, 7, 14 or 30 days; 7 when left out.",
+            "format": "int32",
+            "default": 7
+          }
+        },
+        "description": "Creates a single-use invite link (requirements §6.3). It needs ManageInvites and\nre-authentication: with a stolen admin session, an invite link would give the attacker an\naccount of their own (requirements §6.4)."
       },
       "CreateProject": {
         "required": [
@@ -1894,7 +4650,10 @@
         "required": [
           "id",
           "username",
-          "displayName"
+          "displayName",
+          "systemPermissions",
+          "avatar",
+          "preferences"
         ],
         "type": "object",
         "properties": {
@@ -1907,8 +4666,37 @@
           },
           "displayName": {
             "type": "string"
+          },
+          "systemPermissions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SystemPermissionCode"
+            }
+          },
+          "avatar": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/Avatar"
+              }
+            ]
+          },
+          "preferences": {
+            "$ref": "#/components/schemas/Preferences"
           }
-        }
+        },
+        "description": "The signed-in user, with their effective system permissions (requirements §6.7), so the web\napp shows the admin area and its sections only to those who can use them (requirements §6.8),\ntheir avatar, if any, and the appearance and regional settings the web app applies (requirements §13.3)."
+      },
+      "DateFormat": {
+        "enum": [
+          "monthNameDayYear",
+          "dayMonthNameYear",
+          "dayMonthYearDotted",
+          "monthDayYearSlashed",
+          "iso"
+        ]
       },
       "FieldError": {
         "required": [
@@ -1925,6 +4713,154 @@
           }
         },
         "description": "One rule a field broke, e.g. `too_long` with \"At most 32 characters.\"."
+      },
+      "FirstDayOfWeek": {
+        "enum": [
+          "monday",
+          "sunday"
+        ]
+      },
+      "IFormFile": {
+        "type": "string",
+        "format": "binary"
+      },
+      "InvitedProject": {
+        "required": [
+          "id",
+          "key",
+          "name",
+          "color"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "key": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "color": {
+            "$ref": "#/components/schemas/Color"
+          }
+        },
+        "description": "The project of an invitation, as far as the invited user may see it before accepting."
+      },
+      "Invitee": {
+        "required": [
+          "user",
+          "status"
+        ],
+        "type": "object",
+        "properties": {
+          "user": {
+            "description": "The user.",
+            "$ref": "#/components/schemas/Person"
+          },
+          "status": {
+            "description": "Whether the user can be invited, is a member already or has a pending invitation.",
+            "$ref": "#/components/schemas/InviteeStatus"
+          }
+        },
+        "description": "A user found when searching for someone to invite, and whether they can be."
+      },
+      "InviteeStatus": {
+        "enum": [
+          "available",
+          "member",
+          "invited"
+        ],
+        "description": "Whether a user found by the search can be invited (requirements §7.4)."
+      },
+      "InviteLinkCheck": {
+        "required": [
+          "usable"
+        ],
+        "type": "object",
+        "properties": {
+          "usable": {
+            "type": "boolean",
+            "description": "False for a link that doesn't exist, was revoked, was used or has expired: the answer never\ntells which (requirements §6.3)."
+          }
+        }
+      },
+      "InviteList": {
+        "required": [
+          "active",
+          "used"
+        ],
+        "type": "object",
+        "properties": {
+          "active": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ActiveInvite"
+            },
+            "description": "Unused links that haven't expired, newest first. Expired ones are left out; the cleanup job deletes them."
+          },
+          "used": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/UsedInvite"
+            },
+            "description": "Links someone registered with, most recently used first."
+          }
+        }
+      },
+      "MemberSummary": {
+        "required": [
+          "id",
+          "username",
+          "displayName",
+          "avatar",
+          "role",
+          "canBeAssigned",
+          "joinedAt"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The user's ID.",
+            "format": "uuid"
+          },
+          "username": {
+            "type": "string",
+            "description": "The username, shown next to the display name where telling people apart matters (requirements §6.1)."
+          },
+          "displayName": {
+            "type": "string",
+            "description": "The display name."
+          },
+          "avatar": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "The avatar, if the user has one.",
+                "$ref": "#/components/schemas/Avatar"
+              }
+            ]
+          },
+          "role": {
+            "description": "The member's project role.",
+            "$ref": "#/components/schemas/RoleName"
+          },
+          "canBeAssigned": {
+            "type": "boolean",
+            "description": "Whether the role lets the member be assigned to tasks; Viewers can't be (requirements §8.3)."
+          },
+          "joinedAt": {
+            "type": "string",
+            "description": "When the user became a member.",
+            "format": "date-time"
+          }
+        },
+        "description": "A member of a project (requirements §7.4)."
       },
       "MoveColumnBody": {
         "type": "object",
@@ -1947,6 +4883,56 @@
           }
         },
         "description": "Where a column goes: after one column, or else before another."
+      },
+      "NewInvitation": {
+        "required": [
+          "userId"
+        ],
+        "type": "object",
+        "properties": {
+          "userId": {
+            "type": "string",
+            "description": "The user to invite, who must be active, not a member and not invited already.",
+            "format": "uuid"
+          },
+          "role": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "The role offered; Viewer when left out (requirements §7.4).",
+                "$ref": "#/components/schemas/RoleName"
+              }
+            ]
+          }
+        },
+        "description": "An invitation to send."
+      },
+      "NewInviteLink": {
+        "required": [
+          "id",
+          "url",
+          "expiresAt"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The link's ID, under which the admin area lists it.",
+            "format": "uuid"
+          },
+          "url": {
+            "type": "string",
+            "description": "The link to hand over, shown this once.",
+            "format": "uri"
+          },
+          "expiresAt": {
+            "type": "string",
+            "description": "When the link stops working, unless it has been used.",
+            "format": "date-time"
+          }
+        }
       },
       "NewTask": {
         "required": [
@@ -1992,9 +4978,70 @@
             ],
             "description": "When the task is due. Without an offset, the time is read in the user's time zone.",
             "format": "date-time"
+          },
+          "assignees": {
+            "maxItems": 20,
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "The members to assign at once, whose roles must be assignable (requirements §8.3)."
           }
         },
         "description": "A new task's column and fields; only the title is required."
+      },
+      "OwnershipTransfer": {
+        "required": [
+          "userId"
+        ],
+        "type": "object",
+        "properties": {
+          "userId": {
+            "type": "string",
+            "description": "The member's user ID.",
+            "format": "uuid"
+          }
+        },
+        "description": "The member who becomes the Owner."
+      },
+      "OwnInvitation": {
+        "required": [
+          "id",
+          "project",
+          "role",
+          "invitedBy",
+          "invitedAt"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The invitation's ID, to accept or decline it.",
+            "format": "uuid"
+          },
+          "project": {
+            "description": "The project the user is invited to.",
+            "$ref": "#/components/schemas/InvitedProject"
+          },
+          "role": {
+            "description": "The role the user gets by accepting.",
+            "$ref": "#/components/schemas/RoleName"
+          },
+          "invitedBy": {
+            "description": "Who sent the invitation.",
+            "$ref": "#/components/schemas/UserSummary"
+          },
+          "invitedAt": {
+            "type": "string",
+            "description": "When it was sent.",
+            "format": "date-time"
+          }
+        },
+        "description": "One of the signed-in user's own pending invitations (requirements §7.4, §13.8)."
       },
       "PatchValueOfDateTimeOffset": {
         "type": [
@@ -2003,6 +5050,41 @@
         ],
         "description": "A field of a partial update that may be left out (architecture: REST API, Partial updates): a\nfield that wasn't sent stays as it is, while `null` clears it. The API reads it with a JSON\nconverter of its own; a field missing from the body keeps the default, which has no value.",
         "format": "date-time"
+      },
+      "PendingInvitation": {
+        "required": [
+          "id",
+          "user",
+          "role",
+          "invitedBy",
+          "invitedAt"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The invitation's ID.",
+            "format": "uuid"
+          },
+          "user": {
+            "description": "The invited user.",
+            "$ref": "#/components/schemas/Person"
+          },
+          "role": {
+            "description": "The role the user gets by accepting.",
+            "$ref": "#/components/schemas/RoleName"
+          },
+          "invitedBy": {
+            "description": "Who sent the invitation.",
+            "$ref": "#/components/schemas/UserSummary"
+          },
+          "invitedAt": {
+            "type": "string",
+            "description": "When it was sent.",
+            "format": "date-time"
+          }
+        },
+        "description": "A pending invitation to a project, as users with ManageMembers see it (requirements §7.4)."
       },
       "PermissionCode": {
         "enum": [
@@ -2019,6 +5101,62 @@
         ],
         "description": "A project permission (requirements §7.2), as results name it, so clients can show only the\ncontrols the user's role allows. It mirrors Domain's catalog, which presentation code can't see (ADR 0001)."
       },
+      "Person": {
+        "required": [
+          "id",
+          "username",
+          "displayName",
+          "avatar"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "username": {
+            "type": "string"
+          },
+          "displayName": {
+            "type": "string"
+          },
+          "avatar": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/Avatar"
+              }
+            ]
+          }
+        },
+        "description": "A user where people are listed, as in member lists and among a task's assignees: the display\nname, the username that tells two people with the same display name apart (requirements §6.1),\nand the avatar, if any."
+      },
+      "Preferences": {
+        "required": [
+          "timeZone",
+          "dateFormat",
+          "timeFormat",
+          "firstDayOfWeek"
+        ],
+        "type": "object",
+        "properties": {
+          "timeZone": {
+            "type": "string"
+          },
+          "dateFormat": {
+            "$ref": "#/components/schemas/DateFormat"
+          },
+          "timeFormat": {
+            "$ref": "#/components/schemas/TimeFormat"
+          },
+          "firstDayOfWeek": {
+            "$ref": "#/components/schemas/FirstDayOfWeek"
+          }
+        },
+        "description": "A user's regional settings (requirements §13.3), as requests and results name them. The time\nzone is an IANA ID such as `Europe/Prague`."
+      },
       "Priority": {
         "enum": [
           "low",
@@ -2027,6 +5165,130 @@
           "critical"
         ],
         "description": "A task's priority (requirements §8.3), as requests and results name it. It mirrors Domain's\nlevels, which presentation code can't see (ADR 0001)."
+      },
+      "ProjectChanges": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "maxLength": 100,
+            "minLength": 1,
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The new name."
+          },
+          "description": {
+            "maxLength": 20000,
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The new description, as Markdown; empty clears it."
+          },
+          "color": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "The new color.",
+                "$ref": "#/components/schemas/Color"
+              }
+            ]
+          },
+          "version": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "description": "The project's version the edit was made on, for conflict detection (requirements §9.1).",
+            "format": "int32"
+          }
+        },
+        "description": "A project's new fields; a field left out stays as it is."
+      },
+      "ProjectDetails": {
+        "required": [
+          "id",
+          "key",
+          "name",
+          "description",
+          "color",
+          "owner",
+          "memberCount",
+          "taskCount",
+          "createdAt",
+          "createdBy",
+          "lastChangedAt",
+          "version",
+          "permissions"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The project's internal ID.",
+            "format": "uuid"
+          },
+          "key": {
+            "type": "string",
+            "description": "The project key, such as `WEB`; it never changes."
+          },
+          "name": {
+            "type": "string",
+            "description": "The project's name."
+          },
+          "description": {
+            "type": "string",
+            "description": "The project's description, as Markdown; empty when it has none."
+          },
+          "color": {
+            "description": "The color its icon is drawn in.",
+            "$ref": "#/components/schemas/Color"
+          },
+          "owner": {
+            "description": "The project's one Owner.",
+            "$ref": "#/components/schemas/UserSummary"
+          },
+          "memberCount": {
+            "type": "integer",
+            "description": "How many members the project has.",
+            "format": "int32"
+          },
+          "taskCount": {
+            "type": "integer",
+            "description": "The tasks on the board: not archived, not in the trash.",
+            "format": "int32"
+          },
+          "createdAt": {
+            "type": "string",
+            "description": "When the project was created.",
+            "format": "date-time"
+          },
+          "createdBy": {
+            "description": "Who created it.",
+            "$ref": "#/components/schemas/UserSummary"
+          },
+          "lastChangedAt": {
+            "type": "string",
+            "description": "When anything in the project last changed (ADR 0042).",
+            "format": "date-time"
+          },
+          "version": {
+            "type": "integer",
+            "description": "Increases with every edit of the name, description or color; sent back with edits (requirements §9.1).",
+            "format": "int32"
+          },
+          "permissions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PermissionCode"
+            },
+            "description": "The user's permissions in the project, which decide the controls shown."
+          }
+        },
+        "description": "A project as Project details and the project settings show it (requirements §7.1). Project tags\njoin it with step 5 (architecture: Delivery plan)."
       },
       "ProjectKeyCheck": {
         "required": [
@@ -2053,7 +5315,8 @@
           "color",
           "owner",
           "taskCount",
-          "lastChangedAt"
+          "lastChangedAt",
+          "permissions"
         ],
         "type": "object",
         "properties": {
@@ -2087,9 +5350,125 @@
             "type": "string",
             "description": "When anything in the project last changed (ADR 0042).",
             "format": "date-time"
+          },
+          "permissions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PermissionCode"
+            },
+            "description": "The user's permissions in the project, which decide the items of its options menu."
           }
         },
         "description": "A project as the home page shows it (requirements §13.8). Project tags, favorites and presence\njoin it with the steps that bring them (architecture: Delivery plan)."
+      },
+      "Reauthenticate": {
+        "required": [
+          "password"
+        ],
+        "type": "object",
+        "properties": {
+          "password": {
+            "maxLength": 128,
+            "type": "string"
+          }
+        },
+        "description": "Confirms the signed-in user's identity again, before a sensitive action (requirements §6.4).\nUntil 2FA arrives with step 8 of the delivery plan, the password is the only way."
+      },
+      "Register": {
+        "required": [
+          "username",
+          "displayName",
+          "password",
+          "timeZone"
+        ],
+        "type": "object",
+        "properties": {
+          "username": {
+            "maxLength": 32,
+            "minLength": 3,
+            "type": "string"
+          },
+          "displayName": {
+            "maxLength": 64,
+            "minLength": 1,
+            "type": "string"
+          },
+          "password": {
+            "maxLength": 128,
+            "minLength": 12,
+            "type": "string"
+          },
+          "timeZone": {
+            "maxLength": 64,
+            "minLength": 1,
+            "type": "string"
+          },
+          "inviteToken": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "dateFormat": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/DateFormat"
+              }
+            ]
+          },
+          "timeFormat": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/TimeFormat"
+              }
+            ]
+          },
+          "firstDayOfWeek": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/FirstDayOfWeek"
+              }
+            ]
+          }
+        },
+        "description": "Creates an account with the User role (requirements §6.3): with a usable invite link, which it\nuses up, or without one while registration is open. The time zone is the IANA zone the browser\nreports (requirements §13.3), and the date format, clock and first day of the week are those of\nthe browser's language; left out, they take the defaults. `InviteToken` is the token from the invite link, if the page\nwas opened with one. The new user then signs in."
+      },
+      "RegistrationMode": {
+        "enum": [
+          "inviteOnly",
+          "open"
+        ],
+        "description": "Who may create an account (requirements §6.3), set by the operator through `FLOWE_REGISTRATION`."
+      },
+      "RoleChange": {
+        "required": [
+          "role"
+        ],
+        "type": "object",
+        "properties": {
+          "role": {
+            "$ref": "#/components/schemas/RoleName"
+          }
+        },
+        "description": "A new role for a member or an invitation; it must rank below the actor's own."
+      },
+      "RoleName": {
+        "enum": [
+          "owner",
+          "admin",
+          "member",
+          "viewer"
+        ],
+        "description": "A built-in project role (requirements §7.2), as requests and results name it, highest rank\nfirst. It mirrors Domain's roles, which presentation code can't see (ADR 0001)."
       },
       "SignIn": {
         "required": [
@@ -2109,6 +5488,19 @@
         },
         "description": "Signs in with a username and password (requirements §6.4). Any failure gives the same generic error."
       },
+      "SystemPermissionCode": {
+        "enum": [
+          "manageUsers",
+          "manageInvites",
+          "manageSettings",
+          "viewAuditLog",
+          "manageAllProjects",
+          "resetTwoFactor",
+          "manageSystemAdmins",
+          "accessProjectContent"
+        ],
+        "description": "A system permission (requirements §6.7), as results name it. It mirrors Domain's catalog, which\npresentation code can't see (ADR 0001)."
+      },
       "SystemStatus": {
         "required": [
           "setupRequired",
@@ -2116,7 +5508,8 @@
           "passwordMinStrength",
           "version",
           "changelogUrl",
-          "documentationUrl"
+          "documentationUrl",
+          "registration"
         ],
         "type": "object",
         "properties": {
@@ -2147,6 +5540,10 @@
             "type": "string",
             "description": "The footer's \"Documentation\" link: the documentation in the linked source.",
             "format": "uri"
+          },
+          "registration": {
+            "description": "Whether anyone may create an account, so the sign-in page offers \"Create account\" only then\n(requirements §6.3).",
+            "$ref": "#/components/schemas/RegistrationMode"
           }
         }
       },
@@ -2209,6 +5606,7 @@
           "createdAt",
           "createdBy",
           "updatedAt",
+          "assignees",
           "version",
           "revision"
         ],
@@ -2278,6 +5676,13 @@
             "description": "When the task moved into the done column, while it is there.",
             "format": "date-time"
           },
+          "assignees": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Person"
+            },
+            "description": "The assigned members, in the order they were assigned."
+          },
           "version": {
             "type": "integer",
             "description": "Increases with every edit of the title, description, priority or due date; sent back with edits (requirements §9.1).",
@@ -2332,6 +5737,7 @@
           "priority",
           "createdAt",
           "updatedAt",
+          "assignees",
           "revision"
         ],
         "type": "object",
@@ -2392,13 +5798,116 @@
             "description": "When the task moved into the done column, while it is there.",
             "format": "date-time"
           },
+          "assignees": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "The IDs of the assigned members, in the order they were assigned; the board lists the members."
+          },
           "revision": {
             "type": "integer",
             "description": "Increases with every change, moves included.",
             "format": "int64"
           }
         },
-        "description": "The lightweight form of a task that the board loads for every task (requirements §14.5). Tags,\nassignees and the checklist and attachment counts join it with the steps that bring them."
+        "description": "The lightweight form of a task that the board loads for every task (requirements §14.5). Tags\nand the checklist and attachment counts join it with the steps that bring them."
+      },
+      "TimeFormat": {
+        "enum": [
+          "twentyFourHour",
+          "twelveHour"
+        ]
+      },
+      "UpdatePreferences": {
+        "type": "object",
+        "properties": {
+          "timeZone": {
+            "maxLength": 64,
+            "minLength": 1,
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "dateFormat": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/DateFormat"
+              }
+            ]
+          },
+          "timeFormat": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/TimeFormat"
+              }
+            ]
+          },
+          "firstDayOfWeek": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/FirstDayOfWeek"
+              }
+            ]
+          }
+        },
+        "description": "Changes the user's regional settings, which apply at once, on every device\n(requirements §13.3). A field left out stays as it is. The time zone also decides the times\nthe REST API and MCP write for the user (ADR 0021)."
+      },
+      "UpdateProfile": {
+        "required": [
+          "displayName"
+        ],
+        "type": "object",
+        "properties": {
+          "displayName": {
+            "maxLength": 64,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "description": "Changes the user's display name, which everyone they work with sees (requirements §6.1). The\nusername can't be changed here; users with ManageUsers change it in the admin area."
+      },
+      "UsedInvite": {
+        "required": [
+          "id",
+          "usedBy",
+          "usedAt",
+          "createdBy",
+          "createdAt"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "usedBy": {
+            "$ref": "#/components/schemas/UserSummary"
+          },
+          "usedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "createdBy": {
+            "$ref": "#/components/schemas/UserSummary"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "description": "An invite link that created an account: who used it and when (requirements §6.3)."
       },
       "UserSummary": {
         "required": [
@@ -2453,7 +5962,22 @@
       "name": "Tasks"
     },
     {
+      "name": "Members"
+    },
+    {
       "name": "Session"
+    },
+    {
+      "name": "Registration"
+    },
+    {
+      "name": "Admin"
+    },
+    {
+      "name": "Profile"
+    },
+    {
+      "name": "Files"
     }
   ]
 }

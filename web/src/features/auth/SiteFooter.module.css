@@ -7,15 +7,14 @@
   line-height: 1rem;
 }
 
+/* Like the header, the footer spans the whole window, with the edge margins. */
 .content {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: var(--space-2) var(--space-6);
-  max-width: calc(var(--layout-content-width) + 2 * var(--layout-page-margin));
-  margin: 0 auto;
-  padding: var(--space-5) var(--layout-page-margin);
+  padding: var(--space-5) var(--layout-edge-margin);
 }
 
 .version {
@@ -46,17 +45,11 @@
   text-decoration: underline;
 }
 
-@media (max-width: 64rem) {
-  .content {
-    padding-inline: var(--layout-page-margin-tablet);
-  }
-}
-
 @media (max-width: 48rem) {
   .content {
     flex-direction: column;
     justify-content: center;
-    padding: var(--space-5) var(--layout-page-margin-phone);
+    padding: var(--space-5) var(--layout-edge-margin-phone);
     text-align: center;
   }
 

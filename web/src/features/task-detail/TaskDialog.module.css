@@ -80,6 +80,12 @@
   white-space: nowrap;
 }
 
+.column bdi {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 .dot {
   flex: none;
   width: 0.5rem;
@@ -194,8 +200,7 @@
   scrollbar-color: var(--color-border) transparent;
 }
 
-.empty,
-.none {
+.empty {
   margin: 0;
   color: var(--color-text-muted);
   font-size: var(--font-size-small);
@@ -345,9 +350,13 @@
     border-radius: 0;
   }
 
+  /*
+   * The title takes the width it needs and the sides share the rest equally, which keeps it
+   * centered; once the sides are down to their buttons, the title shrinks instead.
+   */
   .header {
     display: grid;
-    grid-template-columns: 4.5rem minmax(0, 1fr) 4.5rem;
+    grid-template-columns: minmax(max-content, 1fr) minmax(0, auto) minmax(max-content, 1fr);
     padding: 0.5rem var(--space-3);
   }
 
@@ -397,7 +406,10 @@
     order: 1;
   }
 
+  /* The labels' column, which the assignees' row (Assignees.module.css) lines up with. */
   .properties {
+    --property-label-width: 5rem;
+
     order: 2;
     gap: var(--space-3);
     width: auto;
@@ -420,8 +432,8 @@
   .divider + .metadata .metadataRow,
   .dueField > :first-child {
     display: grid;
-    /* As wide as the longest label, "Completed". */
-    grid-template-columns: 4rem minmax(0, 1fr);
+    /* Wider than the longest labels, "Completed" and "Assignees", so each has room after it. */
+    grid-template-columns: var(--property-label-width) minmax(0, 1fr);
     gap: var(--space-2);
     align-items: center;
   }

@@ -6,4 +6,7 @@ namespace Flowe.Application.Common.Work;
 public enum WorkKind
 {
     PasswordHashing,
+
+    /// <summary>Decoding and re-encoding uploaded images, which needs up to about 250 MB each (ADR 0019).</summary>
+    ImageProcessing,
 }

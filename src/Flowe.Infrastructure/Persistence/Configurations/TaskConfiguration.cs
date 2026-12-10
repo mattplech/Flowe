@@ -44,5 +44,22 @@ internal sealed class TaskConfiguration : IEntityTypeConfiguration<TaskItem>
         builder.HasIndex(task => new { task.ProjectId, task.Number }).IsUnique();
 
         builder.HasQueryFilter(SoftDelete.Filter, task => task.DeletedAt == null);
+
+        // A list of its own, loaded only when a use case needs it (architecture: Hot paths and bulk changes).
+        builder.HasMany(task => task.Assignees).WithOne().HasForeignKey(assignee => assignee.TaskId).OnDelete(DeleteBehavior.Cascade);
+        builder.Navigation(task => task.Assignees).UsePropertyAccessMode(PropertyAccessMode.Field);
+    }
+}
+
+internal sealed class TaskAssigneeConfiguration : IEntityTypeConfiguration<TaskAssignee>
+{
+    public void Configure(EntityTypeBuilder<TaskAssignee> builder)
+    {
+        builder.ToTable("task_assignees");
+        builder.HasKey(assignee => new { assignee.TaskId, assignee.UserId });
+        builder.HasOne<User>().WithMany().HasForeignKey(assignee => assignee.UserId).OnDelete(DeleteBehavior.Restrict);
+
+        // Removing a member's assignments finds them by user (requirements §7.4).
+        builder.HasIndex(assignee => assignee.UserId);
     }
 }
