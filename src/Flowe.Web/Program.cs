@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 using Flowe.Api;
+using Flowe.Application.Demo;
 using Flowe.Application.Setup;
 using Flowe.Infrastructure;
 using Flowe.Web.Cli;
@@ -9,6 +10,7 @@ using Flowe.Web.Composition;
 using Flowe.Web.Hosting;
 using Flowe.Web.Logging;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
+using Microsoft.Extensions.Options;
 
 // The same executable runs the CLI subcommands (ADR 0026).
 if (Subcommands.IsRequested(args))
@@ -30,6 +32,8 @@ builder.Services.AddFloweInfrastructure(builder.Configuration);
 builder.Services.AddFloweApi(builder.Configuration);
 builder.Services.AddOptions<SourceCodeOptions>().Bind(builder.Configuration).ValidateDataAnnotations().ValidateOnStart();
 builder.Services.AddSingleton<ISourceCodeLink, SourceCodeLink>();
+builder.Services.AddOptions<DemoOptions>().Bind(builder.Configuration).ValidateOnStart();
+builder.Services.AddSingleton(services => new DemoSettings(services.GetRequiredService<IOptions<DemoOptions>>().Value.Enabled));
 builder.Services.AddClientApp();
 if (!OpenApiDocumentGenerator.IsRunning)
 {
@@ -43,11 +47,19 @@ var app = builder.Build();
 if (!OpenApiDocumentGenerator.IsRunning)
 {
     DefaultPasswordCheck.Run(app.Services);
+    DemoModeCheck.Run(app.Services);
     PlainHttpWarning.Run(app.Services);
     OpenRegistrationWarning.Run(app.Services);
     await app.Services.InitializeDatabaseAsync(CancellationToken.None);
     await using var scope = app.Services.CreateAsyncScope();
-    await scope.ServiceProvider.GetRequiredService<SetupStartup>().RunAsync(CancellationToken.None);
+    if (app.Services.GetRequiredService<DemoSettings>().Enabled)
+    {
+        await scope.ServiceProvider.GetRequiredService<DemoStartup>().RunAsync(CancellationToken.None);
+    }
+    else
+    {
+        await scope.ServiceProvider.GetRequiredService<SetupStartup>().RunAsync(CancellationToken.None);
+    }
 }
 
 // The transport protections (ADR 0040): the real client first, so that everything after it,

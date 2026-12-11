@@ -136,6 +136,15 @@ scripts/check.sh --no-e2e     # without the end-to-end tests and their stack
    npm run dev
    ```
 
+**With sample data:** `docker compose -f docker-compose.demo.yml up --build` runs the demo at <http://localhost:8090>, with the accounts listed in the [README](README.md#demo) (requirements §4.6). To develop against it with hot reload, start only its database, published on `127.0.0.1:5433` and kept in memory, and run the backend with the `Demo` launch profile, which sets `FLOWE_DEMO=true` and that port; then start the web app as in step 3:
+
+```sh
+docker compose -f docker-compose.demo.yml up --detach db
+dotnet run --project src/Flowe.Web --launch-profile Demo
+```
+
+The first start adds the sample data. Later starts against the same database add nothing; `docker compose -f docker-compose.demo.yml down` empties it. When a feature changes what the app can show, its slice extends the sample data in `src/Flowe.Application/Demo/DemoContent.cs` (requirements §2.5).
+
 **Open the app at `localhost`, not `127.0.0.1`.** The app accepts requests only for the host name in `FLOWE_PUBLIC_BASE_URL` and answers any other with a bare 400 (ADR 0040). The port isn't compared. That host name is `localhost` for both ways of running it: `http://localhost:8080` for the stack (with `FLOWE_HTTP_PORT` in place of 8080 if it is set) and `http://localhost:5173` in [appsettings.Development.json](src/Flowe.Web/appsettings.Development.json). Vite keeps the browser's `Host` header when it forwards requests, so the backend sees the name typed in the browser. To work at another address, set `FLOWE_PUBLIC_BASE_URL` to it; `localhost` then gets the 400 instead, because only one host name is accepted. `FLOWE_HTTP_BIND=127.0.0.1` in `.env.example` is the address Docker publishes the port on, not the address to open.
 
 **Migrations** are generated with the repository's own `dotnet-ef` and applied by the app at startup:

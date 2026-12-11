@@ -37,8 +37,8 @@ function loadEstimator(): Promise<ZxcvbnFactory> {
 }
 
 /**
- * The words tied to the account, one by one, the way the server passes them: zxcvbn finds "Jana"
- * in a password but not the phrase "Jana Nováková". "Flowe" itself always counts.
+ * The words tied to the account, one by one, the way the server passes them: zxcvbn finds "John"
+ * in a password but not the phrase "John Smith". "Flowe" itself always counts.
  */
 function wordsOf(userInputs: readonly string[]): string[] {
   const words = userInputs.flatMap((input) => input.split(/\s+/)).filter((word) => word !== '');

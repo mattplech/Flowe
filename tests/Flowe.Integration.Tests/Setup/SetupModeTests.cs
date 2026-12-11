@@ -23,6 +23,7 @@ public sealed class SetupModeTests(FloweApp app) : IClassFixture<FloweApp>
         status.GetProperty("version").GetString().ShouldNotBeNull().ShouldMatch(@"^\d+\.\d+\.\d+");
         status.GetProperty("changelogUrl").GetString().ShouldBe($"{status.GetProperty("sourceCodeUrl").GetString()}/CHANGELOG.md");
         status.GetProperty("documentationUrl").GetString().ShouldBe($"{status.GetProperty("sourceCodeUrl").GetString()}/docs");
+        status.GetProperty("demo").GetBoolean().ShouldBeFalse();
     }
 
     [Fact]

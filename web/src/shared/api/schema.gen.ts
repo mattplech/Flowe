@@ -1322,6 +1322,11 @@ export interface components {
              *     (requirements §6.3).
              */
             registration: components["schemas"]["RegistrationMode"];
+            /**
+             * @description Whether demo mode is on, so the sign-in page can say where the demo accounts are listed
+             *     (requirements §4.6). The accounts themselves are never sent.
+             */
+            demo: boolean;
         };
         /** @description A task's new fields; a field left out stays as it is. */
         TaskChanges: {

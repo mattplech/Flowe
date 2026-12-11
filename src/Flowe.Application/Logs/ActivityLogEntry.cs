@@ -24,7 +24,7 @@ public sealed class ActivityLogEntry
 
     public required AccessChannel ActorChannel { get; init; }
 
-    /// <summary>A snapshot of the token's or connection's name, shown as "Jana (via Claude)" (requirements §5.3).</summary>
+    /// <summary>A snapshot of the token's or connection's name, shown as "John (via Claude)" (requirements §5.3).</summary>
     public string? ActorClientName { get; init; }
 
     /// <summary>What happened, such as <c>task.moved</c>.</summary>

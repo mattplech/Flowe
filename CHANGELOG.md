@@ -6,6 +6,7 @@ Every release of Flowe is listed here. The format follows [Keep a Changelog](htt
 
 ### Added
 
+- A demo: `docker compose -f docker-compose.demo.yml up --build` starts Flowe at `http://localhost:8090` with sample projects, columns, tasks, members, invitations and five accounts, listed in the README. Each start begins fresh, and nothing outlives `docker compose -f docker-compose.demo.yml down`. `FLOWE_DEMO=true` turns demo mode on, also for `dotnet run --launch-profile Demo`; it works only at a local address. The sign-in page says where the accounts are listed.
 - The project skeleton: the .NET solution with its layers, the React web app, a Docker image and Compose file, CI on GitHub Actions, and unit, architecture, integration and end-to-end tests.
 - The app migrates its database at startup and serves requests with a database role that can't change the schema.
 - A health endpoint, `/health`, and the `flowe healthcheck` command that Compose uses.

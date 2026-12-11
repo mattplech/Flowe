@@ -10,7 +10,7 @@ namespace Flowe.Infrastructure.Accounts;
 /// common passwords, keyboard patterns, repeats, sequences, dates and l33t spellings, and
 /// estimates how many guesses an attacker would need. Passwords scoring below
 /// <see cref="PasswordStrengthOptions.MinScore"/> are refused. The words tied to the account are
-/// passed one by one, because zxcvbn finds "Jana" in a password but not "Jana Nováková" as a
+/// passed one by one, because zxcvbn finds "John" in a password but not "John Smith" as a
 /// phrase; "Flowe" itself always counts as one of them.
 /// </summary>
 internal sealed class ZxcvbnPasswordStrength(IOptions<PasswordStrengthOptions> options) : IPasswordStrength

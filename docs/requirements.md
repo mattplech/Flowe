@@ -66,6 +66,7 @@ An increment is done when:
 - Unit, integration and relevant end-to-end tests pass in CI.
 - The OpenAPI document and the generated TypeScript client are up to date.
 - `docker compose up` on a clean machine starts the app, including database migrations.
+- The sample data of demo mode shows the new feature (§4.6).
 - The build has no warnings; linters and formatters pass.
 - The UI works in both themes, at desktop and phone widths, with the keyboard only, and with reduced motion.
 - Documentation and ADRs reflect the change.
@@ -170,6 +171,27 @@ The final choices are made in the architecture document. Known pitfalls and good
 - Frontend server state should live in a query cache (e.g. TanStack Query) that live updates can patch.
 - OpenIddict is the natural choice for the OAuth authorization server (§6.12).
 
+### 4.6 Demo mode
+
+To try Flowe without setting it up and filling it by hand, the app can start with sample data.
+
+- **One command:** `docker compose -f docker-compose.demo.yml up --build` runs the demo at `http://localhost:8090`. It is a Compose stack of its own, separate from `docker-compose.yml`'s, whose volumes it never touches. Its database and files live only in memory, so every start begins with fresh sample data and `docker compose -f docker-compose.demo.yml down` leaves nothing behind.
+- **The setting** `FLOWE_DEMO=true` turns demo mode on, also for the backend run with `dotnet run`. With demo mode on, the app refuses to start unless its public URL is a loopback address, because the demo accounts' password is published.
+- **Sample data:** on an installation whose setup hasn't been completed, the app completes setup itself, without a setup code, and adds:
+  - demo accounts: a Super Admin and several users, all with one published password;
+  - projects in several colors, with columns, tasks with Markdown descriptions, every priority, due dates relative to the day of the start (some overdue), assignees and completed tasks in the done column;
+  - members in every project role;
+  - pending project invitations, one of them to the Super Admin;
+  - an unused invite link.
+
+  On an installation that is already set up, it adds nothing.
+- **Entered like users' own work:** the sample data is entered through the operations users perform, as the demo users in the browser. It obeys every rule and appears in the activity and audit logs as their work.
+- **No 2FA requirement for the demo accounts:** the demo accounts are exempt from every 2FA requirement of §6.5: the enrolment during setup, the requirement for System Admins and Super Admins, the global setting and the per-user requirement. They may still enrol. The exemption holds only:
+  - for the accounts the demo step created, which it marks as demo accounts when it creates them; a username doesn't make an account a demo account, and no other account is ever exempt;
+  - while demo mode is on. Started without `FLOWE_DEMO=true`, the same accounts are subject to every 2FA rule, like any other account.
+- **Where the accounts are:** the app writes the demo accounts and their password to its log at every start, and the README lists them. The sign-in page says that this is a demo and where to find the accounts. The server never sends the accounts or the password to the browser.
+- **Kept current:** the sample data grows with the features, so the demo shows everything Flowe can do (§2.5).
+
 ---
 
 ## 5. Architecture
@@ -213,11 +235,13 @@ Every operation performed on behalf of a signed-in user, or by the system, runs 
 - the user on whose behalf it runs — or the system, for background jobs and the emergency command (§6.6), and
 - the access channel: browser session, REST API token (with the token's name), or MCP (with the client's name: the token name, or the name of the OAuth connection, §6.12).
 
-The actor is recorded in the activity and audit logs and shown in the UI, e.g. "Jana (via Claude)" or "Petr (via API token 'Backup script')".
+The actor is recorded in the activity and audit logs and shown in the UI, e.g. "John (via Claude)" or "Peter (via API token 'Backup script')".
 
 The client name shown is always one the user chose: a token name, or the name the user gave an OAuth connection when approving it (§6.12). A name an OAuth client gives itself is never shown as if it were verified.
 
 Operations without a signed-in user (signing in, registration, setup, completing a password reset) have no actor. Their audit entries identify the requester by IP address (§10.2).
+
+The sample data of demo mode (§4.6) is entered with the demo users as actors, on the browser channel. The app creates these actors itself, at startup; no credential produces them.
 
 ### 5.4 Built in from the start
 
@@ -320,6 +344,7 @@ The registration mode is a setting in the server configuration (an environment v
 - **Requiring 2FA:**
   - Global setting "Require 2FA for all users" (ManageSettings).
   - Per-user requirement (ManageUsers). When the global setting is on, it overrides the per-user setting.
+  - The one exception to every rule below is the demo accounts, and only while demo mode is on (§4.6).
   - Always required for System Admins and Super Admins. A user promoted to one of these roles can't use any system permission, on any channel, until enrolled.
   - A user who must have 2FA but hasn't enrolled is taken straight to enrolment after signing in and can't do anything else until it's finished.
   - A user who becomes subject to the requirement while signed in (the global setting is switched on, the per-user requirement is set, they're promoted, or their 2FA is reset) is taken to enrolment the next time they navigate to another page in the browser, e.g. when opening another project. Requests made by the page that's already open, such as opening task details, aren't interrupted.
@@ -462,7 +487,7 @@ There are three access channels. The channel of a request is determined by the c
   - the name the client gives itself, marked as unverified, and the client's domain when Flowe can verify it;
   - prominently, where access will be sent: the host name of the client's redirect address, or "an app on this computer" for local addresses;
   - a warning to approve only a connection the user started themselves a moment ago. A link that opens this screen can come from anyone, and the client's name proves nothing.
-- On the consent screen, the user names the connection and chooses its scope (§6.11). The name is prefilled with the client's own name and can be changed. Actions made through the connection show this name, e.g. "Jana (via My Coding Agent)".
+- On the consent screen, the user names the connection and chooses its scope (§6.11). The name is prefilled with the client's own name and can be changed. Actions made through the connection show this name, e.g. "John (via My Coding Agent)".
 - The operator can restrict which clients may be approved, with a list of allowed redirect host names in the server configuration. By default any client may be approved.
 - Every connection belongs to exactly one user. Everything done through it is traceable to that user and that connection.
 - When client registration requires Flowe to fetch a document from the client's address, the request refuses addresses in private networks and is limited in time and size.
@@ -793,8 +818,8 @@ Until the trash exists (§8.8), deleting a task, column or tag is permanent and 
 
 ### 9.3 Change popups [Should]
 
-- Short popups describe changes made by others, e.g. "Jana moved WEB-42 to Done" or "Jana (via Claude) created WEB-43". A user's own actions never produce popups, on any channel: Jana gets no popup for changes made by "Jana (via Claude)".
-- Bursts are grouped, e.g. "Jana (via Claude) created 20 tasks".
+- Short popups describe changes made by others, e.g. "John moved WEB-42 to Done" or "John (via Claude) created WEB-43". A user's own actions never produce popups, on any channel: John gets no popup for changes made by "John (via Claude)".
+- Bursts are grouped, e.g. "John (via Claude) created 20 tasks".
 - Shown only while the project is open. There is no notification history and no other notification channel.
 
 ### 9.4 Presence [Should]

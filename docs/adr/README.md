@@ -81,6 +81,7 @@ ADRs 0001–0031 were accepted together with the architecture document on 2026-1
 | [0043](0043-ci-on-pull-requests-with-end-to-end-tests-split-by-browser.md) | CI on pull requests, with the end-to-end tests split by browser | Accepted |
 | [0044](0044-invite-links-keep-their-token-in-the-address-bar.md) | Invite links keep their token in the address bar | Accepted |
 | [0045](0045-images-processed-with-skiasharp.md) | Images are processed with SkiaSharp | Accepted |
+| [0046](0046-demo-mode-enters-sample-data-through-the-users-operations.md) | Demo mode enters its sample data through the users' operations | Accepted |
 
 ## Changing an accepted ADR
 

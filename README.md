@@ -26,6 +26,28 @@ docker compose logs flowe | grep SETUP
 
 Each start of the app writes a new code until setup is complete.
 
+## Demo
+
+To look around without setting anything up, start the demo, which comes with sample projects, tasks and accounts:
+
+```sh
+docker compose -f docker-compose.demo.yml up --build
+```
+
+Then open <http://localhost:8090> and sign in with one of these accounts. They all have the password `flowe-demo-board`:
+
+| Username | Who |
+|---|---|
+| `john` | Super Admin; Owner of "Website redesign", Admin of "Mobile app", Member of "Product launch", invited to "Office move" |
+| `james` | Owner of "Mobile app", Admin of "Website redesign", Viewer of "Product launch" |
+| `priya` | Owner of "Product launch", Member of "Website redesign" and "Mobile app" |
+| `oliver` | Owner of "Office move", Admin of "Product launch", Member of "Website redesign" and "Mobile app" |
+| `lena` | Admin of "Office move", Member of "Product launch", Viewer of "Website redesign", invited to "Mobile app" |
+
+The app also writes them to its log: `docker compose -f docker-compose.demo.yml logs flowe | grep DEMO`.
+
+The demo is a stack of its own and doesn't touch the data of `docker-compose.yml`. Its database lives in memory only: every start begins with fresh sample data, and `docker compose -f docker-compose.demo.yml down` removes everything. Demo mode works only at a local address, because the password above is public.
+
 ## Running Flowe for others
 
 Every setting is an environment variable, listed with its default in [.env.example](.env.example). Copy it to `.env` and change what you need.

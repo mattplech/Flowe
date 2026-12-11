@@ -7,6 +7,7 @@ using Flowe.Application.Columns;
 using Flowe.Application.Common.Authorization;
 using Flowe.Application.Common.Persistence;
 using Flowe.Application.Common.RateLimiting;
+using Flowe.Application.Common.Requests;
 using Flowe.Application.Common.Security;
 using Flowe.Application.Common.Work;
 using Flowe.Application.Files;
@@ -26,6 +27,7 @@ using Flowe.Infrastructure.Persistence.Repositories;
 using Flowe.Infrastructure.Projects;
 using Flowe.Infrastructure.RateLimiting;
 using Flowe.Infrastructure.Registration;
+using Flowe.Infrastructure.Requests;
 using Flowe.Infrastructure.Security;
 using Flowe.Infrastructure.Tasks;
 using Flowe.Infrastructure.Work;
@@ -105,6 +107,7 @@ public static class InfrastructureServiceCollectionExtensions
         services.AddSingleton<ISecretGenerator, SecretGenerator>();
         services.AddSingleton<IRateLimiter, InMemoryRateLimiter>();
         services.AddSingleton<IWorkLimiter, WorkLimiter>();
+        services.AddSingleton<IRequestRunner, ScopedRequestRunner>();
 
         services.AddHealthChecks()
             .AddCheck<DatabaseHealthCheck>("database", timeout: HealthCheckTimeout);
