@@ -2,17 +2,19 @@
 
 using Flowe.Application.Common.Contracts;
 using Flowe.Application.Members;
+using Flowe.Application.Tags;
 using Flowe.Application.Tasks;
 
 namespace Flowe.Application.Boards;
 
 /// <summary>
 /// What opening a project's board loads (requirements §8.1, §14.5): the project, its columns in
-/// board order, a summary of every task on the board, the members and what the user may do there.
+/// board order, a summary of every task on the board, the tags, the members and what the user may do there.
 /// </summary>
 /// <param name="Project">The project, as the board's header shows it.</param>
 /// <param name="Columns">The columns in board order; the done column is the last one.</param>
 /// <param name="Tasks">Every task on the board, column by column in manual order; full details load when a task is opened.</param>
+/// <param name="Tags">The tags of the project's tasks, in the order they were created, which tasks name by ID.</param>
 /// <param name="Members">The project's members, highest role first, whom tasks' assignees name by ID.</param>
 /// <param name="Permissions">The user's permissions in the project, which decide the controls shown.</param>
 /// <param name="SortModes">
@@ -23,6 +25,7 @@ public sealed record Board(
     BoardProject Project,
     IReadOnlyList<BoardColumn> Columns,
     IReadOnlyList<TaskSummary> Tasks,
+    IReadOnlyList<TagSummary> Tags,
     IReadOnlyList<MemberSummary> Members,
     IReadOnlyList<PermissionCode> Permissions,
     IReadOnlyDictionary<Guid, SortMode> SortModes);

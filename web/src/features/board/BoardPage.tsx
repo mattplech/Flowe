@@ -28,6 +28,7 @@ import {
   useUpdateColumn,
   withFavorite,
   withoutTask,
+  withTag,
   withTask,
   type BoardColumn,
 } from './api';
@@ -327,6 +328,9 @@ export function BoardPage({
             void cache.refresh();
           }}
           onDeleted={leaveBoard}
+          onTaskTagsChanged={() => {
+            void cache.refresh();
+          }}
         />
       )}
       <UndoPopups />
@@ -335,12 +339,17 @@ export function BoardPage({
           projectKey={key}
           column={creatingIn}
           members={board.members}
+          projectTags={board.tags}
+          canManageTags={board.permissions.includes('manageTags')}
           onClose={() => {
             setCreatingIn(undefined);
           }}
           onCreated={(task) => {
             cache.update((current) => withTask(current, summaryOf(task)));
             setCreatingIn(undefined);
+          }}
+          onTagCreated={(tag) => {
+            cache.update((current) => withTag(current, tag));
           }}
         />
       )}
@@ -349,8 +358,11 @@ export function BoardPage({
           key={taskKey.toUpperCase()}
           taskKey={taskKey}
           columns={board.columns}
+          projectKey={key}
           members={board.members}
+          projectTags={board.tags}
           canEdit={board.permissions.includes('updateTask')}
+          canManageTags={board.permissions.includes('manageTags')}
           canDelete={board.permissions.includes('deleteTask')}
           now={now}
           onClose={closeDialog}
@@ -360,6 +372,9 @@ export function BoardPage({
           onDeleted={(task) => {
             cache.update((current) => withoutTask(current, task.id));
             closeDialog();
+          }}
+          onTagCreated={(tag) => {
+            cache.update((current) => withTag(current, tag));
           }}
         />
       )}

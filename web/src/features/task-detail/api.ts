@@ -11,6 +11,9 @@ export type Priority = components['schemas']['Priority'];
 export type Person = components['schemas']['Person'];
 /** A member of the task's project, from the board, who may or may not be assignable. */
 export type ProjectMember = components['schemas']['MemberSummary'];
+/** A tag of the project's tasks (requirements §8.6), not one of its project tags. */
+export type TaskTag = components['schemas']['TagSummary'];
+export type NewTag = components['schemas']['NewTag'];
 
 /** Task keys are uppercase like project keys, so `?task=web-42` and `?task=WEB-42` share one entry. */
 export function taskQuery(taskKey: string) {
@@ -36,6 +39,7 @@ export function summaryOf(task: TaskDetail): TaskSummary {
     updatedAt: task.updatedAt,
     completedAt: task.completedAt ?? null,
     assignees: task.assignees.map((assignee) => assignee.id),
+    tags: task.tags.map((tag) => tag.id),
     revision: task.revision,
   };
 }
@@ -96,6 +100,45 @@ export function removeAssignee(taskKey: string, userId: string, keepalive: boole
     api.DELETE('/api/v1/tasks/{task}/assignees/{userId}', {
       params: { path: { task: taskKey, userId } },
       keepalive,
+    }),
+  );
+}
+
+/** Adds one of the project's tags to a task (requirements §8.6); the answer is the task as it is now. */
+export function useAddTag() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ taskKey, tagId }: { taskKey: string; tagId: string }) =>
+      unwrap(
+        api.PUT('/api/v1/tasks/{task}/tags/{tagId}', {
+          params: { path: { task: taskKey, tagId } },
+        }),
+      ),
+    onSuccess: (task) => {
+      queryClient.setQueryData(taskQuery(task.key).queryKey, task);
+    },
+  });
+}
+
+/**
+ * Removes a tag from a task. The web app sends it only when the "Undo" popup has run out, and with
+ * `keepalive` while the page unloads (ADR 0041).
+ */
+export function removeTag(taskKey: string, tagId: string, keepalive: boolean) {
+  return unwrap(
+    api.DELETE('/api/v1/tasks/{task}/tags/{tagId}', {
+      params: { path: { task: taskKey, tagId } },
+      keepalive,
+    }),
+  );
+}
+
+/** Creates a tag of the project's tasks, as the tag picker's "Create tag" does (requirements §8.6). */
+export function createTag(projectKey: string, tag: NewTag) {
+  return unwrap(
+    api.POST('/api/v1/projects/{project}/tags', {
+      params: { path: { project: projectKey } },
+      body: tag,
     }),
   );
 }

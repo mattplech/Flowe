@@ -1,11 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-using System.Text.Json;
-using Flowe.Application.Common.Contracts;
 using Flowe.Application.Common.Events;
 using Flowe.Application.Logs;
 using Flowe.Application.Users;
-using Flowe.Domain.Common;
 using Flowe.Domain.Projects;
 
 namespace Flowe.Application.Projects;
@@ -17,7 +14,11 @@ namespace Flowe.Application.Projects;
 internal sealed class ProjectActivity(ActivityRecorder recorder, IUserRepository users)
     : IInTransactionEventHandler<ProjectCreated>,
         IInTransactionEventHandler<ProjectUpdated>,
-        IInTransactionEventHandler<OwnershipTransferred>
+        IInTransactionEventHandler<OwnershipTransferred>,
+        IInTransactionEventHandler<ProjectTagCreated>,
+        IInTransactionEventHandler<ProjectTagRenamed>,
+        IInTransactionEventHandler<ProjectTagRecolored>,
+        IInTransactionEventHandler<ProjectTagDeleted>
 {
     public Task HandleAsync(ProjectCreated domainEvent, CancellationToken cancellationToken)
     {
@@ -44,7 +45,7 @@ internal sealed class ProjectActivity(ActivityRecorder recorder, IUserRepository
 
         if (domainEvent is { OldColor: { } oldColor, NewColor: { } newColor })
         {
-            changes.Add(new FieldChange("color", ColorName(oldColor), ColorName(newColor)));
+            changes.Add(new FieldChange("color", ActivityColors.NameOf(oldColor), ActivityColors.NameOf(newColor)));
         }
 
         recorder.Record(
@@ -71,8 +72,37 @@ internal sealed class ProjectActivity(ActivityRecorder recorder, IUserRepository
             ]);
     }
 
-    /// <summary>The color as the API names it, so the log reads like the API.</summary>
-    private static string ColorName(PaletteColor color) => JsonNamingPolicy.CamelCase.ConvertName(color.ToContract().ToString());
+    public Task HandleAsync(ProjectTagCreated domainEvent, CancellationToken cancellationToken) =>
+        RecordTag(domainEvent.ProjectId, ActivityActions.ProjectTagCreated, domainEvent.TagId, domainEvent.Name);
+
+    public Task HandleAsync(ProjectTagRenamed domainEvent, CancellationToken cancellationToken) =>
+        RecordTag(
+            domainEvent.ProjectId,
+            ActivityActions.ProjectTagRenamed,
+            domainEvent.TagId,
+            domainEvent.NewName,
+            new FieldChange("name", domainEvent.OldName, domainEvent.NewName));
+
+    public Task HandleAsync(ProjectTagRecolored domainEvent, CancellationToken cancellationToken) =>
+        RecordTag(
+            domainEvent.ProjectId,
+            ActivityActions.ProjectTagRecolored,
+            domainEvent.TagId,
+            domainEvent.Name,
+            new FieldChange("color", ActivityColors.NameOf(domainEvent.OldColor), ActivityColors.NameOf(domainEvent.NewColor)));
+
+    public Task HandleAsync(ProjectTagDeleted domainEvent, CancellationToken cancellationToken) =>
+        RecordTag(domainEvent.ProjectId, ActivityActions.ProjectTagDeleted, domainEvent.TagId, domainEvent.Name);
+
+    private Task RecordTag(Guid projectId, string action, Guid tagId, string label, FieldChange? change = null)
+    {
+        recorder.Record(
+            projectId,
+            action,
+            new ActivityTarget(ActivityTargetTypes.ProjectTag, tagId, label),
+            changes: change is null ? null : [change]);
+        return Task.CompletedTask;
+    }
 
     private async Task<string> UsernameAsync(Guid userId, CancellationToken cancellationToken) =>
         (await users.FindAsync(userId, cancellationToken) ?? throw new InvalidOperationException("Members exist.")).Username.Value;

@@ -6,13 +6,16 @@ using Flowe.Application.Common.Results;
 using Flowe.Application.Projects;
 using Flowe.Application.Projects.CheckProjectKey;
 using Flowe.Application.Projects.CreateProject;
+using Flowe.Application.Projects.CreateProjectTag;
 using Flowe.Application.Projects.DeleteProject;
+using Flowe.Application.Projects.DeleteProjectTag;
 using Flowe.Application.Projects.GetProject;
 using Flowe.Application.Projects.ListOwnProjects;
 using Flowe.Application.Projects.RecordProjectOpened;
 using Flowe.Application.Projects.SetFavorite;
 using Flowe.Application.Projects.TransferOwnership;
 using Flowe.Application.Projects.UpdateProject;
+using Flowe.Application.Projects.UpdateProjectTag;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
@@ -60,6 +63,25 @@ internal static class ProjectEndpoints
             .WithDescription("With version, an edit of a project changed since is refused with 409 concurrency.conflict, whose current field holds the project as it is now.")
             .Produces<ProjectDetails>()
             .ProducesErrors(400, 401, 403, 404, 409, 429, 503);
+
+        group.MapPost("/projects/{project}/project-tags", CreateTagAsync)
+            .WithName("CreateProjectTag")
+            .WithSummary("Adds a project tag, a label on the project itself. Names are unique among the project's tags regardless of letter case.")
+            .Produces<ProjectTagSummary>(StatusCodes.Status201Created)
+            .ProducesErrors(400, 401, 403, 404, 409, 429, 503);
+
+        group.MapPatch("/projects/{project}/project-tags/{tagId:guid}", UpdateTagAsync)
+            .WithName("UpdateProjectTag")
+            .WithSummary("Renames or recolors a project tag; a field left out stays as it is.")
+            .WithDescription("With version, an edit of a project tag changed since is refused with 409 concurrency.conflict, whose current field holds the project tag as it is now.")
+            .Produces<ProjectTagSummary>()
+            .ProducesErrors(400, 401, 403, 404, 409, 429, 503);
+
+        group.MapDelete("/projects/{project}/project-tags/{tagId:guid}", DeleteTagAsync)
+            .WithName("DeleteProjectTag")
+            .WithSummary("Deletes a project tag for good; one that is already gone changes nothing.")
+            .Produces(StatusCodes.Status204NoContent)
+            .ProducesErrors(401, 403, 404, 409, 429, 503);
 
         group.MapPut("/projects/{project}/favorite", AddFavoriteAsync)
             .WithName("AddFavorite")
@@ -130,6 +152,32 @@ internal static class ProjectEndpoints
         HttpContext http,
         CancellationToken cancellationToken) =>
         (await handler.HandleAsync(new UpdateProject(project, changes), cancellationToken)).ToHttpResult(http, Results.Ok);
+
+    private static async Task<IResult> CreateTagAsync(
+        string project,
+        NewProjectTagInput tag,
+        ICommandHandler<CreateProjectTag, ProjectTagSummary> handler,
+        HttpContext http,
+        CancellationToken cancellationToken) =>
+        (await handler.HandleAsync(new CreateProjectTag(project, tag), cancellationToken))
+            .ToHttpResult(http, created => Results.Created((string?)null, created));
+
+    private static async Task<IResult> UpdateTagAsync(
+        string project,
+        Guid tagId,
+        ProjectTagChanges changes,
+        ICommandHandler<UpdateProjectTag, ProjectTagSummary> handler,
+        HttpContext http,
+        CancellationToken cancellationToken) =>
+        (await handler.HandleAsync(new UpdateProjectTag(project, tagId, changes), cancellationToken)).ToHttpResult(http, Results.Ok);
+
+    private static async Task<IResult> DeleteTagAsync(
+        string project,
+        Guid tagId,
+        ICommandHandler<DeleteProjectTag, Unit> handler,
+        HttpContext http,
+        CancellationToken cancellationToken) =>
+        (await handler.HandleAsync(new DeleteProjectTag(project, tagId), cancellationToken)).ToHttpResult(http, _ => Results.NoContent());
 
     private static async Task<IResult> AddFavoriteAsync(
         string project,

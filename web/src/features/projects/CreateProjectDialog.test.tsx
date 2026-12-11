@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { describe, expect, it, vi } from 'vitest';
@@ -16,6 +16,7 @@ const created: ApiProjectSummary = {
   key: 'MW',
   name: 'Marketing Website',
   color: 'teal',
+  tags: [],
   owner: { id: 'user-jana', username: 'jana', displayName: 'Jana Nováková' },
   taskCount: 0,
   lastChangedAt: '2026-12-03T10:00:00+01:00',
@@ -80,7 +81,42 @@ describe('the new project dialog', () => {
       key: null,
       description: null,
       color: 'teal',
+      tags: [],
     });
+  });
+
+  it('creates the project with the project tags added in the dialog, refusing a name twice', async () => {
+    let sent: CreateProjectRequest | undefined;
+    server.use(
+      keyCheck,
+      http.post('*/api/v1/projects', async ({ request }) => {
+        sent = (await request.json()) as CreateProjectRequest;
+        return HttpResponse.json(created, { status: 201 });
+      }),
+    );
+    const { onCreated, user } = renderDialog();
+    await user.type(screen.getByRole('textbox', { name: 'Name' }), 'Marketing Website');
+
+    await user.click(screen.getByRole('button', { name: 'New project tag' }));
+    let editor = screen.getByRole('group', { name: 'New tag' });
+    await user.type(within(editor).getByRole('textbox', { name: 'Name' }), 'Design');
+    await user.click(within(editor).getByRole('radio', { name: 'Rose' }));
+    await user.click(within(editor).getByRole('button', { name: 'Add' }));
+    await user.click(screen.getByRole('button', { name: 'New project tag' }));
+    editor = screen.getByRole('group', { name: 'New tag' });
+    await user.type(within(editor).getByRole('textbox', { name: 'Name' }), 'design{Enter}');
+    expect(
+      await within(editor).findByText('Another project tag already has this name.'),
+    ).toBeDefined();
+    await user.click(within(editor).getByRole('button', { name: 'Cancel' }));
+
+    expect(screen.getByRole('list', { name: 'Project tags' }).textContent).toBe('Design');
+    await user.click(screen.getByRole('button', { name: 'Create project' }));
+
+    await waitFor(() => {
+      expect(onCreated).toHaveBeenCalledWith(created);
+    });
+    expect(sent?.tags).toEqual([{ name: 'Design', color: 'rose' }]);
   });
 
   it('says when a typed key is taken or not valid', async () => {

@@ -5,8 +5,8 @@ import type { ApiProjectSummary, PermissionCode } from './api';
 import { roleLabels, type OwnInvitation } from './membersApi';
 
 /**
- * What the home page shows of a project (requirements §13.8). Project tags and the members viewing
- * it come from the API with the steps that bring them; until then they are empty.
+ * What the home page shows of a project (requirements §13.8). The members viewing it come from the
+ * API with live updates (step 6); until then they are empty.
  */
 export interface ProjectSummary {
   id: string;
@@ -38,7 +38,7 @@ export function toProjectSummary(project: ApiProjectSummary): ProjectSummary {
     color: project.color,
     owner: { id: project.owner.id, displayName: project.owner.displayName },
     taskCount: project.taskCount,
-    tags: [],
+    tags: project.tags.map(toTagData),
     favorite: project.favorite,
     lastEditedAt: project.lastChangedAt,
     lastOpenedAt: project.lastOpenedAt ?? undefined,
@@ -65,9 +65,14 @@ export function toInvitationSummary(invitation: OwnInvitation): ProjectInvitatio
       key: invitation.project.key,
       name: invitation.project.name,
       color: invitation.project.color,
-      tags: [],
+      tags: invitation.project.tags.map(toTagData),
     },
     invitedBy: { id: invitation.invitedBy.id, displayName: invitation.invitedBy.displayName },
     role: roleLabels[invitation.role],
   };
+}
+
+/** A project tag as the shared tag components draw it. */
+export function toTagData(tag: { id: string; name: string; color: AccentName }): TagData {
+  return { id: tag.id, name: tag.name, color: tag.color };
 }

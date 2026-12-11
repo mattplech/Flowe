@@ -56,6 +56,7 @@ function sampleBoard(permissions: Permission[] = owner): Board {
       column('3', 'Done', { color: 'green', isDone: true }),
     ],
     tasks: [],
+    tags: [],
     members: [],
     permissions,
     sortModes: {},
@@ -76,6 +77,7 @@ function task(key: string, columnId: string, overrides: Partial<BoardTask> = {})
     updatedAt: '2026-12-04T10:00:00+01:00',
     completedAt: null,
     assignees: [],
+    tags: [],
     revision: 1,
     ...overrides,
   };
@@ -436,6 +438,24 @@ describe('the board', () => {
     expect(card.textContent).toContain('Edited 3 hours ago');
     expect(card.textContent).toContain('Self-hosted vs. Cloud comparison table');
     expect(card.textContent).toContain('Due soon: Dec 4, 18:00');
+  });
+
+  it('shows a card’s tags from the board’s tags, in the order they were added', () => {
+    const board = sampleBoard();
+    board.tags = [
+      { id: 'tag-content', name: 'Content', color: 'green', version: 1, revision: 1 },
+      { id: 'tag-copy', name: 'Copy', color: 'violet', version: 1, revision: 1 },
+    ];
+    board.tasks = [task('WEB-7', '1', { tags: ['tag-copy', 'tag-content'] })];
+    renderBoard({ board });
+
+    const card = screen.getByRole('button', { name: 'WEB-7: Task WEB-7' });
+    const tags = within(card).getByRole('list', { name: 'Tags' });
+    expect(
+      within(tags)
+        .getAllByRole('listitem')
+        .map((item) => item.textContent),
+    ).toEqual(['Copy', 'Content']);
   });
 
   it('shows cards in the done column compactly, with when they were completed', () => {

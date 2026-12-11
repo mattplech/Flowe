@@ -25,6 +25,7 @@ function project(key: string, name: string) {
     key,
     name,
     color: 'blue',
+    tags: [],
     owner,
     taskCount: 3,
     lastChangedAt: '2026-12-03T10:00:00+01:00',

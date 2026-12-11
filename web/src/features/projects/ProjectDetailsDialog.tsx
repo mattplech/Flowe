@@ -15,6 +15,7 @@ import {
   MarkdownPreview,
   phoneQuery,
   SettingsIcon,
+  Tag,
   useMediaQuery,
   type AccentName,
 } from '../../shared/ui';
@@ -37,7 +38,7 @@ export interface ProjectDetailsDialogProps {
  * Project details (requirements §7.1): a read-only dialog with the project's icon, name and key,
  * its full description, the Owner, the members, the number of tasks, when and by whom the project
  * was created, and when anything in it last changed. Users who can open the project settings see
- * "Project settings" in its header. Project tags join it with step 5.
+ * "Project settings" in its header.
  */
 export function ProjectDetailsDialog({
   project,
@@ -117,6 +118,20 @@ function DetailsBody({
       </section>
       <div className={clsx(styles.facts)}>
         <dl className={clsx(styles.factGroup)}>
+          {details.tags.length > 0 && (
+            <div className={clsx(styles.fact)}>
+              <dt>Project tags</dt>
+              <dd>
+                <ul className={clsx(styles.tags)}>
+                  {details.tags.map((tag) => (
+                    <li key={tag.id}>
+                      <Tag name={tag.name} color={tag.color} />
+                    </li>
+                  ))}
+                </ul>
+              </dd>
+            </div>
+          )}
           <div className={clsx(styles.fact)}>
             <dt>Owner</dt>
             <dd className={clsx(styles.person)}>

@@ -32,20 +32,25 @@ import {
   type Action,
 } from '../../shared/ui';
 import {
+  createTag,
   removeAssignee,
+  removeTag,
   taskQuery,
   useAddAssignee,
+  useAddTag,
   useDeleteTask,
   useUpdateTask,
   type ProjectMember,
   type TaskChanges,
   type TaskDetail,
+  type TaskTag,
 } from './api';
 import { AssigneesField } from './AssigneesField';
 import { ColumnLabel, type TaskColumn } from './ColumnLabel';
 import { DiscardChangesDialog } from './DiscardChangesDialog';
 import styles from './TaskDialog.module.css';
 import { TaskDialogFrame } from './TaskDialogFrame';
+import { TagsField } from './TagsField';
 import { differ, dueAtOf, TaskForm, valuesOf, type TaskFormValues } from './TaskForm';
 
 const formId = 'edit-task';
@@ -55,9 +60,15 @@ export interface TaskDetailDialogProps {
   taskKey: string;
   /** The board's columns, for the task's column. */
   columns: readonly TaskColumn[];
+  /** The project key, for creating tags. */
+  projectKey: string;
   /** The project's members, whom the assignee picker offers. */
   members: readonly ProjectMember[];
+  /** The project's tags, which the tag picker offers. */
+  projectTags: readonly TaskTag[];
   canEdit: boolean;
+  /** ManageTags: the tag picker also creates tags (requirements §8.6). */
+  canManageTags: boolean;
   canDelete: boolean;
   now: Date;
   /** Closes the dialog by removing the task from the address, which asks first while there are unsaved changes. */
@@ -65,6 +76,8 @@ export interface TaskDetailDialogProps {
   /** The task as the server returned it after a change, for the board's card. */
   onChanged: (task: TaskDetail) => void;
   onDeleted: (task: TaskDetail) => void;
+  /** A tag created from the tag picker, for the board's tags. */
+  onTagCreated: (tag: TaskTag) => void;
 }
 
 /**
@@ -73,8 +86,8 @@ export interface TaskDetailDialogProps {
  * a form saved with one "Save". Leaving with unsaved changes, by any way the address can change,
  * asks first. Controls the user's permissions don't allow are hidden.
  *
- * Assignees change in place in both modes, each change saved at once. A removal waits for its
- * "Undo" popup to run out before it is sent, and the assignee is hidden meanwhile (ADR 0041).
+ * Assignees and tags change in place in both modes, each change saved at once. A removal waits for
+ * its "Undo" popup to run out before it is sent, and the item is hidden meanwhile (ADR 0041).
  */
 export function TaskDetailDialog(props: TaskDetailDialogProps) {
   const query = useQuery(taskQuery(props.taskKey));
@@ -115,13 +128,17 @@ function LoadedTaskDialog({
   task,
   reload,
   columns,
+  projectKey,
   members,
+  projectTags,
   canEdit,
+  canManageTags,
   canDelete,
   now,
   onClose,
   onChanged,
   onDeleted,
+  onTagCreated,
 }: TaskDetailDialogProps & {
   task: TaskDetail;
   reload: () => Promise<{ data?: TaskDetail | undefined }>;
@@ -134,9 +151,11 @@ function LoadedTaskDialog({
   const update = useUpdateTask();
   const remove = useDeleteTask();
   const addAssignee = useAddAssignee();
+  const addTag = useAddTag();
   const queryClient = useQueryClient();
   const pendingRemovals = usePendingItems(task.id);
   const assignees = task.assignees.filter((assignee) => !pendingRemovals.has(assignee.id));
+  const tags = task.tags.filter((tag) => !pendingRemovals.has(tag.id));
   const column = columns.find((candidate) => candidate.id === task.columnId);
   const isDirty = editing !== undefined && differ(editing.values, valuesOf(editing.base));
 
@@ -286,7 +305,7 @@ function LoadedTaskDialog({
       </>
     );
 
-  const reportAssigneeError = (error: unknown) => {
+  const reportListError = (error: unknown) => {
     setNotice({
       message:
         error instanceof ApiError
@@ -308,7 +327,7 @@ function LoadedTaskDialog({
           if (!undone) {
             addAssignee.mutate(
               { taskKey: task.key, userId },
-              { onSuccess: onChanged, onError: reportAssigneeError },
+              { onSuccess: onChanged, onError: reportListError },
             );
           }
         });
@@ -325,6 +344,53 @@ function LoadedTaskDialog({
             onChanged(saved);
           },
         });
+      }}
+    />
+  );
+
+  const tagsField = (
+    <TagsField
+      tags={tags}
+      projectTags={projectTags}
+      canEdit={canEdit}
+      canCreate={canManageTags}
+      onAdd={(tagId) => {
+        setNotice(undefined);
+        // As for assignees: choosing a tag whose removal still waits undoes the removal (ADR 0041).
+        void takeBackRemoval(task.id, tagId).then((undone) => {
+          if (!undone) {
+            addTag.mutate(
+              { taskKey: task.key, tagId },
+              { onSuccess: onChanged, onError: reportListError },
+            );
+          }
+        });
+      }}
+      onRemove={(tagId) => {
+        const tag = task.tags.find((candidate) => candidate.id === tagId);
+        scheduleRemoval({
+          message: `“${tag?.name ?? 'Tag'}” removed from ${task.key}`,
+          scope: task.id,
+          item: tagId,
+          send: async ({ keepalive }) => {
+            const saved = await removeTag(task.key, tagId, keepalive);
+            queryClient.setQueryData(taskQuery(saved.key).queryKey, saved);
+            onChanged(saved);
+          },
+        });
+      }}
+      onCreate={async (name, color) => {
+        setNotice(undefined);
+        try {
+          const created = await createTag(projectKey, { name, color });
+          onTagCreated(created);
+          const saved = await addTag.mutateAsync({ taskKey: task.key, tagId: created.id });
+          onChanged(saved);
+          return true;
+        } catch (error) {
+          reportListError(error);
+          return false;
+        }
       }}
     />
   );
@@ -418,6 +484,7 @@ function LoadedTaskDialog({
             properties={
               <>
                 {assigneesField}
+                {tagsField}
                 <hr className={clsx(styles.divider)} />
                 {metadata}
               </>
@@ -462,6 +529,7 @@ function LoadedTaskDialog({
                 )}
               </dl>
               {assigneesField}
+              {tagsField}
               <hr className={clsx(styles.divider)} />
               {metadata}
             </aside>

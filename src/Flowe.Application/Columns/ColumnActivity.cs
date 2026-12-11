@@ -1,11 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-using System.Text.Json;
-using Flowe.Application.Common.Contracts;
 using Flowe.Application.Common.Events;
 using Flowe.Application.Logs;
 using Flowe.Domain.Columns;
-using Flowe.Domain.Common;
 
 namespace Flowe.Application.Columns;
 
@@ -34,16 +31,13 @@ internal sealed class ColumnActivity(ActivityRecorder recorder)
             ActivityActions.ColumnRecolored,
             domainEvent.ColumnId,
             domainEvent.Name,
-            new FieldChange("color", ColorName(domainEvent.OldColor), ColorName(domainEvent.NewColor)));
+            new FieldChange("color", ActivityColors.NameOf(domainEvent.OldColor), ActivityColors.NameOf(domainEvent.NewColor)));
 
     public Task HandleAsync(ColumnMoved domainEvent, CancellationToken cancellationToken) =>
         Record(domainEvent.ProjectId, ActivityActions.ColumnMoved, domainEvent.ColumnId, domainEvent.Name);
 
     public Task HandleAsync(ColumnDeleted domainEvent, CancellationToken cancellationToken) =>
         Record(domainEvent.ProjectId, ActivityActions.ColumnDeleted, domainEvent.ColumnId, domainEvent.Name);
-
-    /// <summary>The color as the API names it, so the log reads like the API.</summary>
-    private static string ColorName(PaletteColor color) => JsonNamingPolicy.CamelCase.ConvertName(color.ToContract().ToString());
 
     private Task Record(Guid projectId, string action, Guid columnId, string label, FieldChange? change = null)
     {

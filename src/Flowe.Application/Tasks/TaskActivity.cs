@@ -15,7 +15,9 @@ internal sealed class TaskActivity(ActivityRecorder recorder, IUserRepository us
         IInTransactionEventHandler<TaskDeleted>,
         IInTransactionEventHandler<TaskAssigneeAdded>,
         IInTransactionEventHandler<TaskAssigneeRemoved>,
-        IInTransactionEventHandler<MemberUnassigned>
+        IInTransactionEventHandler<MemberUnassigned>,
+        IInTransactionEventHandler<TaskTagAdded>,
+        IInTransactionEventHandler<TaskTagRemoved>
 {
     public Task HandleAsync(TaskCreated domainEvent, CancellationToken cancellationToken) =>
         Record(domainEvent.ProjectId, ActivityActions.TaskCreated, domainEvent.TaskId, domainEvent.Key);
@@ -68,6 +70,22 @@ internal sealed class TaskActivity(ActivityRecorder recorder, IUserRepository us
             await Record(domainEvent.ProjectId, ActivityActions.TaskAssigneeRemoved, task.TaskId, task.Key, changes);
         }
     }
+
+    public Task HandleAsync(TaskTagAdded domainEvent, CancellationToken cancellationToken) =>
+        Record(
+            domainEvent.ProjectId,
+            ActivityActions.TaskTagAdded,
+            domainEvent.TaskId,
+            domainEvent.Key,
+            [new FieldChange("tags", null, domainEvent.TagName)]);
+
+    public Task HandleAsync(TaskTagRemoved domainEvent, CancellationToken cancellationToken) =>
+        Record(
+            domainEvent.ProjectId,
+            ActivityActions.TaskTagRemoved,
+            domainEvent.TaskId,
+            domainEvent.Key,
+            [new FieldChange("tags", domainEvent.TagName, null)]);
 
     private async Task<string> UsernameAsync(Guid userId, CancellationToken cancellationToken) =>
         (await users.FindAsync(userId, cancellationToken))?.Username.Value

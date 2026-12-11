@@ -158,6 +158,20 @@ internal sealed class TaskRepository(FloweDbContext db, UnitOfWork unitOfWork) :
         return found;
     }
 
+    public async Task<TaskItem?> GetWithTagsAsync(Guid projectId, TaskLocator task, CancellationToken cancellationToken)
+    {
+        var found = await GetForEditAsync(projectId, task, cancellationToken);
+        if (found is null)
+        {
+            return null;
+        }
+
+        // Rows of tags in the trash too: they count toward the limit and come back with their tag.
+        await db.Entry(found).Collection(row => row.Tags).Query().OrderBy(row => row.AddedAt).LoadAsync(cancellationToken);
+        found.TagsWereLoaded();
+        return found;
+    }
+
     public async Task<IReadOnlyList<(Guid TaskId, long Number)>> UnassignEverywhereAsync(
         Guid projectId,
         Guid userId,

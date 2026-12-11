@@ -127,3 +127,16 @@
   flex: none;
   margin-top: 0.125rem;
 }
+
+.tags {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+/* Like the compact labels of the fields above it. */
+.tagsLabel {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-small);
+  font-weight: var(--font-weight-medium);
+}

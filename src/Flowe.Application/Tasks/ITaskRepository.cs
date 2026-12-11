@@ -46,6 +46,9 @@ public interface ITaskRepository
     /// <summary>Locks and loads a task of the project with its assignees, for changing them.</summary>
     Task<TaskItem?> GetWithAssigneesAsync(Guid projectId, TaskLocator task, CancellationToken cancellationToken);
 
+    /// <summary>Locks and loads a task of the project with its tags, those in the trash included, for changing them.</summary>
+    Task<TaskItem?> GetWithTagsAsync(Guid projectId, TaskLocator task, CancellationToken cancellationToken);
+
     /// <summary>
     /// Removes every assignment of the user in the project in one statement, and marks the tasks
     /// changed (architecture: Hot paths and bulk changes). The project's row is locked already.

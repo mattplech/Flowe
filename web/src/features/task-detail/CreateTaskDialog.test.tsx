@@ -55,14 +55,22 @@ const created: TaskDetail = {
   updatedAt: '2026-12-04T12:00:00+01:00',
   completedAt: null,
   assignees: [],
+  tags: [],
   version: 1,
   revision: 1,
 };
 
 async function open() {
-  const handlers = { onClose: vi.fn(), onCreated: vi.fn() };
+  const handlers = { onClose: vi.fn(), onCreated: vi.fn(), onTagCreated: vi.fn() };
   const rendered = await renderDialog(() => (
-    <CreateTaskDialog projectKey="WEB" column={column} members={members} {...handlers} />
+    <CreateTaskDialog
+      projectKey="WEB"
+      column={column}
+      members={members}
+      projectTags={[{ id: 'tag-copy', name: 'Copy', color: 'violet', version: 1, revision: 1 }]}
+      canManageTags
+      {...handlers}
+    />
   ));
   return { ...handlers, ...rendered };
 }
@@ -94,6 +102,7 @@ describe('the create-task dialog', () => {
       priority: 'critical',
       dueAt: null,
       assignees: [],
+      tags: [],
     });
   });
 
@@ -131,5 +140,26 @@ describe('the create-task dialog', () => {
     await user.click(screen.getByRole('button', { name: 'Cancel' }));
     await user.click(await screen.findByRole('button', { name: 'Discard' }));
     expect(onClose).toHaveBeenCalled();
+  });
+
+  it('sends the tags chosen in the picker with the new task', async () => {
+    let sent: NewTask | undefined;
+    server.use(
+      http.post('*/api/v1/projects/WEB/tasks', async ({ request }) => {
+        sent = (await request.json()) as NewTask;
+        return HttpResponse.json(created, { status: 201 });
+      }),
+    );
+    const { user } = await open();
+
+    await user.type(screen.getByRole('textbox', { name: 'Title' }), 'Write the FAQ');
+    await user.click(screen.getByRole('button', { name: 'Add tag' }));
+    await user.click(await screen.findByRole('option', { name: 'Copy' }));
+    await user.keyboard('{Escape}');
+    await user.click(screen.getByRole('button', { name: 'Create' }));
+
+    await waitFor(() => {
+      expect(sent?.tags).toEqual(['tag-copy']);
+    });
   });
 });

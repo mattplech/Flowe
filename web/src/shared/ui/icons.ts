@@ -41,6 +41,8 @@ export {
   Search as SearchIcon,
   Settings as SettingsIcon,
   Star as StarIcon,
+  Tag as TagIcon,
+  Tags as TagsIcon,
   Trash2 as TrashIcon,
   UserPlus as InviteIcon,
   UserRound as UserIcon,

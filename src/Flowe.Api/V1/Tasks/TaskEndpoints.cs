@@ -5,11 +5,13 @@ using Flowe.Application.Common.Requests;
 using Flowe.Application.Common.Results;
 using Flowe.Application.Tasks;
 using Flowe.Application.Tasks.AddTaskAssignee;
+using Flowe.Application.Tasks.AddTaskTag;
 using Flowe.Application.Tasks.CreateTask;
 using Flowe.Application.Tasks.DeleteTask;
 using Flowe.Application.Tasks.GetTask;
 using Flowe.Application.Tasks.MoveTask;
 using Flowe.Application.Tasks.RemoveTaskAssignee;
+using Flowe.Application.Tasks.RemoveTaskTag;
 using Flowe.Application.Tasks.UpdateTask;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
@@ -70,6 +72,18 @@ internal static class TaskEndpoints
             .WithSummary("Unassigns someone from a task; someone who isn't assigned changes nothing.")
             .Produces<TaskDetail>()
             .ProducesErrors(401, 403, 404, 409, 429, 503);
+
+        group.MapPut("/tasks/{task}/tags/{tagId:guid}", AddTagAsync)
+            .WithName("AddTaskTag")
+            .WithSummary("Adds one of the project's tags to a task; adding a tag the task already has changes nothing.")
+            .Produces<TaskDetail>()
+            .ProducesErrors(401, 403, 404, 409, 429, 503);
+
+        group.MapDelete("/tasks/{task}/tags/{tagId:guid}", RemoveTagAsync)
+            .WithName("RemoveTaskTag")
+            .WithSummary("Removes a tag from a task; a tag the task doesn't have changes nothing.")
+            .Produces<TaskDetail>()
+            .ProducesErrors(401, 403, 404, 409, 429, 503);
     }
 
     private static async Task<IResult> CreateAsync(
@@ -119,6 +133,22 @@ internal static class TaskEndpoints
         HttpContext http,
         CancellationToken cancellationToken) =>
         (await handler.HandleAsync(new RemoveTaskAssignee(task, userId), cancellationToken)).ToHttpResult(http, Results.Ok);
+
+    private static async Task<IResult> AddTagAsync(
+        string task,
+        Guid tagId,
+        ICommandHandler<AddTaskTag, TaskDetail> handler,
+        HttpContext http,
+        CancellationToken cancellationToken) =>
+        (await handler.HandleAsync(new AddTaskTag(task, tagId), cancellationToken)).ToHttpResult(http, Results.Ok);
+
+    private static async Task<IResult> RemoveTagAsync(
+        string task,
+        Guid tagId,
+        ICommandHandler<RemoveTaskTag, TaskDetail> handler,
+        HttpContext http,
+        CancellationToken cancellationToken) =>
+        (await handler.HandleAsync(new RemoveTaskTag(task, tagId), cancellationToken)).ToHttpResult(http, Results.Ok);
 
     private static async Task<IResult> DeleteAsync(
         string task,

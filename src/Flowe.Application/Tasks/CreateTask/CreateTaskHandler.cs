@@ -8,6 +8,7 @@ using Flowe.Application.Common.Persistence;
 using Flowe.Application.Common.Requests;
 using Flowe.Application.Common.Results;
 using Flowe.Application.Projects;
+using Flowe.Application.Tags;
 using Flowe.Domain.Common;
 using Flowe.Domain.Ordering;
 using Flowe.Domain.Projects;
@@ -20,6 +21,7 @@ internal sealed class CreateTaskHandler(
     ProjectAccessContext projectAccess,
     IProjectRepository projects,
     ITaskRepository tasks,
+    ITagRepository tags,
     ITaskReader taskReader,
     TaskLimits limits,
     IUnitOfWork unitOfWork,
@@ -57,6 +59,15 @@ internal sealed class CreateTaskHandler(
             return Errors.ColumnNotFound;
         }
 
+        // The tags come after the column in the lock order, and are locked for share, so none is
+        // deleted before the task is saved while other tasks get them too.
+        IReadOnlyList<Guid> tagIds = [.. (command.Task.Tags ?? []).Distinct()];
+        var lockedTags = await tags.LockForTasksAsync(access.ProjectId, tagIds, cancellationToken);
+        if (lockedTags.Count != tagIds.Count)
+        {
+            return Errors.TagNotFound;
+        }
+
         var now = timeProvider.GetUtcNow();
         var fields = new TaskFields(
             TaskTitle.Create(command.Task.Title),
@@ -77,6 +88,14 @@ internal sealed class CreateTaskHandler(
         {
             var role = roles.TryGetValue(assignee, out var roleId) ? ProjectRole.ById(roleId) : null;
             if (task.Assign(key, assignee, role, now).Error is { } error)
+            {
+                return Errors.FromDomain(error);
+            }
+        }
+
+        foreach (var tagId in tagIds)
+        {
+            if (task.AddTag(key, lockedTags.Single(tag => tag.Id == tagId), now).Error is { } error)
             {
                 return Errors.FromDomain(error);
             }

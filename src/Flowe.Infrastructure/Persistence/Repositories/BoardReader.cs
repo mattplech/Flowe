@@ -28,6 +28,7 @@ internal sealed class BoardReader(FloweDbContext db, UnitOfWork unitOfWork) : IB
         var columns = await db.Columns.AsNoTracking().Where(column => column.ProjectId == projectId).ToListAsync(cancellationToken);
         var tasks = await TaskReader.ListSummariesAsync(db, projectId, project.Key, cancellationToken);
         var counts = tasks.CountBy(task => task.ColumnId).ToDictionary();
+        var tags = await TagReader.ListSummariesAsync(db, projectId, cancellationToken);
         var members = await MemberReader.ListMembersAsync(db, projectId, cancellationToken);
         var sortModes = await (
             from preference in db.ColumnSortPreferences.AsNoTracking()
@@ -49,6 +50,7 @@ internal sealed class BoardReader(FloweDbContext db, UnitOfWork unitOfWork) : IB
                 project.Favorite),
             [.. columns.OrderBy(column => column.OrderKey).Select(column => ToBoardColumn(column, counts.GetValueOrDefault(column.Id)))],
             tasks,
+            tags,
             members,
             [],
             sortModes.ToDictionary(sort => sort.ColumnId, sort => sort.Mode.ToContract()));

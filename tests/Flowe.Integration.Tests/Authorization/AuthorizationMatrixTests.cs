@@ -2,6 +2,7 @@
 
 using System.Net;
 using System.Net.Http.Json;
+using System.Text.Json;
 using Flowe.Application.Accounts.GetCurrentSession;
 using Flowe.Application.Accounts.Reauthenticate;
 using Flowe.Application.Accounts.SignIn;
@@ -36,23 +37,32 @@ using Flowe.Application.Profile.UpdateProfile;
 using Flowe.Application.Profile.UploadAvatar;
 using Flowe.Application.Projects.CheckProjectKey;
 using Flowe.Application.Projects.CreateProject;
+using Flowe.Application.Projects.CreateProjectTag;
 using Flowe.Application.Projects.DeleteProject;
+using Flowe.Application.Projects.DeleteProjectTag;
 using Flowe.Application.Projects.GetProject;
 using Flowe.Application.Projects.ListOwnProjects;
 using Flowe.Application.Projects.RecordProjectOpened;
 using Flowe.Application.Projects.SetFavorite;
 using Flowe.Application.Projects.TransferOwnership;
 using Flowe.Application.Projects.UpdateProject;
+using Flowe.Application.Projects.UpdateProjectTag;
 using Flowe.Application.Registration.CheckInviteLink;
 using Flowe.Application.Registration.Register;
 using Flowe.Application.Setup.CompleteSetup;
 using Flowe.Application.Setup.GetSystemStatus;
+using Flowe.Application.Tags.CreateTag;
+using Flowe.Application.Tags.DeleteTag;
+using Flowe.Application.Tags.ListTags;
+using Flowe.Application.Tags.UpdateTag;
 using Flowe.Application.Tasks.AddTaskAssignee;
+using Flowe.Application.Tasks.AddTaskTag;
 using Flowe.Application.Tasks.CreateTask;
 using Flowe.Application.Tasks.DeleteTask;
 using Flowe.Application.Tasks.GetTask;
 using Flowe.Application.Tasks.MoveTask;
 using Flowe.Application.Tasks.RemoveTaskAssignee;
+using Flowe.Application.Tasks.RemoveTaskTag;
 using Flowe.Application.Tasks.UpdateTask;
 using Flowe.Domain.Projects;
 using Flowe.Domain.Users;
@@ -146,6 +156,25 @@ public sealed class AuthorizationMatrixTests(AuthorizationMatrixApp app) : IClas
             (await app.Owner.AddAssigneeAsync(task, memberId)).EnsureSuccessStatusCode();
             return await Send(HttpMethod.Delete, $"/api/v1/tasks/{task}/assignees/{memberId}");
         },
+        [typeof(ListTags)] = app => Get($"/api/v1/projects/{app.ProjectKey}/tags"),
+        [typeof(CreateTag)] = app => Send(HttpMethod.Post, $"/api/v1/projects/{app.ProjectKey}/tags", new { name = $"Tag {Next()}", color = "rose" }),
+        [typeof(UpdateTag)] = async app =>
+            await Send(HttpMethod.Patch, $"/api/v1/projects/{app.ProjectKey}/tags/{await NewTagAsync(app)}", new { name = $"Renamed {Next()}" }),
+        [typeof(DeleteTag)] = async app => await Send(HttpMethod.Delete, $"/api/v1/projects/{app.ProjectKey}/tags/{await NewTagAsync(app)}"),
+        [typeof(AddTaskTag)] = async app => await Send(HttpMethod.Put, $"/api/v1/tasks/{await NewTaskAsync(app)}/tags/{await NewTagAsync(app)}"),
+        [typeof(RemoveTaskTag)] = async app =>
+        {
+            var task = await NewTaskAsync(app);
+            var tag = await NewTagAsync(app);
+            (await app.Owner.AddTaskTagAsync(task, tag)).EnsureSuccessStatusCode();
+            return await Send(HttpMethod.Delete, $"/api/v1/tasks/{task}/tags/{tag}");
+        },
+        [typeof(CreateProjectTag)] = app =>
+            Send(HttpMethod.Post, $"/api/v1/projects/{app.ProjectKey}/project-tags", new { name = $"Label {Next()}", color = "amber" }),
+        [typeof(UpdateProjectTag)] = async app =>
+            await Send(HttpMethod.Patch, $"/api/v1/projects/{app.ProjectKey}/project-tags/{await NewProjectTagAsync(app)}", new { color = "violet" }),
+        [typeof(DeleteProjectTag)] = async app =>
+            await Send(HttpMethod.Delete, $"/api/v1/projects/{app.ProjectKey}/project-tags/{await NewProjectTagAsync(app)}"),
         [typeof(ListMembers)] = app => Get($"/api/v1/projects/{app.ProjectKey}/members"),
         [typeof(ListProjectInvitations)] = app => Get($"/api/v1/projects/{app.ProjectKey}/invitations"),
         [typeof(ListOwnInvitations)] = _ => Get("/api/v1/me/invitations"),
@@ -253,6 +282,26 @@ public sealed class AuthorizationMatrixTests(AuthorizationMatrixApp app) : IClas
 
     private static Task<RequestCase> Send(HttpMethod method, string path, object? body = null, HttpStatusCode? allowedStatus = null) =>
         Task.FromResult(new RequestCase(method, path, body, allowedStatus));
+
+    private static Task<Guid> NewTagAsync(AuthorizationMatrixApp app) => app.Owner.CreateTagAsync(app.ProjectKey, $"Case tag {Next()}");
+
+    /// <summary>
+    /// A project tag of the case project. Each case adds one, and the project allows 20, so the
+    /// case deletes the oldest ones beyond a few.
+    /// </summary>
+    private static async Task<Guid> NewProjectTagAsync(AuthorizationMatrixApp app)
+    {
+        using (var project = await app.Owner.GetProjectAsync(app.ProjectKey))
+        {
+            var tags = (await project.Content.ReadFromJsonAsync<JsonElement>(TestContext.Current.CancellationToken)).GetProperty("tags");
+            foreach (var old in tags.EnumerateArray().Take(Math.Max(0, tags.GetArrayLength() - 5)))
+            {
+                (await app.Owner.DeleteProjectTagAsync(app.ProjectKey, old.GetProperty("id").GetGuid())).EnsureSuccessStatusCode();
+            }
+        }
+
+        return await app.Owner.CreateProjectTagAsync(app.ProjectKey, $"Case label {Next()}");
+    }
 
     private static async Task<Guid> NewColumnAsync(AuthorizationMatrixApp app) =>
         (await app.Owner.AddColumnAsync(app.ProjectKey)).GetProperty("id").GetGuid();

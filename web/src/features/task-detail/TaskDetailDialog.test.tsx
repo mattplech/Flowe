@@ -5,7 +5,7 @@ import { http, HttpResponse } from 'msw';
 import { describe, expect, it, vi } from 'vitest';
 import { flushPendingRemovals, usePendingRemovalsStore } from '../../shared/lib';
 import { problem, server } from '../../shared/testing/server';
-import type { ProjectMember, TaskChanges, TaskDetail } from './api';
+import type { ProjectMember, TaskChanges, TaskDetail, TaskTag } from './api';
 import { TaskDetailDialog, type TaskDetailDialogProps } from './TaskDetailDialog';
 import { renderDialog } from './testing';
 
@@ -56,9 +56,24 @@ const task: TaskDetail = {
   updatedAt: '2026-12-04T06:00:00+01:00',
   completedAt: null,
   assignees: [],
+  tags: [],
   version: 3,
   revision: 5,
 };
+
+const content: TaskTag = {
+  id: 'tag-content',
+  name: 'Content',
+  color: 'green',
+  version: 1,
+  revision: 1,
+};
+const copy: TaskTag = { id: 'tag-copy', name: 'Copy', color: 'violet', version: 1, revision: 1 };
+const projectTags: TaskTag[] = [
+  content,
+  { id: 'tag-marketing', name: 'Marketing', color: 'amber', version: 1, revision: 1 },
+  copy,
+];
 
 const columns = [
   { id: 'column-todo', name: 'To Do', color: 'blue' as const, isDone: false },
@@ -70,13 +85,16 @@ function serve(found: TaskDetail = task) {
 }
 
 async function open(props: Partial<TaskDetailDialogProps> = {}) {
-  const handlers = { onChanged: vi.fn(), onDeleted: vi.fn() };
+  const handlers = { onChanged: vi.fn(), onDeleted: vi.fn(), onTagCreated: vi.fn() };
   const rendered = await renderDialog((leave) => (
     <TaskDetailDialog
       taskKey="WEB-42"
+      projectKey="WEB"
       columns={columns}
       members={members}
+      projectTags={projectTags}
       canEdit
+      canManageTags
       canDelete
       now={now}
       onClose={leave}
@@ -232,14 +250,18 @@ describe('the task detail dialog', () => {
     await renderDialog((leave) => (
       <TaskDetailDialog
         taskKey="WEB-42"
+        projectKey="WEB"
         columns={columns}
         members={members}
+        projectTags={projectTags}
         canEdit
+        canManageTags
         canDelete
         now={now}
         onClose={leave}
         onChanged={vi.fn()}
         onDeleted={vi.fn()}
+        onTagCreated={vi.fn()}
       />
     ));
 
@@ -351,5 +373,100 @@ describe('the task detail dialog', () => {
     expect(screen.getByText('Tom Reyes')).toBeDefined();
     expect(screen.queryByRole('button', { name: 'Unassign Tom Reyes' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Assign' })).toBeNull();
+  });
+
+  it('shows the task’s tags and adds one from the picker, which lists the project’s tags by name', async () => {
+    serve({ ...task, tags: [content] });
+    let added: string | undefined;
+    server.use(
+      http.put('*/api/v1/tasks/WEB-42/tags/:tagId', ({ params }) => {
+        added = String(params.tagId);
+        return HttpResponse.json({ ...task, tags: [content, copy] });
+      }),
+    );
+    const { user, onChanged } = await open();
+
+    expect(screen.getByRole('list', { name: 'Tags' }).textContent).toContain('Content');
+    await user.click(screen.getByRole('button', { name: 'Add tag' }));
+    const picker = await screen.findByRole('listbox', { name: 'Tags of the project' });
+    expect(
+      within(picker)
+        .getAllByRole('option')
+        .map((option) => option.textContent),
+    ).toEqual(['Content', 'Copy', 'Marketing']);
+    expect(screen.getByText('1 of 20 tags on this task')).toBeDefined();
+    await user.click(within(picker).getByRole('option', { name: 'Copy' }));
+
+    await waitFor(() => {
+      expect(onChanged).toHaveBeenCalled();
+    });
+    expect(added).toBe('tag-copy');
+  });
+
+  it('removes a tag only when the Undo popup has run out, hiding it meanwhile', async () => {
+    serve({ ...task, tags: [content] });
+    let removed = false;
+    server.use(
+      http.delete('*/api/v1/tasks/WEB-42/tags/tag-content', () => {
+        removed = true;
+        return HttpResponse.json({ ...task, tags: [], revision: 6 });
+      }),
+    );
+    const { user, onChanged } = await open();
+
+    await user.click(screen.getByRole('button', { name: 'Remove the tag Content' }));
+
+    expect(screen.queryByRole('list', { name: 'Tags' })).toBeNull();
+    expect(usePendingRemovalsStore.getState().removals.map((removal) => removal.message)).toEqual([
+      '“Content” removed from WEB-42',
+    ]);
+    expect(removed).toBe(false);
+
+    await flushPendingRemovals();
+
+    expect(removed).toBe(true);
+    expect(onChanged).toHaveBeenCalledWith(expect.objectContaining({ tags: [] }));
+  });
+
+  it('creates a tag that the search names, in the chosen color, and adds it to the task', async () => {
+    serve();
+    const research: TaskTag = {
+      id: 'tag-research',
+      name: 'Research',
+      color: 'rose',
+      version: 1,
+      revision: 1,
+    };
+    let createdWith: unknown;
+    server.use(
+      http.post('*/api/v1/projects/WEB/tags', async ({ request }) => {
+        createdWith = await request.json();
+        return HttpResponse.json(research, { status: 201 });
+      }),
+      http.put('*/api/v1/tasks/WEB-42/tags/tag-research', () =>
+        HttpResponse.json({ ...task, tags: [research] }),
+      ),
+    );
+    const { user, onChanged, onTagCreated } = await open();
+
+    await user.click(screen.getByRole('button', { name: 'Add tag' }));
+    await user.type(await screen.findByRole('searchbox', { name: 'Search tags' }), 'Research');
+    expect(screen.getByText('No tag named “Research”')).toBeDefined();
+    await user.click(screen.getByRole('button', { name: 'Create “Research” in Rose' }));
+
+    await waitFor(() => {
+      expect(onChanged).toHaveBeenCalledWith(expect.objectContaining({ tags: [research] }));
+    });
+    expect(createdWith).toEqual({ name: 'Research', color: 'rose' });
+    expect(onTagCreated).toHaveBeenCalledWith(research);
+  });
+
+  it('offers no "Create tag" without ManageTags', async () => {
+    serve({ ...task, tags: [content] });
+    const { user } = await open({ canManageTags: false });
+
+    await user.click(screen.getByRole('button', { name: 'Add tag' }));
+    await user.type(await screen.findByRole('searchbox', { name: 'Search tags' }), 'Research');
+    expect(screen.queryByRole('group', { name: /Create tag/ })).toBeNull();
   });
 });

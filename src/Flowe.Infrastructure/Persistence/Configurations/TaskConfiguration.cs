@@ -48,6 +48,8 @@ internal sealed class TaskConfiguration : IEntityTypeConfiguration<TaskItem>
         // A list of its own, loaded only when a use case needs it (architecture: Hot paths and bulk changes).
         builder.HasMany(task => task.Assignees).WithOne().HasForeignKey(assignee => assignee.TaskId).OnDelete(DeleteBehavior.Cascade);
         builder.Navigation(task => task.Assignees).UsePropertyAccessMode(PropertyAccessMode.Field);
+        builder.HasMany(task => task.Tags).WithOne().HasForeignKey(row => row.TaskId).OnDelete(DeleteBehavior.Cascade);
+        builder.Navigation(task => task.Tags).UsePropertyAccessMode(PropertyAccessMode.Field);
     }
 }
 

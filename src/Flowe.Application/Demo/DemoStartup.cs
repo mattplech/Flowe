@@ -19,6 +19,8 @@ using Flowe.Application.Projects.SetFavorite;
 using Flowe.Application.Registration.Register;
 using Flowe.Application.Setup;
 using Flowe.Application.Setup.CompleteSetup;
+using Flowe.Application.Tags;
+using Flowe.Application.Tags.CreateTag;
 using Flowe.Application.Tasks;
 using Flowe.Application.Tasks.CreateTask;
 using Flowe.Application.Users;
@@ -110,7 +112,12 @@ public sealed partial class DemoStartup(
         var owner = ActorOf(project.Owner);
         Expect(
             await requests.SendAsync<CreateProject, ProjectSummary>(
-                new CreateProject(project.Name, project.Key, project.Description, project.Color),
+                new CreateProject(
+                    project.Name,
+                    project.Key,
+                    project.Description,
+                    project.Color,
+                    [.. project.ProjectTags.Select(tag => new NewProjectTagInput(tag.Name, tag.Color))]),
                 owner,
                 cancellationToken),
             $"Creating the project {project.Key}");
@@ -126,6 +133,15 @@ public sealed partial class DemoStartup(
                     owner,
                     cancellationToken),
                 $"Naming the column {column.Name} of {project.Key}");
+        }
+
+        Dictionary<string, Guid> tags = [];
+        foreach (var tag in project.Tags)
+        {
+            var created = Expect(
+                await requests.SendAsync<CreateTag, TagSummary>(new CreateTag(project.Key, new NewTag(tag.Name, tag.Color)), owner, cancellationToken),
+                $"Creating the tag {tag.Name} in {project.Key}");
+            tags[tag.Name] = created.Id;
         }
 
         foreach (var member in project.Members)
@@ -152,7 +168,7 @@ public sealed partial class DemoStartup(
         // Each task is created at the top of its column, so the bottom one goes first.
         foreach (var task in project.Tasks.Reverse())
         {
-            await CreateTaskAsync(project, task, columns[task.Column], cancellationToken);
+            await CreateTaskAsync(project, task, columns[task.Column], tags, cancellationToken);
         }
     }
 
@@ -195,7 +211,12 @@ public sealed partial class DemoStartup(
                 cancellationToken),
             $"Inviting {member.Account.Username} to {project.Key}");
 
-    private async Task CreateTaskAsync(DemoProject project, DemoTask task, Guid columnId, CancellationToken cancellationToken)
+    private async Task CreateTaskAsync(
+        DemoProject project,
+        DemoTask task,
+        Guid columnId,
+        Dictionary<string, Guid> tags,
+        CancellationToken cancellationToken)
     {
         var assignees = task.Assignees ?? [];
         var creator = assignees.Count > 0 ? assignees[0] : project.Owner;
@@ -209,7 +230,8 @@ public sealed partial class DemoStartup(
                         task.Description,
                         task.Priority,
                         task.DueInDays is { } days ? DueAt(days, project.Owner.TimeZone) : null,
-                        [.. assignees.Select(assignee => _userIds[assignee.Username])])),
+                        [.. assignees.Select(assignee => _userIds[assignee.Username])],
+                        [.. (task.Tags ?? []).Select(name => tags[name])])),
                 ActorOf(creator),
                 cancellationToken),
             $"Creating the task \"{task.Title}\" in {project.Key}");

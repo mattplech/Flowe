@@ -39,6 +39,15 @@ internal sealed class TaskReader(FloweDbContext db, UnitOfWork unitOfWork) : ITa
             orderby assignee.AssignedAt, user.Id
             select new { user.Id, user.Username, user.DisplayName, user.AvatarFileId, user.AvatarThumbnailFileId })
             .ToListAsync(cancellationToken);
+
+        // Tags in the trash are hidden from tasks (requirements §8.6): the query filter leaves them out of the join.
+        var tags = await (
+            from row in db.TaskTags.AsNoTracking()
+            where row.TaskId == item.Id
+            join tag in db.Tags.AsNoTracking() on row.TagId equals tag.Id
+            orderby row.AddedAt, tag.Id
+            select tag)
+            .ToListAsync(cancellationToken);
         return new TaskDetail(
             item.Id,
             KeyOf(found.Key, item.Number),
@@ -54,6 +63,7 @@ internal sealed class TaskReader(FloweDbContext db, UnitOfWork unitOfWork) : ITa
             item.UpdatedAt,
             item.CompletedAt,
             [.. assignees.Select(user => MemberReader.PersonOf(user.Id, user.Username, user.DisplayName, user.AvatarFileId, user.AvatarThumbnailFileId))],
+            [.. tags.Select(TagReader.ToSummary)],
             item.Version,
             item.Revision);
     }
@@ -88,6 +98,14 @@ internal sealed class TaskReader(FloweDbContext db, UnitOfWork unitOfWork) : ITa
                 .Select(assignee => new { assignee.TaskId, assignee.UserId })
                 .ToListAsync(cancellationToken))
             .ToLookup(assignee => assignee.TaskId, assignee => assignee.UserId);
+        var tags = (await (
+                from row in db.TaskTags.AsNoTracking()
+                join tag in db.Tags.AsNoTracking() on row.TagId equals tag.Id
+                where tag.ProjectId == projectId
+                orderby row.AddedAt, row.TagId
+                select new { row.TaskId, row.TagId })
+                .ToListAsync(cancellationToken))
+            .ToLookup(row => row.TaskId, row => row.TagId);
         return
         [
             .. tasks.Select(task => new TaskSummary(
@@ -103,6 +121,7 @@ internal sealed class TaskReader(FloweDbContext db, UnitOfWork unitOfWork) : ITa
                 task.UpdatedAt,
                 task.CompletedAt,
                 [.. assignees[task.Id]],
+                [.. tags[task.Id]],
                 task.Revision)),
         ];
     }

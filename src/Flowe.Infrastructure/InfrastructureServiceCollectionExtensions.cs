@@ -17,6 +17,7 @@ using Flowe.Application.Members;
 using Flowe.Application.Projects;
 using Flowe.Application.Registration;
 using Flowe.Application.Setup;
+using Flowe.Application.Tags;
 using Flowe.Application.Tasks;
 using Flowe.Application.Users;
 using Flowe.Infrastructure.Accounts;
@@ -95,6 +96,8 @@ public static class InfrastructureServiceCollectionExtensions
         services.AddScoped<IColumnSortModes, ColumnSortModes>();
         services.AddScoped<ITaskRepository, TaskRepository>();
         services.AddScoped<ITaskReader, TaskReader>();
+        services.AddScoped<ITagRepository, TagRepository>();
+        services.AddScoped<ITagReader, TagReader>();
         services.AddScoped<IInviteLinkRepository, InviteLinkRepository>();
         services.AddScoped<IInviteReader, InviteReader>();
         services.AddScoped<IUserReader, UserReader>();

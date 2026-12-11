@@ -1,0 +1,200 @@
+/* SPDX-License-Identifier: AGPL-3.0-or-later */
+
+/* A task's tags and their picker (requirements §8.3, §8.6); the layout they share with the assignees is in Assignees.module.css. */
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+  align-items: center;
+  min-width: 0;
+}
+
+/* A long list scrolls on its own, so it doesn't lengthen the dialog (requirements §8.3). */
+.list {
+  display: contents;
+}
+
+.chips:has(> .list) {
+  max-height: 8rem;
+  overflow-y: auto;
+}
+
+/* A tag chip (shared/ui/Tag.module.css) with room for its remove button. */
+.chip {
+  display: inline-flex;
+  gap: 0.125rem;
+  align-items: center;
+  min-width: 0;
+  max-width: 100%;
+  padding: 0.1875rem var(--space-1) 0.1875rem var(--space-2);
+  border-radius: var(--radius-chip);
+  background: var(--accent-soft);
+  color: var(--accent-strong);
+  font-size: var(--font-size-caption);
+  font-weight: var(--font-weight-medium);
+  line-height: 1rem;
+}
+
+.chip:not(:has(.remove)) {
+  padding-inline-end: var(--space-2);
+}
+
+.chipName {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Transparent until the chip is hovered or focused; it always takes up its space (requirements §13.5). */
+.remove {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 1rem;
+  height: 1rem;
+  padding: 0;
+  border: none;
+  border-radius: var(--radius-round);
+  background: none;
+  color: inherit;
+  cursor: pointer;
+  opacity: 0;
+}
+
+.chip:hover .remove,
+.chip:focus-within .remove {
+  opacity: 1;
+}
+
+.remove[data-focus-visible] {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 1px;
+}
+
+/* Touch screens have no hover: the sheet that lists the tags shows the buttons there. */
+@media (hover: none) {
+  .remove {
+    width: 1.75rem;
+    height: 1.75rem;
+    margin: -0.375rem -0.25rem -0.375rem 0;
+    opacity: 1;
+  }
+}
+
+.add {
+  width: 1.5rem;
+  height: 1.5rem;
+}
+
+.option {
+  min-height: 2.25rem;
+}
+
+.optionTag {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+}
+
+.create {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-2);
+  border-radius: var(--radius-chip);
+  background: var(--color-surface-raised);
+}
+
+.createLabel {
+  display: flex;
+  gap: 0.375rem;
+  align-items: center;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  color: var(--color-link);
+  font-size: var(--font-size-small);
+  font-weight: var(--font-weight-medium);
+}
+
+.swatches {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+}
+
+/* Like the color picker's swatches (shared/ui/ColorPicker.module.css): a dot in the accent's strong color. */
+.swatch {
+  position: relative;
+  flex: none;
+  width: 1.75rem;
+  height: 1.75rem;
+  padding: 0;
+  border: none;
+  border-radius: var(--radius-round);
+  background: none;
+  cursor: pointer;
+}
+
+.swatch::before {
+  position: absolute;
+  inset: 0.25rem;
+  border-radius: var(--radius-round);
+  background: var(--accent-strong);
+  content: '';
+}
+
+.swatch[data-hovered]::after {
+  position: absolute;
+  inset: 0;
+  border-radius: var(--radius-round);
+  box-shadow: inset 0 0 0 2px var(--color-line);
+  content: '';
+}
+
+.swatch[data-focus-visible] {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 1px;
+}
+
+.swatch[data-disabled] {
+  cursor: default;
+  opacity: 0.5;
+}
+
+@media (pointer: coarse) {
+  .swatches {
+    gap: 0;
+  }
+
+  .swatch {
+    width: 2.75rem;
+    height: 2.75rem;
+  }
+
+  .swatch::before {
+    inset: 0.625rem;
+  }
+}
+
+.status {
+  margin: 0;
+  padding: var(--space-1) var(--space-2) 0;
+  border-top: 1px solid var(--color-line);
+  color: var(--color-text-muted);
+  font-size: var(--font-size-caption);
+}
+
+/* Phones: one line of chips that opens the list in a sheet. */
+.phoneLine {
+  flex: 1;
+  min-width: 0;
+}
+
+.phoneTags {
+  display: block;
+  flex: 1;
+  min-width: 0;
+}

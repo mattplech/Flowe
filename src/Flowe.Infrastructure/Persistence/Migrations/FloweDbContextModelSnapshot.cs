@@ -570,6 +570,65 @@ namespace Flowe.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Flowe.Domain.Tags.Tag", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Color")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("color");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<DateTimeOffset?>("DeletedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("deleted_at");
+
+                    b.Property<Guid?>("DeletedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("deleted_by");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("name");
+
+                    b.Property<string>("NameKey")
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("name_key")
+                        .HasComputedColumnSql("lower(name)", true);
+
+                    b.Property<Guid>("ProjectId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("project_id");
+
+                    b.Property<long>("Revision")
+                        .HasColumnType("bigint")
+                        .HasColumnName("revision");
+
+                    b.Property<int>("Version")
+                        .HasColumnType("integer")
+                        .HasColumnName("version");
+
+                    b.HasKey("Id")
+                        .HasName("pk_tags");
+
+                    b.HasIndex("ProjectId", "NameKey")
+                        .IsUnique()
+                        .HasDatabaseName("ix_tags_project_id_name_key");
+
+                    b.ToTable("tags", (string)null);
+                });
+
             modelBuilder.Entity("Flowe.Domain.Tasks.TaskAssignee", b =>
                 {
                     b.Property<Guid>("TaskId")
@@ -693,6 +752,29 @@ namespace Flowe.Infrastructure.Persistence.Migrations
                         .HasDatabaseName("ix_tasks_project_id_number");
 
                     b.ToTable("tasks", (string)null);
+                });
+
+            modelBuilder.Entity("Flowe.Domain.Tasks.TaskTag", b =>
+                {
+                    b.Property<Guid>("TaskId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("task_id");
+
+                    b.Property<Guid>("TagId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tag_id");
+
+                    b.Property<DateTimeOffset>("AddedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("added_at");
+
+                    b.HasKey("TaskId", "TagId")
+                        .HasName("pk_task_tags");
+
+                    b.HasIndex("TagId")
+                        .HasDatabaseName("ix_task_tags_tag_id");
+
+                    b.ToTable("task_tags", (string)null);
                 });
 
             modelBuilder.Entity("Flowe.Domain.Users.User", b =>
@@ -1100,9 +1182,66 @@ namespace Flowe.Infrastructure.Persistence.Migrations
                                 .HasConstraintName("fk_project_members_users_user_id");
                         });
 
+                    b.OwnsMany("Flowe.Domain.Projects.ProjectTag", "Tags", b1 =>
+                        {
+                            b1.Property<Guid>("Id")
+                                .HasColumnType("uuid")
+                                .HasColumnName("id");
+
+                            b1.Property<string>("Color")
+                                .IsRequired()
+                                .HasMaxLength(32)
+                                .HasColumnType("character varying(32)")
+                                .HasColumnName("color");
+
+                            b1.Property<DateTimeOffset>("CreatedAt")
+                                .HasColumnType("timestamp with time zone")
+                                .HasColumnName("created_at");
+
+                            b1.Property<string>("Name")
+                                .IsRequired()
+                                .HasMaxLength(32)
+                                .HasColumnType("character varying(32)")
+                                .HasColumnName("name");
+
+                            b1.Property<string>("NameKey")
+                                .ValueGeneratedOnAddOrUpdate()
+                                .HasMaxLength(32)
+                                .HasColumnType("character varying(32)")
+                                .HasColumnName("name_key")
+                                .HasComputedColumnSql("lower(name)", true);
+
+                            b1.Property<int>("Position")
+                                .HasColumnType("integer")
+                                .HasColumnName("position");
+
+                            b1.Property<Guid>("ProjectId")
+                                .HasColumnType("uuid")
+                                .HasColumnName("project_id");
+
+                            b1.Property<int>("Version")
+                                .HasColumnType("integer")
+                                .HasColumnName("version");
+
+                            b1.HasKey("Id")
+                                .HasName("pk_project_tags");
+
+                            b1.HasIndex("ProjectId", "NameKey")
+                                .IsUnique()
+                                .HasDatabaseName("ix_project_tags_project_id_name_key");
+
+                            b1.ToTable("project_tags", (string)null);
+
+                            b1.WithOwner()
+                                .HasForeignKey("ProjectId")
+                                .HasConstraintName("fk_project_tags_projects_project_id");
+                        });
+
                     b.Navigation("Invitations");
 
                     b.Navigation("Members");
+
+                    b.Navigation("Tags");
                 });
 
             modelBuilder.Entity("Flowe.Domain.Sessions.Session", b =>
@@ -1113,6 +1252,16 @@ namespace Flowe.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_user_sessions_users_user_id");
+                });
+
+            modelBuilder.Entity("Flowe.Domain.Tags.Tag", b =>
+                {
+                    b.HasOne("Flowe.Domain.Projects.Project", null)
+                        .WithMany()
+                        .HasForeignKey("ProjectId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_tags_projects_project_id");
                 });
 
             modelBuilder.Entity("Flowe.Domain.Tasks.TaskAssignee", b =>
@@ -1154,6 +1303,23 @@ namespace Flowe.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_tasks_projects_project_id");
+                });
+
+            modelBuilder.Entity("Flowe.Domain.Tasks.TaskTag", b =>
+                {
+                    b.HasOne("Flowe.Domain.Tags.Tag", null)
+                        .WithMany()
+                        .HasForeignKey("TagId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_task_tags_tags_tag_id");
+
+                    b.HasOne("Flowe.Domain.Tasks.TaskItem", null)
+                        .WithMany("Tags")
+                        .HasForeignKey("TaskId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_task_tags_tasks_task_id");
                 });
 
             modelBuilder.Entity("Flowe.Domain.Users.User", b =>
@@ -1240,6 +1406,8 @@ namespace Flowe.Infrastructure.Persistence.Migrations
             modelBuilder.Entity("Flowe.Domain.Tasks.TaskItem", b =>
                 {
                     b.Navigation("Assignees");
+
+                    b.Navigation("Tags");
                 });
 #pragma warning restore 612, 618
         }

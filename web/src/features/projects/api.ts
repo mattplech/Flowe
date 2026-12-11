@@ -71,10 +71,10 @@ export function projectDetailsQuery(projectKey: string) {
 
 /**
  * Whether the user may open the project settings: their sections need ManageProject, except the
- * task tags of step 5, which need ManageTags (requirements §7.1). Until then, only ManageProject opens them.
+ * task tags, which need ManageTags (requirements §7.1).
  */
 export function canOpenSettings(permissions: readonly PermissionCode[]): boolean {
-  return permissions.includes('manageProject');
+  return permissions.includes('manageProject') || permissions.includes('manageTags');
 }
 
 /** Saves the General section with the version it was opened on; a stale edit is a conflict (§9.1). */

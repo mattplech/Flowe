@@ -17,6 +17,8 @@ internal static class UniqueConstraints
         ["pk_project_keys"] = Errors.ProjectKeyUnavailable.Code,
         ["ix_projects_key"] = Errors.ProjectKeyUnavailable.Code,
         ["ix_columns_project_id_name_key"] = Errors.ColumnNameTaken.Code,
+        ["ix_tags_project_id_name_key"] = Errors.TagNameTaken.Code,
+        ["ix_project_tags_project_id_name_key"] = Errors.ProjectTagNameTaken.Code,
         ["pk_username_claims"] = Errors.UsernameTaken.Code,
     }.ToFrozenDictionary(StringComparer.Ordinal);
 

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-// Writes src/shared/api/limits.gen.ts: the text limits of every request field, taken from the
-// OpenAPI document, so forms use the same limits as the server (architecture: OpenAPI and the
+// Writes src/shared/api/limits.gen.ts: the text limits of every request field, and the most items
+// of every list, taken from the OpenAPI document, so forms use the same limits as the server (architecture: OpenAPI and the
 // TypeScript client). Run by `npm run api:generate`.
 
 import { readFileSync, writeFileSync } from 'node:fs';
@@ -9,6 +9,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 interface PropertySchema {
   minLength?: number;
   maxLength?: number;
+  maxItems?: number;
 }
 
 interface OpenApiDocument {
@@ -20,7 +21,11 @@ const document = JSON.parse(readFileSync('openapi/flowe-v1.json', 'utf8')) as Op
 const limits: Record<string, Record<string, PropertySchema>> = {};
 for (const [schemaName, schema] of Object.entries(document.components?.schemas ?? {})) {
   for (const [propertyName, property] of Object.entries(schema.properties ?? {})) {
-    if (property.minLength === undefined && property.maxLength === undefined) {
+    if (
+      property.minLength === undefined &&
+      property.maxLength === undefined &&
+      property.maxItems === undefined
+    ) {
       continue;
     }
 
@@ -28,6 +33,7 @@ for (const [schemaName, schema] of Object.entries(document.components?.schemas ?
     limits[schemaName][propertyName] = {
       ...(property.minLength === undefined ? {} : { minLength: property.minLength }),
       ...(property.maxLength === undefined ? {} : { maxLength: property.maxLength }),
+      ...(property.maxItems === undefined ? {} : { maxItems: property.maxItems }),
     };
   }
 }

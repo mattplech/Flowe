@@ -622,6 +622,329 @@
         }
       }
     },
+    "/api/v1/projects/{project}/project-tags": {
+      "post": {
+        "tags": [
+          "Projects"
+        ],
+        "summary": "Adds a project tag, a label on the project itself. Names are unique among the project's tags regardless of letter case.",
+        "operationId": "CreateProjectTag",
+        "parameters": [
+          {
+            "name": "project",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewProjectTagInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectTagSummary"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/projects/{project}/project-tags/{tagId}": {
+      "patch": {
+        "tags": [
+          "Projects"
+        ],
+        "summary": "Renames or recolors a project tag; a field left out stays as it is.",
+        "description": "With version, an edit of a project tag changed since is refused with 409 concurrency.conflict, whose current field holds the project tag as it is now.",
+        "operationId": "UpdateProjectTag",
+        "parameters": [
+          {
+            "name": "project",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "tagId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProjectTagChanges"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectTagSummary"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Projects"
+        ],
+        "summary": "Deletes a project tag for good; one that is already gone changes nothing.",
+        "operationId": "DeleteProjectTag",
+        "parameters": [
+          {
+            "name": "project",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "tagId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/projects/{project}/favorite": {
       "put": {
         "tags": [
@@ -1598,6 +1921,412 @@
         }
       }
     },
+    "/api/v1/projects/{project}/tags": {
+      "get": {
+        "tags": [
+          "Tags"
+        ],
+        "summary": "The tags of the project's tasks, in the order they were created.",
+        "operationId": "ListTags",
+        "parameters": [
+          {
+            "name": "project",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/TagSummary"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Tags"
+        ],
+        "summary": "Creates a tag for the project's tasks. Names are unique within the project regardless of letter case.",
+        "operationId": "CreateTag",
+        "parameters": [
+          {
+            "name": "project",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewTag"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TagSummary"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/projects/{project}/tags/{tagId}": {
+      "patch": {
+        "tags": [
+          "Tags"
+        ],
+        "summary": "Renames or recolors a tag; a field left out stays as it is.",
+        "description": "With version, an edit of a tag changed since is refused with 409 concurrency.conflict, whose current field holds the tag as it is now.",
+        "operationId": "UpdateTag",
+        "parameters": [
+          {
+            "name": "project",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "tagId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TagChanges"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TagSummary"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Tags"
+        ],
+        "summary": "Deletes a tag for good, which removes it from every task.",
+        "description": "Available in the browser only, until deleted tags go to the trash.",
+        "operationId": "DeleteTag",
+        "parameters": [
+          {
+            "name": "project",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "tagId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/projects/{project}/tasks": {
       "post": {
         "tags": [
@@ -2203,6 +2932,204 @@
           },
           {
             "name": "userId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TaskDetail"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/tasks/{task}/tags/{tagId}": {
+      "put": {
+        "tags": [
+          "Tasks"
+        ],
+        "summary": "Adds one of the project's tags to a task; adding a tag the task already has changes nothing.",
+        "operationId": "AddTaskTag",
+        "parameters": [
+          {
+            "name": "task",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "tagId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TaskDetail"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Tasks"
+        ],
+        "summary": "Removes a tag from a task; a tag the task doesn't have changes nothing.",
+        "operationId": "RemoveTaskTag",
+        "parameters": [
+          {
+            "name": "task",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "tagId",
             "in": "path",
             "required": true,
             "schema": {
@@ -4576,6 +5503,13 @@
               "column.done_column_color_fixed",
               "task.not_found",
               "project.task_limit_reached",
+              "tag.not_found",
+              "tag.name_taken",
+              "tag.limit_reached",
+              "task.tag_limit_reached",
+              "project_tag.not_found",
+              "project_tag.name_taken",
+              "project_tag.limit_reached",
               "member.not_found",
               "invitation.not_found",
               "member.already_member",
@@ -4672,6 +5606,7 @@
           "project",
           "columns",
           "tasks",
+          "tags",
           "members",
           "permissions",
           "sortModes"
@@ -4696,6 +5631,13 @@
             },
             "description": "Every task on the board, column by column in manual order; full details load when a task is opened."
           },
+          "tags": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TagSummary"
+            },
+            "description": "The tags of the project's tasks, in the order they were created, which tasks name by ID."
+          },
           "members": {
             "type": "array",
             "items": {
@@ -4718,7 +5660,7 @@
             "description": "The user's own sort mode of each column they don't see in manual order, by column ID\n(requirements §8.4); a column left out is in manual order."
           }
         },
-        "description": "What opening a project's board loads (requirements §8.1, §14.5): the project, its columns in\nboard order, a summary of every task on the board, the members and what the user may do there."
+        "description": "What opening a project's board loads (requirements §8.1, §14.5): the project, its columns in\nboard order, a summary of every task on the board, the tags, the members and what the user may do there."
       },
       "BoardColumn": {
         "required": [
@@ -5003,9 +5945,19 @@
           },
           "color": {
             "$ref": "#/components/schemas/Color"
+          },
+          "tags": {
+            "maxItems": 20,
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/NewProjectTagInput"
+            }
           }
         },
-        "description": "Creates a project, owned by the user, with the columns \"To Do\", \"In Progress\" and \"Done\"\n(requirements §7.1). Without a key, the first free key the name yields is used, even if another\nproject took the one shown in the meantime; a key the user typed that is no longer free is\nrefused with `project.key_unavailable`."
+        "description": "Creates a project, owned by the user, with the columns \"To Do\", \"In Progress\" and \"Done\"\n(requirements §7.1). Without a key, the first free key the name yields is used, even if another\nproject took the one shown in the meantime; a key the user typed that is no longer free is\nrefused with `project.key_unavailable`. Project tags given here are saved with the project."
       },
       "CurrentSession": {
         "required": [
@@ -5106,22 +6058,34 @@
           "id",
           "key",
           "name",
-          "color"
+          "color",
+          "tags"
         ],
         "type": "object",
         "properties": {
           "id": {
             "type": "string",
+            "description": "The project's internal ID.",
             "format": "uuid"
           },
           "key": {
-            "type": "string"
+            "type": "string",
+            "description": "The project key."
           },
           "name": {
-            "type": "string"
+            "type": "string",
+            "description": "The project's name."
           },
           "color": {
+            "description": "The color its icon is drawn in.",
             "$ref": "#/components/schemas/Color"
+          },
+          "tags": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ProjectTagSummary"
+            },
+            "description": "The project tags, in the order they were created (requirements §13.8)."
           }
         },
         "description": "The project of an invitation, as far as the invited user may see it before accepting."
@@ -5311,6 +6275,46 @@
           }
         }
       },
+      "NewProjectTagInput": {
+        "required": [
+          "name",
+          "color"
+        ],
+        "type": "object",
+        "properties": {
+          "name": {
+            "maxLength": 32,
+            "minLength": 1,
+            "type": "string",
+            "description": "The name, unique among the project's tags regardless of letter case."
+          },
+          "color": {
+            "description": "The color of its chip.",
+            "$ref": "#/components/schemas/Color"
+          }
+        },
+        "description": "A new project tag, of a new project or added in the project settings (requirements §7.1)."
+      },
+      "NewTag": {
+        "required": [
+          "name",
+          "color"
+        ],
+        "type": "object",
+        "properties": {
+          "name": {
+            "maxLength": 32,
+            "minLength": 1,
+            "type": "string",
+            "description": "The name, unique within the project regardless of letter case."
+          },
+          "color": {
+            "description": "The color of its chip.",
+            "$ref": "#/components/schemas/Color"
+          }
+        },
+        "description": "A new tag's name and color."
+      },
       "NewTask": {
         "required": [
           "columnId",
@@ -5367,6 +6371,18 @@
               "format": "uuid"
             },
             "description": "The members to assign at once, whose roles must be assignable (requirements §8.3)."
+          },
+          "tags": {
+            "maxItems": 20,
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "The project's tags to add at once (requirements §8.6)."
           }
         },
         "description": "A new task's column and fields; only the title is required."
@@ -5592,6 +6608,7 @@
           "name",
           "description",
           "color",
+          "tags",
           "owner",
           "memberCount",
           "taskCount",
@@ -5623,6 +6640,13 @@
           "color": {
             "description": "The color its icon is drawn in.",
             "$ref": "#/components/schemas/Color"
+          },
+          "tags": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ProjectTagSummary"
+            },
+            "description": "The project tags, in the order they were created."
           },
           "owner": {
             "description": "The project's one Owner.",
@@ -5665,7 +6689,7 @@
             "description": "The user's permissions in the project, which decide the controls shown."
           }
         },
-        "description": "A project as Project details and the project settings show it (requirements §7.1). Project tags\njoin it with step 5 (architecture: Delivery plan)."
+        "description": "A project as Project details and the project settings show it (requirements §7.1)."
       },
       "ProjectKeyCheck": {
         "required": [
@@ -5690,6 +6714,7 @@
           "key",
           "name",
           "color",
+          "tags",
           "owner",
           "taskCount",
           "lastChangedAt",
@@ -5714,6 +6739,13 @@
           "color": {
             "description": "The color its icon is drawn in.",
             "$ref": "#/components/schemas/Color"
+          },
+          "tags": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ProjectTagSummary"
+            },
+            "description": "The project tags, in the order they were created."
           },
           "owner": {
             "description": "The project's one Owner.",
@@ -5749,7 +6781,71 @@
             "format": "date-time"
           }
         },
-        "description": "A project as the home page shows it (requirements §13.8). Project tags and presence join it\nwith the steps that bring them (architecture: Delivery plan)."
+        "description": "A project as the home page shows it (requirements §13.8). Presence joins it with the step that\nbrings it (architecture: Delivery plan)."
+      },
+      "ProjectTagChanges": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "maxLength": 32,
+            "minLength": 1,
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The new name, unique among the project's tags regardless of letter case."
+          },
+          "color": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "The new color.",
+                "$ref": "#/components/schemas/Color"
+              }
+            ]
+          },
+          "version": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "description": "The project tag's version the edit was made on, for conflict detection (requirements §9.1).",
+            "format": "int32"
+          }
+        },
+        "description": "A project tag's new name or color; a field left out stays as it is."
+      },
+      "ProjectTagSummary": {
+        "required": [
+          "id",
+          "name",
+          "color",
+          "version"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The project tag's internal ID.",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string",
+            "description": "Its name, unique among the project's tags regardless of letter case."
+          },
+          "color": {
+            "description": "The color of its chip.",
+            "$ref": "#/components/schemas/Color"
+          },
+          "version": {
+            "type": "integer",
+            "description": "Increases with every edit of the name or color; sent back with edits (requirements §9.1).",
+            "format": "int32"
+          }
+        },
+        "description": "A label on the project itself, shown on its card on the home page (requirements §7.1)."
       },
       "Reauthenticate": {
         "required": [
@@ -5968,6 +7064,76 @@
           }
         }
       },
+      "TagChanges": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "maxLength": 32,
+            "minLength": 1,
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The new name, unique within the project regardless of letter case."
+          },
+          "color": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "The new color.",
+                "$ref": "#/components/schemas/Color"
+              }
+            ]
+          },
+          "version": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "description": "The tag's version the edit was made on, for conflict detection (requirements §9.1).",
+            "format": "int32"
+          }
+        },
+        "description": "A tag's new name or color; a field left out stays as it is."
+      },
+      "TagSummary": {
+        "required": [
+          "id",
+          "name",
+          "color",
+          "version",
+          "revision"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The tag's internal ID.",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string",
+            "description": "The tag's name, unique within the project regardless of letter case."
+          },
+          "color": {
+            "description": "The color of its chip.",
+            "$ref": "#/components/schemas/Color"
+          },
+          "version": {
+            "type": "integer",
+            "description": "Increases with every edit of the name or color; sent back with edits (requirements §9.1).",
+            "format": "int32"
+          },
+          "revision": {
+            "type": "integer",
+            "description": "Increases with every change.",
+            "format": "int64"
+          }
+        },
+        "description": "A tag of the project's tasks (requirements §8.6)."
+      },
       "TaskChanges": {
         "type": "object",
         "properties": {
@@ -6028,6 +7194,7 @@
           "createdBy",
           "updatedAt",
           "assignees",
+          "tags",
           "version",
           "revision"
         ],
@@ -6104,6 +7271,13 @@
             },
             "description": "The assigned members, in the order they were assigned."
           },
+          "tags": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TagSummary"
+            },
+            "description": "The task's tags outside the trash, in the order they were added."
+          },
           "version": {
             "type": "integer",
             "description": "Increases with every edit of the title, description, priority or due date; sent back with edits (requirements §9.1).",
@@ -6159,6 +7333,7 @@
           "createdAt",
           "updatedAt",
           "assignees",
+          "tags",
           "revision"
         ],
         "type": "object",
@@ -6227,13 +7402,21 @@
             },
             "description": "The IDs of the assigned members, in the order they were assigned; the board lists the members."
           },
+          "tags": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "The IDs of the task's tags outside the trash, in the order they were added; the board lists the tags."
+          },
           "revision": {
             "type": "integer",
             "description": "Increases with every change, moves included.",
             "format": "int64"
           }
         },
-        "description": "The lightweight form of a task that the board loads for every task (requirements §14.5). Tags\nand the checklist and attachment counts join it with the steps that bring them."
+        "description": "The lightweight form of a task that the board loads for every task (requirements §14.5). The\nchecklist and attachment counts join it with the steps that bring them."
       },
       "TimeFormat": {
         "enum": [
@@ -6378,6 +7561,9 @@
     },
     {
       "name": "Columns"
+    },
+    {
+      "name": "Tags"
     },
     {
       "name": "Tasks"

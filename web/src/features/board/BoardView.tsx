@@ -50,6 +50,7 @@ import { setBoardModel, useDragState } from './dnd/dragStore';
 import { neighboursAt } from './dnd/placement';
 import { CardOverlay, ColumnMarker, ColumnOverlay, DragAnnouncer } from './DragOverlays';
 import { BoardMembersProvider } from './members';
+import { BoardTagsProvider } from './tags';
 import { SortNotice } from './SortNotice';
 import { sortedIndex, sortNotes, sortTasks, type SortMode } from './sorting';
 import { useDoneColumnCollapsed } from './useDoneColumnCollapsed';
@@ -161,6 +162,7 @@ export function BoardView({
   const open = board.columns.filter((column) => !column.isDone);
   const dragging = useDragState((state) => state.drag !== null || state.columnDrag !== null);
   const movingColumnId = useDragState((state) => state.columnDrag?.columnId);
+  const tags = useMemo(() => new Map(board.tags.map((tag) => [tag.id, tag])), [board.tags]);
   const members = useMemo(
     () => new Map(board.members.map((member) => [member.id, member])),
     [board.members],
@@ -266,158 +268,160 @@ export function BoardView({
   return (
     // The board fills the window, so its columns never scroll out of view with the page (§8.1).
     <BoardMembersProvider value={members}>
-      <DragAndDrop>
-        <div className={styles.page} data-fills-viewport>
-          <BoardHeader
-            board={board}
-            now={now}
-            onOpenMembers={onOpenMembers}
-            onLeave={onLeave}
-            onOpenDetails={onOpenDetails}
-            onOpenSettings={onOpenSettings}
-            onFavoriteChange={onFavoriteChange}
-          />
-          {notice !== undefined && (
-            <div className={styles.notice}>
-              <Alert>
-                <span className={styles.noticeText}>{notice.message}</span>
-                {notice.onReload !== undefined && (
-                  <Button variant="secondary" onPress={notice.onReload}>
-                    Reload
-                  </Button>
-                )}
-                {onDismissNotice !== undefined && (
-                  <Button variant="quiet" onPress={onDismissNotice}>
-                    Dismiss
-                  </Button>
-                )}
-              </Alert>
-            </div>
-          )}
-          {isPhone && (
-            <ColumnTabs
-              columns={board.columns}
-              inView={inView ?? board.columns[0]?.id}
-              onSelect={(column) => {
-                // Each column scrolls to where it snaps: the first to the start, the done column to
-                // the end, the others to the centre, between their neighbours.
-                const index = board.columns.indexOf(column);
-                document.getElementById(columnElementId(column.id))?.scrollIntoView({
-                  block: 'nearest',
-                  inline: index === 0 ? 'start' : column.isDone ? 'end' : 'center',
-                  behavior: prefersReducedMotion() ? 'auto' : 'smooth',
-                });
-              }}
-              {...(canManage ? { onAddColumn, isAddingColumn } : {})}
+      <BoardTagsProvider value={tags}>
+        <DragAndDrop>
+          <div className={styles.page} data-fills-viewport>
+            <BoardHeader
+              board={board}
+              now={now}
+              onOpenMembers={onOpenMembers}
+              onLeave={onLeave}
+              onOpenDetails={onOpenDetails}
+              onOpenSettings={onOpenSettings}
+              onFavoriteChange={onFavoriteChange}
             />
-          )}
-          <div className={styles.board} data-dragging={dragging || undefined}>
-            <div
-              ref={scrollerRef}
-              data-board-scroller
-              className={clsx(styles.scroller, !isPhone && styles.fades)}
-              onScroll={() => {
-                updateFade();
-                if (isPhone) {
-                  setInView(columnInView(scrollerRef.current, board.columns));
-                  settle();
-                }
-              }}
-            >
-              {open.slice(0, -1).map(renderColumn)}
-              {/*
-               * The last column and "Add column" form one group. On phones it is one snap area, in
-               * which the board scrolls freely, and near the done column the button slides beneath
-               * the column (requirements §13.5); on desktops the group adds nothing.
-               */}
-              <div className={styles.lastGroup}>
-                {last !== undefined && renderColumn(last, open.length - 1)}
-                {canManage && (
-                  <button
-                    type="button"
-                    className={styles.addColumn}
-                    aria-label="Add column"
-                    title="Add column"
-                    disabled={isAddingColumn}
-                    onClick={onAddColumn}
-                  >
-                    <PlusIcon size={20} aria-hidden />
-                  </button>
-                )}
+            {notice !== undefined && (
+              <div className={styles.notice}>
+                <Alert>
+                  <span className={styles.noticeText}>{notice.message}</span>
+                  {notice.onReload !== undefined && (
+                    <Button variant="secondary" onPress={notice.onReload}>
+                      Reload
+                    </Button>
+                  )}
+                  {onDismissNotice !== undefined && (
+                    <Button variant="quiet" onPress={onDismissNotice}>
+                      Dismiss
+                    </Button>
+                  )}
+                </Alert>
               </div>
-              {isPhone && done !== undefined && (
+            )}
+            {isPhone && (
+              <ColumnTabs
+                columns={board.columns}
+                inView={inView ?? board.columns[0]?.id}
+                onSelect={(column) => {
+                  // Each column scrolls to where it snaps: the first to the start, the done column to
+                  // the end, the others to the centre, between their neighbours.
+                  const index = board.columns.indexOf(column);
+                  document.getElementById(columnElementId(column.id))?.scrollIntoView({
+                    block: 'nearest',
+                    inline: index === 0 ? 'start' : column.isDone ? 'end' : 'center',
+                    behavior: prefersReducedMotion() ? 'auto' : 'smooth',
+                  });
+                }}
+                {...(canManage ? { onAddColumn, isAddingColumn } : {})}
+              />
+            )}
+            <div className={styles.board} data-dragging={dragging || undefined}>
+              <div
+                ref={scrollerRef}
+                data-board-scroller
+                className={clsx(styles.scroller, !isPhone && styles.fades)}
+                onScroll={() => {
+                  updateFade();
+                  if (isPhone) {
+                    setInView(columnInView(scrollerRef.current, board.columns));
+                    settle();
+                  }
+                }}
+              >
+                {open.slice(0, -1).map(renderColumn)}
+                {/*
+                 * The last column and "Add column" form one group. On phones it is one snap area, in
+                 * which the board scrolls freely, and near the done column the button slides beneath
+                 * the column (requirements §13.5); on desktops the group adds nothing.
+                 */}
+                <div className={styles.lastGroup}>
+                  {last !== undefined && renderColumn(last, open.length - 1)}
+                  {canManage && (
+                    <button
+                      type="button"
+                      className={styles.addColumn}
+                      aria-label="Add column"
+                      title="Add column"
+                      disabled={isAddingColumn}
+                      onClick={onAddColumn}
+                    >
+                      <PlusIcon size={20} aria-hidden />
+                    </button>
+                  )}
+                </div>
+                {isPhone && done !== undefined && (
+                  <>
+                    <span className={styles.separator} />
+                    {renderColumn(done, open.length)}
+                  </>
+                )}
+                <ColumnMarker />
+              </div>
+              {!isPhone && done !== undefined && (
                 <>
                   <span className={styles.separator} />
-                  {renderColumn(done, open.length)}
+                  {doneCollapsed ? (
+                    <CollapsedDoneColumn
+                      column={done}
+                      onExpand={() => {
+                        setDoneCollapsed(false);
+                      }}
+                    />
+                  ) : (
+                    renderColumn(done, open.length)
+                  )}
                 </>
               )}
-              <ColumnMarker />
             </div>
-            {!isPhone && done !== undefined && (
-              <>
-                <span className={styles.separator} />
-                {doneCollapsed ? (
-                  <CollapsedDoneColumn
-                    column={done}
-                    onExpand={() => {
-                      setDoneCollapsed(false);
-                    }}
-                  />
-                ) : (
-                  renderColumn(done, open.length)
-                )}
-              </>
-            )}
-          </div>
-          <Dialog
-            title="Delete column?"
-            isOpen={deleting !== undefined}
-            onClose={() => {
-              setDeleting(undefined);
-            }}
-            footer={
-              <DialogButtons>
-                <Button
-                  variant="secondary"
-                  onPress={() => {
-                    setDeleting(undefined);
-                  }}
-                >
-                  Cancel
-                </Button>
-                <Button
-                  variant="danger"
-                  onPress={() => {
-                    if (deleting !== undefined) {
-                      onDeleteColumn(deleting);
-                    }
-                    setDeleting(undefined);
-                  }}
-                >
-                  Delete column
-                </Button>
-              </DialogButtons>
-            }
-          >
-            <p className={styles.dialogText}>
-              “<bdi>{deleting?.name}</bdi>” and its {count(deleting?.taskCount ?? 0, 'task')} will
-              be deleted for good. This can’t be undone.
-            </p>
-          </Dialog>
-          {sortNoticeColumn !== undefined && (
-            <SortNotice
-              column={sortNoticeColumn}
-              mode={sortModeOf(board, sortNoticeColumn.id)}
-              onSwitchToManual={() => {
-                onSortModeChange(sortNoticeColumn, 'manual');
+            <Dialog
+              title="Delete column?"
+              isOpen={deleting !== undefined}
+              onClose={() => {
+                setDeleting(undefined);
               }}
-            />
-          )}
-          <CardOverlay tasks={tasksById} now={now} />
-          <ColumnOverlay columns={board.columns} />
-          <DragAnnouncer />
-        </div>
-      </DragAndDrop>
+              footer={
+                <DialogButtons>
+                  <Button
+                    variant="secondary"
+                    onPress={() => {
+                      setDeleting(undefined);
+                    }}
+                  >
+                    Cancel
+                  </Button>
+                  <Button
+                    variant="danger"
+                    onPress={() => {
+                      if (deleting !== undefined) {
+                        onDeleteColumn(deleting);
+                      }
+                      setDeleting(undefined);
+                    }}
+                  >
+                    Delete column
+                  </Button>
+                </DialogButtons>
+              }
+            >
+              <p className={styles.dialogText}>
+                “<bdi>{deleting?.name}</bdi>” and its {count(deleting?.taskCount ?? 0, 'task')} will
+                be deleted for good. This can’t be undone.
+              </p>
+            </Dialog>
+            {sortNoticeColumn !== undefined && (
+              <SortNotice
+                column={sortNoticeColumn}
+                mode={sortModeOf(board, sortNoticeColumn.id)}
+                onSwitchToManual={() => {
+                  onSortModeChange(sortNoticeColumn, 'manual');
+                }}
+              />
+            )}
+            <CardOverlay tasks={tasksById} now={now} />
+            <ColumnOverlay columns={board.columns} />
+            <DragAnnouncer />
+          </div>
+        </DragAndDrop>
+      </BoardTagsProvider>
     </BoardMembersProvider>
   );
 }

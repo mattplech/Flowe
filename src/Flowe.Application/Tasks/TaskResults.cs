@@ -26,6 +26,7 @@ internal static class TaskResults
             task.UpdatedAt,
             task.CompletedAt,
             [.. task.Assignees.Select(assignee => assignee.Id)],
+            [.. task.Tags.Select(tag => tag.Id)],
             task.Revision);
     }
 }

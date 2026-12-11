@@ -94,6 +94,22 @@ public sealed class DemoModeTests(DemoFloweApp app) : IClassFixture<DemoFloweApp
     }
 
     [Fact]
+    public async Task Projects_have_project_tags_and_tasks_have_tags()
+    {
+        using var browser = await SignedInAsync(DemoAccounts.John);
+
+        var projects = (await browser.Http.GetFromJsonAsync<JsonElement>("/api/v1/projects", Cancellation)).EnumerateArray().ToList();
+        var board = await browser.ReadBoardAsync("WEB");
+
+        projects.Single(project => project.GetProperty("key").GetString() == "WEB").GetProperty("tags").EnumerateArray()
+            .Select(tag => tag.GetProperty("name").GetString()).ShouldBe(["Design", "Q1"]);
+        board.GetProperty("tags").GetArrayLength().ShouldBe(5);
+        var header = board.GetProperty("tasks").EnumerateArray()
+            .Single(task => task.GetProperty("title").GetString() == "Build the new navigation header");
+        header.GetProperty("tags").GetArrayLength().ShouldBe(2);
+    }
+
+    [Fact]
     public async Task The_sample_data_is_the_demo_users_own_work_in_the_activity_log()
     {
         var actors = await app.QueryAsAppAsync(db => db.Database

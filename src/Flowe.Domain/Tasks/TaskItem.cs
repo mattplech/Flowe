@@ -4,6 +4,7 @@ using System.Globalization;
 using Flowe.Domain.Common;
 using Flowe.Domain.Ordering;
 using Flowe.Domain.Projects;
+using Flowe.Domain.Tags;
 
 namespace Flowe.Domain.Tasks;
 
@@ -12,8 +13,8 @@ namespace Flowe.Domain.Tasks;
 /// <see cref="System.Threading.Tasks.Task"/>; everywhere else it is "task" (architecture: Domain
 /// model). Its column and place change only by moving it; "Completed at" follows the done column
 /// (requirements §8.2). Its lists are loaded only when a use case needs them, and a list that
-/// wasn't loaded can't be changed (architecture: Hot paths and bulk changes). Tags, checklist items
-/// and attachments join it with their steps.
+/// wasn't loaded can't be changed (architecture: Hot paths and bulk changes). Checklist items and
+/// attachments join it with their steps.
 /// </summary>
 public sealed class TaskItem : AggregateRoot
 {
@@ -22,8 +23,13 @@ public sealed class TaskItem : AggregateRoot
     /// <summary>The most assignees a task can have (architecture: Limits).</summary>
     public const int MaxAssignees = 20;
 
+    /// <summary>The most tags a task can have, those in the trash included (architecture: Limits).</summary>
+    public const int MaxTags = 20;
+
     private readonly List<TaskAssignee> _assignees = [];
+    private readonly List<TaskTag> _tags = [];
     private bool _assigneesLoaded;
+    private bool _tagsLoaded;
 
     /// <summary>For EF Core, which sets the properties itself.</summary>
     private TaskItem()
@@ -81,8 +87,15 @@ public sealed class TaskItem : AggregateRoot
         "task.assignee_limit_reached",
         string.Create(CultureInfo.InvariantCulture, $"A task can have at most {MaxAssignees} assignees."));
 
+    public static DomainError TagLimitReached { get; } = new(
+        "task.tag_limit_reached",
+        string.Create(CultureInfo.InvariantCulture, $"A task can have at most {MaxTags} tags."));
+
     /// <summary>The assigned members, in the order they were assigned; empty unless they were loaded.</summary>
     public IReadOnlyList<TaskAssignee> Assignees => _assignees;
+
+    /// <summary>The task's tags, those in the trash included, in the order they were added; empty unless they were loaded.</summary>
+    public IReadOnlyList<TaskTag> Tags => _tags;
 
     /// <summary>
     /// A new task at the given place in its column. Created in the done column, it is completed at
@@ -117,6 +130,7 @@ public sealed class TaskItem : AggregateRoot
             Version = 1,
             Revision = 1,
             _assigneesLoaded = true,
+            _tagsLoaded = true,
         };
         task.Raise(new TaskCreated(projectId, id, key.Value, fields.Title.Value, column.Id));
         return task;
@@ -287,6 +301,63 @@ public sealed class TaskItem : AggregateRoot
         Raise(new TaskAssigneeRemoved(ProjectId, Id, key.Value, userId));
     }
 
+    /// <summary>The repository loaded the tags with the task, those in the trash included, so they can be changed.</summary>
+    public void TagsWereLoaded() => _tagsLoaded = true;
+
+    /// <summary>
+    /// Adds one of the project's tags (requirements §8.6). Adding a tag the task already has changes
+    /// nothing. Tags in the trash count toward the limit, since they come back with their tag.
+    /// </summary>
+    /// <param name="key">The task's key, for the event that records the change.</param>
+    /// <param name="tag">The tag, which the caller found among the project's tags outside the trash.</param>
+    /// <param name="now">The time of the change, which becomes "Updated at".</param>
+    public DomainResult AddTag(TaskKey key, Tag tag, DateTimeOffset now)
+    {
+        EnsureTagsLoaded();
+        if (tag.ProjectId != ProjectId)
+        {
+            throw new ArgumentException("The tag belongs to the task's project.", nameof(tag));
+        }
+
+        if (_tags.Exists(row => row.TagId == tag.Id))
+        {
+            return DomainResult.Success;
+        }
+
+        if (_tags.Count >= MaxTags)
+        {
+            return TagLimitReached;
+        }
+
+        _tags.Add(new TaskTag(Id, tag.Id, now));
+        UpdatedAt = now;
+        Revision++;
+        Raise(new TaskTagAdded(ProjectId, Id, key.Value, tag.Id, tag.Name.Value));
+        return DomainResult.Success;
+    }
+
+    /// <summary>
+    /// Removes a tag. A tag the task doesn't have, perhaps removed by someone else meanwhile,
+    /// changes nothing (requirements §9.1).
+    /// </summary>
+    /// <param name="key">The task's key, for the event that records the change.</param>
+    /// <param name="tagId">The tag to remove.</param>
+    /// <param name="tagName">The tag's name, for the event.</param>
+    /// <param name="now">The time of the change, which becomes "Updated at".</param>
+    public void RemoveTag(TaskKey key, Guid tagId, string tagName, DateTimeOffset now)
+    {
+        EnsureTagsLoaded();
+        if (_tags.Find(row => row.TagId == tagId) is not { } tag)
+        {
+            return;
+        }
+
+        _tags.Remove(tag);
+        UpdatedAt = now;
+        Revision++;
+        Raise(new TaskTagRemoved(ProjectId, Id, key.Value, tagId, tagName));
+    }
+
     /// <summary>Deletes the task for good, until the trash exists (requirements §8.11).</summary>
     public void Delete(TaskKey key) => Raise(new TaskDeleted(ProjectId, Id, key.Value, Title.Value));
 
@@ -302,6 +373,14 @@ public sealed class TaskItem : AggregateRoot
         if (!_assigneesLoaded)
         {
             throw new InvalidOperationException("The task's assignees weren't loaded, so they can't be changed.");
+        }
+    }
+
+    private void EnsureTagsLoaded()
+    {
+        if (!_tagsLoaded)
+        {
+            throw new InvalidOperationException("The task's tags weren't loaded, so they can't be changed.");
         }
     }
 }

@@ -228,3 +228,10 @@
     height: 2.5rem;
   }
 }
+
+/* The line under a tag section's heading, which says where its tags show (the design's settings). */
+.sectionDescription {
+  margin: calc(-1 * var(--space-2)) 0 0;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-small);
+}

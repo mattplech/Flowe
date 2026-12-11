@@ -7,6 +7,7 @@ using Flowe.Domain.Invites;
 using Flowe.Domain.Projects;
 using Flowe.Domain.Sessions;
 using Flowe.Domain.Settings;
+using Flowe.Domain.Tags;
 using Flowe.Domain.Tasks;
 using Flowe.Domain.Users;
 using Flowe.Infrastructure.Accounts;
@@ -38,6 +39,10 @@ public sealed class FloweDbContext(DbContextOptions<FloweDbContext> options) : D
     public DbSet<TaskItem> Tasks => Set<TaskItem>();
 
     public DbSet<TaskAssignee> TaskAssignees => Set<TaskAssignee>();
+
+    public DbSet<Tag> Tags => Set<Tag>();
+
+    public DbSet<TaskTag> TaskTags => Set<TaskTag>();
 
     public DbSet<InviteLink> InviteLinks => Set<InviteLink>();
 

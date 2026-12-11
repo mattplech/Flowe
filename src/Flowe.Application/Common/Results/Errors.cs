@@ -5,6 +5,7 @@ using Flowe.Domain.Common;
 using Flowe.Domain.Invites;
 using Flowe.Domain.Projects;
 using Flowe.Domain.Settings;
+using Flowe.Domain.Tags;
 using Flowe.Domain.Tasks;
 
 namespace Flowe.Application.Common.Results;
@@ -121,6 +122,24 @@ public static class Errors
     /// <summary>The project holds the most tasks allowed, trash included (requirements §14.5).</summary>
     public static Error TaskLimitReached { get; } =
         Define("project.task_limit_reached", ErrorKind.Conflict, "This project has the most tasks allowed. Delete some to add more.");
+
+    /// <summary>The project has no such tag, or it has been deleted.</summary>
+    public static Error TagNotFound { get; } =
+        Define("tag.not_found", ErrorKind.NotFound, "The project has no such tag. It may have been deleted.");
+
+    public static Error TagNameTaken { get; } = Define(TagCatalog.NameTaken, ErrorKind.Conflict);
+
+    /// <summary>The project holds the most tags allowed, trash included (architecture: Limits).</summary>
+    public static Error TagLimitReached { get; } = Define(TagCatalog.LimitReached, ErrorKind.Conflict);
+
+    /// <summary>The task has the most tags allowed (architecture: Limits).</summary>
+    public static Error TaskTagLimitReached { get; } = Define(TaskItem.TagLimitReached, ErrorKind.Conflict);
+
+    public static Error ProjectTagNotFound { get; } = Define(Project.TagNotFound, ErrorKind.NotFound);
+
+    public static Error ProjectTagNameTaken { get; } = Define(Project.TagNameTaken, ErrorKind.Conflict);
+
+    public static Error ProjectTagLimitReached { get; } = Define(Project.TagLimitReached, ErrorKind.Conflict);
 
     /// <summary>The user isn't a member of the project, or of the project the request is authorized for.</summary>
     public static Error MemberNotFound { get; } = Define(Project.MemberNotFound, ErrorKind.NotFound);

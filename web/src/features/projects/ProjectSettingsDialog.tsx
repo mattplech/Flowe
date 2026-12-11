@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import clsx from 'clsx';
 import { useState, type Key } from 'react';
 import { Tab, TabList, TabPanel, Tabs } from 'react-aria-components';
 import { ApiError, fieldErrorsOf, formErrorOf, limits } from '../../shared/api';
+import { scheduleRemoval, usePendingItems } from '../../shared/lib';
 import {
   accentClass,
   Alert,
@@ -19,19 +20,32 @@ import {
   phoneQuery,
   ProjectIcon,
   SettingsIcon,
+  TagIcon,
+  TagsIcon,
   TextField,
   useMediaQuery,
   type AccentName,
 } from '../../shared/ui';
 import { projectDetailsQuery, useUpdateProject, type ProjectDetails } from './api';
+import { ConfirmDialog } from './ConfirmDialog';
 import { DeleteProjectDialog } from './DeleteProjectDialog';
 import { ProjectBadge } from './ProjectBadge';
 import styles from './ProjectSettingsDialog.module.css';
+import { TagEditor, type EditableTag, type TagEditorError } from './TagEditor';
+import {
+  deleteProjectTag,
+  tagsQuery,
+  useProjectTagChanges,
+  useTaskTagChanges,
+  type TaskTag,
+} from './tagsApi';
 import { TransferOwnershipDialog } from './TransferOwnershipDialog';
 
 const formId = 'project-settings';
 
-type Section = 'general' | 'danger';
+type Section = 'general' | 'projectTags' | 'taskTags' | 'danger';
+
+const sectionIds: readonly Section[] = ['general', 'projectTags', 'taskTags', 'danger'];
 
 export interface ProjectSettingsDialogProps {
   /** The project, with what is known of it before its details load. */
@@ -48,14 +62,16 @@ export interface ProjectSettingsDialogProps {
   onOwnershipTransferred: () => void;
   /** After the project was deleted. */
   onDeleted: () => void;
+  /** After a tag of the project's tasks was created, changed or deleted, for the board's tags. */
+  onTaskTagsChanged?: (() => void) | undefined;
 }
 
 /**
- * The project settings (requirements §7.1), for users with ManageProject: General, with the name,
- * description and color, the key shown but locked; and the Danger zone, with ownership transfer and
- * deletion. Project tags and task tags join them with step 5, and with the task tags, users with
- * ManageTags alone. Desktops list the sections on the left; phones show them as tabs above.
- * Saving General closes the settings and returns to Project details.
+ * The project settings (requirements §7.1). With ManageProject: General, with the name, description
+ * and color, the key shown but locked; Project tags; and the Danger zone, with ownership transfer
+ * and deletion. With ManageTags: Task tags, the only section of users with ManageTags alone, such
+ * as Members. Desktops list the sections on the left; phones show them as tabs above. Saving
+ * General closes the settings and returns to Project details; the tag sections save each tag at once.
  *
  * While General has unsaved changes, Esc and a click beside the dialog don't close it, so a slip
  * can't lose them; the close button and Cancel do.
@@ -67,10 +83,17 @@ export function ProjectSettingsDialog({
   onSaved,
   onOwnershipTransferred,
   onDeleted,
+  onTaskTagsChanged,
 }: ProjectSettingsDialogProps) {
   const details = useQuery(projectDetailsQuery(project.key));
   const isPhone = useMediaQuery(phoneQuery);
-  const [section, setSection] = useState<Section>('general');
+  const [chosen, setSection] = useState<Section>();
+  const permissions = details.data?.permissions ?? [];
+  const canManageProject = permissions.includes('manageProject');
+  const sections = sectionIds.filter((id) =>
+    id === 'taskTags' ? permissions.includes('manageTags') : canManageProject,
+  );
+  const section = chosen !== undefined && sections.includes(chosen) ? chosen : sections[0];
   const [form, setForm] = useState<GeneralForm>();
   const [confirming, setConfirming] = useState<'transfer' | 'delete'>();
   const update = useUpdateProject(project.key);
@@ -159,21 +182,37 @@ export function ProjectSettingsDialog({
         ) : (
           <Tabs
             orientation={isPhone ? 'horizontal' : 'vertical'}
-            selectedKey={section}
+            selectedKey={section ?? 'general'}
             onSelectionChange={(key: Key) => {
-              setSection(key === 'danger' ? 'danger' : 'general');
+              setSection(sectionIds.find((id) => id === key));
             }}
             className={clsx(styles.layout)}
           >
             <TabList aria-label="Sections" className={clsx(styles.sections)}>
-              <Tab id="general" className={clsx(styles.section)}>
-                <SettingsIcon size={16} aria-hidden className={clsx(styles.sectionIcon)} />
-                General
-              </Tab>
-              <Tab id="danger" className={clsx(styles.section, styles.dangerSection)}>
-                <AlertIcon size={16} aria-hidden className={clsx(styles.sectionIcon)} />
-                Danger zone
-              </Tab>
+              {canManageProject && (
+                <Tab id="general" className={clsx(styles.section)}>
+                  <SettingsIcon size={16} aria-hidden className={clsx(styles.sectionIcon)} />
+                  General
+                </Tab>
+              )}
+              {canManageProject && (
+                <Tab id="projectTags" className={clsx(styles.section)}>
+                  <TagIcon size={16} aria-hidden className={clsx(styles.sectionIcon)} />
+                  Project tags
+                </Tab>
+              )}
+              {sections.includes('taskTags') && (
+                <Tab id="taskTags" className={clsx(styles.section)}>
+                  <TagsIcon size={16} aria-hidden className={clsx(styles.sectionIcon)} />
+                  Task tags
+                </Tab>
+              )}
+              {canManageProject && (
+                <Tab id="danger" className={clsx(styles.section, styles.dangerSection)}>
+                  <AlertIcon size={16} aria-hidden className={clsx(styles.sectionIcon)} />
+                  Danger zone
+                </Tab>
+              )}
             </TabList>
             <TabPanel id="general" className={clsx(styles.panel)}>
               <h3 className={clsx(styles.heading)}>General</h3>
@@ -184,6 +223,20 @@ export function ProjectSettingsDialog({
                 onChange={setForm}
                 onSubmit={save}
               />
+            </TabPanel>
+            <TabPanel id="projectTags" className={clsx(styles.panel)}>
+              <h3 className={clsx(styles.heading)}>Project tags</h3>
+              <p className={clsx(styles.sectionDescription)}>
+                Shown on the project’s card on the home page.
+              </p>
+              <ProjectTagsSection project={details.data} onReload={() => details.refetch()} />
+            </TabPanel>
+            <TabPanel id="taskTags" className={clsx(styles.panel)}>
+              <h3 className={clsx(styles.heading)}>Task tags</h3>
+              <p className={clsx(styles.sectionDescription)}>
+                Added to tasks and used in the board’s filters.
+              </p>
+              <TaskTagsSection projectKey={details.data.key} onChanged={onTaskTagsChanged} />
             </TabPanel>
             <TabPanel id="danger" className={clsx(styles.panel)}>
               <h3 className={clsx(styles.heading, styles.dangerHeading)}>Danger zone</h3>
@@ -246,6 +299,149 @@ export function ProjectSettingsDialog({
       )}
     </>
   );
+}
+
+/** The most project tags a project can have (architecture: Limits). */
+const maxProjectTags = limits.CreateProject.tags.maxItems;
+
+/**
+ * The project's own tags (requirements §7.1), each saved at once. Deleting one hides it at once
+ * with an "Undo" popup, and is sent, for good, when the popup runs out.
+ */
+function ProjectTagsSection({
+  project,
+  onReload,
+}: {
+  project: ProjectDetails;
+  onReload: () => Promise<unknown>;
+}) {
+  const queryClient = useQueryClient();
+  const changes = useProjectTagChanges(project.key);
+  const pending = usePendingItems(project.id);
+  return (
+    <TagEditor
+      label="Project tags"
+      tags={project.tags.filter((tag) => !pending.has(tag.id))}
+      addLabel="New project tag"
+      maxTags={maxProjectTags}
+      limitMessage={`A project can have at most ${String(maxProjectTags)} project tags.`}
+      defaultColor="blue"
+      onSave={async (values, tag) => {
+        try {
+          if (tag === undefined) {
+            await changes.create.mutateAsync(values);
+          } else {
+            const version = project.tags.find((candidate) => candidate.id === tag.id)?.version ?? 1;
+            await changes.update.mutateAsync({ id: tag.id, changes: { ...values, version } });
+          }
+          return undefined;
+        } catch (error) {
+          return tagErrorOf(error, 'project_tag.name_taken', () => void onReload());
+        }
+      }}
+      onDelete={(tag) => {
+        scheduleRemoval({
+          message: `Deleted the project tag “${tag.name}”`,
+          scope: project.id,
+          item: tag.id,
+          send: ({ keepalive }) => deleteProjectTag(queryClient, project.key, tag.id, keepalive),
+        });
+      }}
+    />
+  );
+}
+
+/**
+ * The tags of the project's tasks (requirements §8.6), each saved at once. Deleting one asks
+ * first: until the trash exists, it is permanent and removes the tag from every task (§8.11).
+ */
+function TaskTagsSection({
+  projectKey,
+  onChanged,
+}: {
+  projectKey: string;
+  onChanged: (() => void) | undefined;
+}) {
+  const tags = useQuery(tagsQuery(projectKey));
+  const changes = useTaskTagChanges(projectKey);
+  const [deleting, setDeleting] = useState<EditableTag>();
+
+  if (tags.data === undefined) {
+    return (
+      <p className={clsx(styles.message)} role={tags.isError ? 'alert' : undefined}>
+        {tags.isError ? 'The tags couldn’t be loaded. Try again later.' : 'Loading…'}
+      </p>
+    );
+  }
+
+  const versionOf = (id: string) => tags.data.find((tag: TaskTag) => tag.id === id)?.version ?? 1;
+  return (
+    <>
+      <TagEditor
+        label="Task tags"
+        tags={tags.data}
+        addLabel="New task tag"
+        defaultColor="blue"
+        onSave={async (values, tag) => {
+          try {
+            if (tag === undefined) {
+              await changes.create.mutateAsync(values);
+            } else {
+              await changes.update.mutateAsync({
+                id: tag.id,
+                changes: { ...values, version: versionOf(tag.id) },
+              });
+            }
+            onChanged?.();
+            return undefined;
+          } catch (error) {
+            return tagErrorOf(error, 'tag.name_taken', () => void tags.refetch());
+          }
+        }}
+        onDelete={(tag) => {
+          changes.remove.reset();
+          setDeleting(tag);
+        }}
+      />
+      {deleting !== undefined && (
+        <ConfirmDialog
+          title={`Delete the tag “${deleting.name}”?`}
+          confirmLabel="Delete tag"
+          isPending={changes.remove.isPending}
+          error={changes.remove.error}
+          onClose={() => {
+            setDeleting(undefined);
+          }}
+          onConfirm={() => {
+            changes.remove.mutate(deleting.id, {
+              onSuccess: () => {
+                setDeleting(undefined);
+                onChanged?.();
+              },
+            });
+          }}
+        >
+          It is removed from every task that has it. This can’t be undone.
+        </ConfirmDialog>
+      )}
+    </>
+  );
+}
+
+/** Why saving a tag failed: a taken name is the name's fault; a conflict offers Reload (§9.1). */
+function tagErrorOf(error: unknown, nameTaken: string, reload: () => void): TagEditorError {
+  if (error instanceof ApiError && error.code === nameTaken) {
+    return { message: 'Another tag of this project already has this name.', isAboutName: true };
+  }
+  if (error instanceof ApiError && error.code === 'concurrency.conflict') {
+    return { message: 'Someone else changed this tag in the meantime.', onReload: reload };
+  }
+  return {
+    message:
+      error instanceof ApiError
+        ? (formErrorOf(error) ?? error.message)
+        : 'Flowe can’t be reached. Check your connection and try again.',
+  };
 }
 
 interface GeneralForm {

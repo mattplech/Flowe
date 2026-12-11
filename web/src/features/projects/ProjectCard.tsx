@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+import { usePendingItems } from '../../shared/lib';
 import { AvatarStack, IconToggleButton, StarIcon, TagList, VisuallyHidden } from '../../shared/ui';
 import { canOpenSettings } from './api';
 import styles from './cards.module.css';
@@ -10,7 +11,8 @@ import { count, editedAgo } from './text';
 
 /**
  * A project on the home page (requirements §13.8): its identity, owner and number of tasks, its
- * tags, when it was last edited and who is viewing it. The card opens the project's board; the
+ * project tags, when it was last edited and who is viewing it. A project tag whose deletion waits
+ * for its "Undo" popup is left out meanwhile (requirements §7.1). The card opens the project's board; the
  * star marks it as a favorite, and the options button opens the project's options menu: Project
  * details, Project settings and Leave project, each for those who may use it.
  */
@@ -33,6 +35,7 @@ export function ProjectCard({
   onLeave?: (() => void) | undefined;
 }) {
   const isOwner = project.owner.id === userId;
+  const pendingTags = usePendingItems(project.id);
   const options = (
     <ProjectOptionsMenu
       projectName={project.name}
@@ -82,7 +85,7 @@ export function ProjectCard({
           </>
         }
       />
-      <TagList tags={project.tags} />
+      <TagList tags={project.tags.filter((tag) => !pendingTags.has(tag.id))} />
       <div className={styles.footer}>
         <span className={styles.edited}>{editedAgo(project.lastEditedAt, now)}</span>
         {viewers.length > 0 && (

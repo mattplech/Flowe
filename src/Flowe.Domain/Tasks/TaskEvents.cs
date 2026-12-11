@@ -47,3 +47,9 @@ public sealed record UnassignedTask(Guid TaskId, string Key);
 /// The description is recorded without its values, which can be long.
 /// </summary>
 public sealed record TaskFieldChange(string Field, string? OldValue, string? NewValue);
+
+/// <summary>A tag was added to a task (requirements §8.6); <paramref name="TagName"/> is its name at the time.</summary>
+public sealed record TaskTagAdded(Guid ProjectId, Guid TaskId, string Key, Guid TagId, string TagName) : IDomainEvent;
+
+/// <summary>A tag was removed from a task; <paramref name="TagName"/> is its name at the time.</summary>
+public sealed record TaskTagRemoved(Guid ProjectId, Guid TaskId, string Key, Guid TagId, string TagName) : IDomainEvent;

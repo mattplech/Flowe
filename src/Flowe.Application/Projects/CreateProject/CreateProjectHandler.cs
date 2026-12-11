@@ -11,6 +11,7 @@ using Flowe.Application.Users;
 using Flowe.Domain.Columns;
 using Flowe.Domain.Common;
 using Flowe.Domain.Projects;
+using Flowe.Domain.Tags;
 
 namespace Flowe.Application.Projects.CreateProject;
 
@@ -43,6 +44,13 @@ internal sealed class CreateProjectHandler(
             };
         }
 
+        IReadOnlyList<NewProjectTag> tags =
+            [.. (command.Tags ?? []).Select(tag => new NewProjectTag(TagName.Create(tag.Name), tag.Color.ToDomain()))];
+        if (Project.CheckNewTags(tags) is { } tagError)
+        {
+            return Errors.FromDomain(tagError);
+        }
+
         ProjectKey key;
         if (command.Key is { } typed)
         {
@@ -65,7 +73,9 @@ internal sealed class CreateProjectHandler(
             MarkdownText.Create(command.Description, Project.DescriptionMaxLength),
             command.Color.ToDomain(),
             userId,
-            now);
+            now,
+            tags,
+            () => Guid.CreateVersion7(now));
         projects.Add(project, Column.ForNewProject(project.Id, () => Guid.CreateVersion7(now), now));
         await unitOfWork.CommitAsync(cancellationToken);
 

@@ -4,6 +4,7 @@ import type { QueryClient } from '@tanstack/react-query';
 import { useQuery, useQueryClient, useSuspenseQuery } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
 import { useState } from 'react';
+import { UndoPopups } from '../../shared/ui';
 import { sessionQuery } from '../auth';
 import { projectsQuery, useSetFavorite } from './api';
 import { CreateProjectDialog } from './CreateProjectDialog';
@@ -126,6 +127,8 @@ export function HomePage() {
           }}
         />
       )}
+      {/* Deleting a project tag in the settings waits for its "Undo" popup (requirements §7.1). */}
+      <UndoPopups />
       <CreateProjectDialog
         isOpen={creating}
         onClose={() => {

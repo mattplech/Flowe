@@ -12,6 +12,7 @@ export type ColumnChanges = components['schemas']['ColumnChanges'];
 export type Permission = components['schemas']['PermissionCode'];
 export type BoardTask = components['schemas']['TaskSummary'];
 export type BoardMember = components['schemas']['MemberSummary'];
+export type BoardTag = components['schemas']['TagSummary'];
 
 /** Project keys are uppercase (requirements §7.1), so `/p/web` and `/p/WEB` share one cache entry. */
 export function boardQuery(projectKey: string) {
@@ -64,6 +65,13 @@ function withTasks(board: Board, tasks: BoardTask[]): Board {
     ),
     tasks,
   };
+}
+
+/** Puts a tag the server returned into the cached board, replacing the one it had or last. */
+export function withTag(board: Board, tag: BoardTag): Board {
+  return board.tags.some((other) => other.id === tag.id)
+    ? { ...board, tags: board.tags.map((other) => (other.id === tag.id ? tag : other)) }
+    : { ...board, tags: [...board.tags, tag] };
 }
 
 /** Puts a column the server returned into the cached board, in its place. */

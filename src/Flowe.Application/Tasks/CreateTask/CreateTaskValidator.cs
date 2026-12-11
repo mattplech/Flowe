@@ -24,5 +24,10 @@ internal sealed class CreateTaskValidator : AbstractValidator<CreateTask>
             .WithErrorCode("too_many")
             .WithMessage($"At most {TaskItem.MaxAssignees} assignees.")
             .OverridePropertyName(nameof(NewTask.Assignees));
+        RuleFor(request => request.Task.Tags)
+            .Must(tags => tags is null || tags.Distinct().Count() <= TaskItem.MaxTags)
+            .WithErrorCode("too_many")
+            .WithMessage($"At most {TaskItem.MaxTags} tags.")
+            .OverridePropertyName(nameof(NewTask.Tags));
     }
 }

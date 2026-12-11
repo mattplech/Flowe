@@ -35,23 +35,32 @@ using Flowe.Application.Profile.UpdateProfile;
 using Flowe.Application.Profile.UploadAvatar;
 using Flowe.Application.Projects.CheckProjectKey;
 using Flowe.Application.Projects.CreateProject;
+using Flowe.Application.Projects.CreateProjectTag;
 using Flowe.Application.Projects.DeleteProject;
+using Flowe.Application.Projects.DeleteProjectTag;
 using Flowe.Application.Projects.GetProject;
 using Flowe.Application.Projects.ListOwnProjects;
 using Flowe.Application.Projects.RecordProjectOpened;
 using Flowe.Application.Projects.SetFavorite;
 using Flowe.Application.Projects.TransferOwnership;
 using Flowe.Application.Projects.UpdateProject;
+using Flowe.Application.Projects.UpdateProjectTag;
 using Flowe.Application.Registration.CheckInviteLink;
 using Flowe.Application.Registration.Register;
 using Flowe.Application.Setup.CompleteSetup;
 using Flowe.Application.Setup.GetSystemStatus;
+using Flowe.Application.Tags.CreateTag;
+using Flowe.Application.Tags.DeleteTag;
+using Flowe.Application.Tags.ListTags;
+using Flowe.Application.Tags.UpdateTag;
 using Flowe.Application.Tasks.AddTaskAssignee;
+using Flowe.Application.Tasks.AddTaskTag;
 using Flowe.Application.Tasks.CreateTask;
 using Flowe.Application.Tasks.DeleteTask;
 using Flowe.Application.Tasks.GetTask;
 using Flowe.Application.Tasks.MoveTask;
 using Flowe.Application.Tasks.RemoveTaskAssignee;
+using Flowe.Application.Tasks.RemoveTaskTag;
 using Flowe.Application.Tasks.UpdateTask;
 using Flowe.Domain.Projects;
 using Flowe.Domain.Users;
@@ -91,16 +100,24 @@ internal static class OperationDeclarations
         new(typeof(CheckProjectKey), AuthorizationKind.User, OperationCategory.ProjectWork, IsCommand: false, DuringSetup: false, Permission: null),
         new(typeof(GetProject), AuthorizationKind.Project, OperationCategory.ProjectWork, IsCommand: false, DuringSetup: false, Permission: ProjectPermission.View),
         new(typeof(UpdateProject), AuthorizationKind.Project, OperationCategory.ProjectWork, IsCommand: true, DuringSetup: false, Permission: ProjectPermission.ManageProject),
+        new(typeof(CreateProjectTag), AuthorizationKind.Project, OperationCategory.ProjectWork, IsCommand: true, DuringSetup: false, Permission: ProjectPermission.ManageProject),
+        new(typeof(UpdateProjectTag), AuthorizationKind.Project, OperationCategory.ProjectWork, IsCommand: true, DuringSetup: false, Permission: ProjectPermission.ManageProject),
+        new(typeof(DeleteProjectTag), AuthorizationKind.Project, OperationCategory.ProjectWork, IsCommand: true, DuringSetup: false, Permission: ProjectPermission.ManageProject),
         new(typeof(GetBoard), AuthorizationKind.Project, OperationCategory.ProjectWork, IsCommand: false, DuringSetup: false, Permission: ProjectPermission.View),
         new(typeof(CreateColumn), AuthorizationKind.Project, OperationCategory.ProjectWork, IsCommand: true, DuringSetup: false, Permission: ProjectPermission.ManageColumns),
         new(typeof(UpdateColumn), AuthorizationKind.Project, OperationCategory.ProjectWork, IsCommand: true, DuringSetup: false, Permission: ProjectPermission.ManageColumns),
         new(typeof(MoveColumn), AuthorizationKind.Project, OperationCategory.ProjectWork, IsCommand: true, DuringSetup: false, Permission: ProjectPermission.ManageColumns),
+        new(typeof(ListTags), AuthorizationKind.Project, OperationCategory.ProjectWork, IsCommand: false, DuringSetup: false, Permission: ProjectPermission.View),
+        new(typeof(CreateTag), AuthorizationKind.Project, OperationCategory.ProjectWork, IsCommand: true, DuringSetup: false, Permission: ProjectPermission.ManageTags),
+        new(typeof(UpdateTag), AuthorizationKind.Project, OperationCategory.ProjectWork, IsCommand: true, DuringSetup: false, Permission: ProjectPermission.ManageTags),
         new(typeof(GetTask), AuthorizationKind.Project, OperationCategory.ProjectWork, IsCommand: false, DuringSetup: false, Permission: ProjectPermission.View),
         new(typeof(CreateTask), AuthorizationKind.Project, OperationCategory.ProjectWork, IsCommand: true, DuringSetup: false, Permission: ProjectPermission.CreateTask),
         new(typeof(UpdateTask), AuthorizationKind.Project, OperationCategory.ProjectWork, IsCommand: true, DuringSetup: false, Permission: ProjectPermission.UpdateTask),
         new(typeof(MoveTask), AuthorizationKind.Project, OperationCategory.ProjectWork, IsCommand: true, DuringSetup: false, Permission: ProjectPermission.UpdateTask),
         new(typeof(AddTaskAssignee), AuthorizationKind.Project, OperationCategory.ProjectWork, IsCommand: true, DuringSetup: false, Permission: ProjectPermission.UpdateTask),
         new(typeof(RemoveTaskAssignee), AuthorizationKind.Project, OperationCategory.ProjectWork, IsCommand: true, DuringSetup: false, Permission: ProjectPermission.UpdateTask),
+        new(typeof(AddTaskTag), AuthorizationKind.Project, OperationCategory.ProjectWork, IsCommand: true, DuringSetup: false, Permission: ProjectPermission.UpdateTask),
+        new(typeof(RemoveTaskTag), AuthorizationKind.Project, OperationCategory.ProjectWork, IsCommand: true, DuringSetup: false, Permission: ProjectPermission.UpdateTask),
         new(typeof(ListMembers), AuthorizationKind.Project, OperationCategory.ProjectWork, IsCommand: false, DuringSetup: false, Permission: ProjectPermission.View),
         new(typeof(ListProjectInvitations), AuthorizationKind.Project, OperationCategory.ProjectWork, IsCommand: false, DuringSetup: false, Permission: ProjectPermission.ManageMembers),
         new(typeof(ListOwnInvitations), AuthorizationKind.User, OperationCategory.ProjectWork, IsCommand: false, DuringSetup: false, Permission: null),
@@ -123,6 +140,7 @@ internal static class OperationDeclarations
         // Destructive until the trash exists (architecture: Operation categories).
         new(typeof(DeleteColumn), AuthorizationKind.Project, OperationCategory.DestructiveAdministrative, IsCommand: true, DuringSetup: false, Permission: ProjectPermission.ManageColumns),
         new(typeof(DeleteTask), AuthorizationKind.Project, OperationCategory.DestructiveAdministrative, IsCommand: true, DuringSetup: false, Permission: ProjectPermission.DeleteTask),
+        new(typeof(DeleteTag), AuthorizationKind.Project, OperationCategory.DestructiveAdministrative, IsCommand: true, DuringSetup: false, Permission: ProjectPermission.ManageTags),
         new(typeof(ListInvites), AuthorizationKind.System, OperationCategory.ReadOnlyAdministration, IsCommand: false, DuringSetup: false, Permission: null, SystemPermission.ManageInvites),
         new(typeof(CreateInviteLink), AuthorizationKind.System, OperationCategory.DestructiveAdministrative, IsCommand: true, DuringSetup: false, Permission: null, SystemPermission.ManageInvites, Reauthentication: true),
         new(typeof(RevokeInviteLink), AuthorizationKind.System, OperationCategory.DestructiveAdministrative, IsCommand: true, DuringSetup: false, Permission: null, SystemPermission.ManageInvites),
