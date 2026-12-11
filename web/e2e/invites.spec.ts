@@ -3,6 +3,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
 import { collectConsoleErrors } from './consoleErrors';
+import { dialogsSettled } from './dialogs';
 import { signIn, superAdmin } from './superAdmin';
 
 /** Signs in as the Super Admin and opens the admin area's Invites section from the user menu. */
@@ -13,24 +14,6 @@ async function openInvites(page: Page) {
   await page.getByRole('button', { name: `Account of ${superAdmin.displayName}` }).click();
   await page.getByRole('menuitem', { name: 'Admin area' }).click();
   await expect(page.getByRole('heading', { name: 'Invites' })).toBeVisible();
-}
-
-/**
- * Waits until the dialog is fully shown, so axe sees its final colors. On touch devices React Aria
- * holds a new modal at opacity 0 for a few frames, before it sets data-entering, to see whether the
- * on-screen keyboard opens; only then does the dialog fade in. So the dialog and every ancestor
- * must be opaque and have no running animations.
- */
-async function dialogSettled(page: Page) {
-  await page.waitForFunction(() => {
-    const dialog = document.querySelector('[role="dialog"]');
-    for (let element = dialog; element !== null; element = element.parentElement) {
-      if (getComputedStyle(element).opacity !== '1' || element.getAnimations().length > 0) {
-        return false;
-      }
-    }
-    return dialog !== null;
-  });
 }
 
 /** Creates an invite link and returns it, as the Super Admin would copy it. */
@@ -119,7 +102,7 @@ test('the Invites section, its dialogs and registration have no accessibility vi
   const dialog = page.locator('[role="dialog"]');
   await dialog.waitFor();
   // On phones the dialog slides up and fades in; its colors are checked once it has.
-  await dialogSettled(page);
+  await dialogsSettled(page);
   expect((await new AxeBuilder({ page }).include('[role="dialog"]').analyze()).violations).toEqual(
     [],
   );
@@ -127,7 +110,7 @@ test('the Invites section, its dialogs and registration have no accessibility vi
   await dialog.locator('button', { hasText: 'Create link' }).click();
   const link = dialog.locator('input[readonly]');
   await link.waitFor();
-  await dialogSettled(page);
+  await dialogsSettled(page);
   expect((await new AxeBuilder({ page }).include('[role="dialog"]').analyze()).violations).toEqual(
     [],
   );

@@ -3,6 +3,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
 import { collectConsoleErrors } from './consoleErrors';
+import { dialogsSettled } from './dialogs';
 import { signIn, superAdmin } from './superAdmin';
 import { registerUser, signInAs } from './users';
 
@@ -41,24 +42,6 @@ async function popoversSettled(page: Page) {
       (popover: Element) =>
         !popover.hasAttribute('data-entering') && popover.getAnimations().length === 0,
     ),
-  );
-}
-
-/** Waits until no dialog is animating, so axe sees their final colors. */
-async function dialogsSettled(page: Page) {
-  await page.waitForFunction(() =>
-    Array.from(document.querySelectorAll('[role="dialog"]')).every((dialog: Element) => {
-      for (
-        let element: Element | null = dialog;
-        element !== null;
-        element = element.parentElement
-      ) {
-        if (getComputedStyle(element).opacity !== '1' || element.getAnimations().length > 0) {
-          return false;
-        }
-      }
-      return true;
-    }),
   );
 }
 

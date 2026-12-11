@@ -3,6 +3,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
 import { collectConsoleErrors } from './consoleErrors';
+import { dialogsSettled } from './dialogs';
 import { signIn, superAdmin } from './superAdmin';
 
 /** Creates a project through the dialog, which opens its board. */
@@ -19,18 +20,14 @@ async function createProject(page: Page, name: string) {
 }
 
 /**
- * Scans the open dialogs for accessibility violations, once they have stopped animating. Not in
+ * Scans the open dialogs for accessibility violations, once they are fully shown. Not in
  * Firefox, whose Playwright build crashes while axe scans a dialog over the board (see members.spec.ts).
  */
 async function expectAccessibleDialogs(page: Page, project: string) {
   if (project === 'firefox') {
     return;
   }
-  await page.waitForFunction(() =>
-    Array.from(document.querySelectorAll('[role="dialog"]')).every(
-      (dialog: Element) => dialog.getAnimations({ subtree: true }).length === 0,
-    ),
-  );
+  await dialogsSettled(page);
   expect((await new AxeBuilder({ page }).include('[role="dialog"]').analyze()).violations).toEqual(
     [],
   );
