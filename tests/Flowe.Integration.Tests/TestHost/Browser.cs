@@ -13,10 +13,12 @@ public sealed class Browser : IDisposable
 {
     public const string CsrfHeader = "X-CSRF-Token";
 
-    public Browser(HttpClient http)
+    /// <param name="http">The client, which talks to the app.</param>
+    /// <param name="origin">The web app's origin: the public URL's, unless the app has another one.</param>
+    public Browser(HttpClient http, string origin = "https://flowe.test")
     {
         Http = http;
-        Http.DefaultRequestHeaders.Add("Origin", "https://flowe.test");
+        Http.DefaultRequestHeaders.Add("Origin", origin);
     }
 
     public HttpClient Http { get; }

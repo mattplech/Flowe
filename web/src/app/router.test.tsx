@@ -54,6 +54,25 @@ describe('the app', () => {
     expect(router.state.location.search).toEqual({ returnUrl: '/?from=bookmark' });
   });
 
+  it('says where the demo accounts are listed in demo mode, and only then', async () => {
+    server.use(handlers.status(false, 3, 'inviteOnly', true), handlers.signedOut());
+
+    renderApp('/sign-in');
+
+    expect(
+      await screen.findByText(/The demo accounts and their password are in the README/),
+    ).toBeDefined();
+  });
+
+  it('says nothing about demo accounts outside demo mode', async () => {
+    server.use(handlers.status(false), handlers.signedOut());
+
+    renderApp('/sign-in');
+
+    expect(await screen.findByRole('heading', { name: 'Sign in' })).toBeDefined();
+    expect(screen.queryByText(/demo/i)).toBeNull();
+  });
+
   it('shows the signed-in user in the app shell', async () => {
     server.use(
       handlers.status(false),

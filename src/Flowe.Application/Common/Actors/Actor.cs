@@ -29,4 +29,12 @@ public sealed record Actor(
 
     public static Actor BrowserSession(Guid userId, Guid sessionId, DateTimeOffset reauthenticatedAt, string timeZoneId) =>
         new(userId, AccessChannel.Browser, null, sessionId, reauthenticatedAt, timeZoneId);
+
+    /// <summary>
+    /// A demo user entering the sample data of demo mode (requirements §4.6): the user's own work in
+    /// the browser, without a session, re-authenticated as of <paramref name="now"/>. Only the demo
+    /// step at startup creates it; no credential produces it (ADR 0046).
+    /// </summary>
+    public static Actor DemoUser(Guid userId, DateTimeOffset now, string timeZoneId) =>
+        new(userId, AccessChannel.Browser, null, null, now, timeZoneId);
 }

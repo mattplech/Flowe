@@ -17,6 +17,10 @@ namespace Flowe.Application.Setup.GetSystemStatus;
 /// Whether anyone may create an account, so the sign-in page offers "Create account" only then
 /// (requirements §6.3).
 /// </param>
+/// <param name="Demo">
+/// Whether demo mode is on, so the sign-in page can say where the demo accounts are listed
+/// (requirements §4.6). The accounts themselves are never sent.
+/// </param>
 public sealed record SystemStatus(
     bool SetupRequired,
     Uri SourceCodeUrl,
@@ -24,4 +28,5 @@ public sealed record SystemStatus(
     string Version,
     Uri ChangelogUrl,
     Uri DocumentationUrl,
-    RegistrationMode Registration);
+    RegistrationMode Registration,
+    bool Demo);

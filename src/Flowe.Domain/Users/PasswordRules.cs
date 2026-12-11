@@ -44,7 +44,7 @@ public static class PasswordRules
             return FieldErrors.TooLong(MaxLength);
         }
 
-        // Usernames are case-insensitive, so "Jana" is found in "my-jana-password" too.
+        // Usernames are case-insensitive, so "John" is found in "my-john-password" too.
         var trimmedUsername = username?.Trim();
         return !string.IsNullOrEmpty(trimmedUsername)
             && password.Contains(trimmedUsername, StringComparison.OrdinalIgnoreCase)

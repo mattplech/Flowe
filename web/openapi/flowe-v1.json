@@ -5509,7 +5509,8 @@
           "version",
           "changelogUrl",
           "documentationUrl",
-          "registration"
+          "registration",
+          "demo"
         ],
         "type": "object",
         "properties": {
@@ -5544,6 +5545,10 @@
           "registration": {
             "description": "Whether anyone may create an account, so the sign-in page offers \"Create account\" only then\n(requirements §6.3).",
             "$ref": "#/components/schemas/RegistrationMode"
+          },
+          "demo": {
+            "type": "boolean",
+            "description": "Whether demo mode is on, so the sign-in page can say where the demo accounts are listed\n(requirements §4.6). The accounts themselves are never sent."
           }
         }
       },

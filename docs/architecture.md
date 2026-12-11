@@ -324,8 +324,9 @@ public enum AccessChannel { Browser, RestApi, Mcp, System }
 - **From credentials:** authentication builds the actor. A browser session gives `Browser`, with the time the session last confirmed the user's identity. A REST API token gives `RestApi` with the token's name. An MCP token or OAuth connection gives `Mcp`, with the token's name or the name the user gave the connection (§5.3). Tokens and connections also carry their scope (§6.11).
 - **Time zone:** the user's stored zone, which adapters use to convert timestamps (see [Time and time zones](#21-time-and-time-zones)).
 - **System actors:** background jobs run as `Actor.System("System")`; the emergency command runs as `Actor.System("System (emergency command)")`.
+- **Demo users:** the sample data of demo mode is entered as `Actor.DemoUser`: a demo user on the browser channel, without a credential, re-authenticated as of now. Only the demo step at startup creates it ([ADR 0046](adr/0046-demo-mode-enters-sample-data-through-the-users-operations.md)).
 - **`IRequestContext`** carries the IP address, user agent and trace ID. Operations without an actor (sign-in, setup, registration, completing a reset) rely on it alone; their audit entries identify the requester by IP (§5.3).
-- **Display:** logs store the user ID, channel and a snapshot of the client name. The UI shows "Jana (via Claude)" by combining the user's current display name with that snapshot.
+- **Display:** logs store the user ID, channel and a snapshot of the client name. The UI shows "John (via Claude)" by combining the user's current display name with that snapshot.
 
 ---
 
@@ -466,7 +467,7 @@ Every personal access token and OAuth connection stores the scope its user chose
 | Anonymous | ✓ | not applicable | not applicable | ✗ |
 | Internal | ✗ | ✗ | ✗ no tool | ✓ |
 
-The System channel belongs only to the System actor, which no credential can produce: the job scheduler and the emergency command create it in code. It may run only internal operations, and internal operations only it. A job that needs to do something users can also do, such as permanently deleting from the trash, has its own internal use case (`PurgeExpiredTrash`), which shares domain logic with the user-facing one but not its authorization.
+The System channel belongs only to the System actor, which no credential can produce: the job scheduler and the emergency command create it in code. It may run only internal operations, and internal operations only it. A job that needs to do something users can also do, such as permanently deleting from the trash, has its own internal use case (`PurgeExpiredTrash`), which shares domain logic with the user-facing one but not its authorization. Demo mode's sample data is the exception: it is what the demo users would have done, so it runs their own operations as `Actor.DemoUser` on the browser channel ([ADR 0046](adr/0046-demo-mode-enters-sample-data-through-the-users-operations.md)).
 
 ### Operation categories (§6.10)
 
@@ -551,7 +552,7 @@ Every text field has a maximum length (§5.5). The limits are constants on Domai
 
 - **Single-line fields** (names, titles, token and connection names) reject characters that are invisible or change how surrounding text is displayed:
   - control characters (Unicode category Cc);
-  - direction controls: U+202A–U+202E, U+2066–U+2069, U+200E, U+200F and U+061C. They can reverse the order of displayed text, so "Jana (via Backup)" could be made to show something else;
+  - direction controls: U+202A–U+202E, U+2066–U+2069, U+200E, U+200F and U+061C. They can reverse the order of displayed text, so "John (via Backup)" could be made to show something else;
   - other invisible format characters (category Cf), such as zero-width spaces (U+200B), word joiners (U+2060), soft hyphens (U+00AD) and byte-order marks (U+FEFF).
 
   The exceptions are the zero-width joiner and non-joiner (U+200D, U+200C). Emoji sequences such as 👩‍💻 and several scripts, Persian for example, need them. They add no spoofing power: two display names may already look the same, which is why the username is shown next to them where identity matters (§6.1).
@@ -916,6 +917,7 @@ The design is described in [ADR 0010](adr/0010-server-side-browser-sessions-and-
   - Regenerating requires a 2FA code and replaces all of them.
   - Settings shows how many remain and warns at 3 or fewer.
 - **Who must have 2FA:** anyone covered by the global setting, the per-user flag, or a System or Super Admin role (§6.5).
+- **Demo accounts are exempt** (§4.6): an account the demo step marked as a demo account when it created it, and only while `FLOWE_DEMO=true`. The one function that decides whether 2FA is required checks both, on every request, so neither the mark without demo mode nor demo mode without the mark exempts anyone. Without demo mode, demo accounts follow every rule above ([ADR 0046](adr/0046-demo-mode-enters-sample-data-through-the-users-operations.md)).
 - **Enforcement** (§6.5):
   - **Signing in while enrolment is outstanding** creates a *restricted* session. The server refuses everything except enrolment, loading the session and signing out.
   - **Becoming subject to the requirement while signed in:** endpoints marked as *page loads* refuse with `auth.two_factor_enrolment_required`, and the web app opens enrolment. Page loads are the board, project list, My tasks, admin lists, settings pages, activity, trash and archive. Requests from the page that is already open (task details, edits, moves) keep working.
@@ -1202,7 +1204,7 @@ The design is described in [ADR 0017](adr/0017-mcp-server-design.md).
   - A present `Origin` header must be the app's own origin. This protects against DNS rebinding, where a malicious web page makes the browser talk to a local server (§12).
   - Missing or invalid credentials → `401`, pointing to the OAuth metadata.
 - **Tools** live in `Flowe.Mcp`, one class per feature. Each tool resolves references (see [Identifiers](#5-identifiers)), calls the Application handler, and formats the result. Tools contain no permission logic (§12).
-- **Resolving names is an authorized query.** Turning "Doing" or `jana` into an ID goes through Application queries (`ResolveColumn`, `ResolveUser`, …) that run through the same pipeline as everything else. The error that lists candidates therefore only ever lists what the credential may see, and a project outside the credential's scope stays invisible.
+- **Resolving names is an authorized query.** Turning "Doing" or `john` into an ID goes through Application queries (`ResolveColumn`, `ResolveUser`, …) that run through the same pipeline as everything else. The error that lists candidates therefore only ever lists what the credential may see, and a project outside the credential's scope stays invisible.
 - **Results:** compact JSON with stable field names, without empty fields. Timestamps are in the user's zone, converted by `Flowe.Mcp`; editable things include their `version`; lists include a cursor for the next page.
 - **Concurrency:** update tools accept `version` optionally. Their descriptions tell agents to pass it when they rewrite text they have read (§12).
 - **Errors:** results marked as errors, with a sentence the agent can act on. For example: "Column 'Doing' not found in WEB. Existing columns: To Do, In Progress, Done." Rate limits: "Rate limit exceeded; retry in 12 seconds." (§14.3).
@@ -1430,6 +1432,7 @@ Supporting rules:
 - **The app refuses to start** when the database owner password is the development default from `docker-compose.yml` and the public URL isn't a loopback address. The default is published, so it is good only for trying Flowe on one's own machine ([ADR 0033](adr/0033-development-database-passwords-only-for-local-use.md)). The app doesn't know the superuser password; the superuser can't sign in over the network at all (see [Database roles](#database-roles)).
 - **The app logs a prominent warning** when the public URL is plain HTTP on anything other than `localhost` — cookies and passwords would travel unencrypted.
 - **The app logs a warning** when registration is open (`FLOWE_REGISTRATION=open`): anyone who can reach the server can create an account (§6.3).
+- **The app refuses to start in demo mode** (`FLOWE_DEMO=true`) unless the public URL is a loopback address: the demo accounts' password is published (§4.6, [ADR 0046](adr/0046-demo-mode-enters-sample-data-through-the-users-operations.md)).
 
 While running, it logs a warning, at most once an hour, when a request carries `X-Forwarded-For` but comes from an address outside `FLOWE_TRUSTED_PROXIES`. That almost always means a reverse proxy that isn't configured as trusted, so every user appears to come from the proxy's address and shares its rate limits.
 
@@ -1792,6 +1795,7 @@ The image is built by a multi-stage `Dockerfile` (§4.2):
 | `db` | `postgres:18` | Volume mounted at `/var/lib/postgresql` (the location changed in PostgreSQL 18); port not published. `POSTGRES_USER` is the superuser `postgres`, whose password only this container receives. On first initialization, a script from `deploy/postgres-init/` creates the owner role (not a superuser) and the database it owns, named by `FLOWE_DB_USER` and `FLOWE_DB_NAME`, both `flowe` by default. A second script restricts the superuser to the container's Unix socket, so it can't sign in over the network; the health check therefore signs in as the owner. The app creates the runtime role itself (see [Persistence](#8-persistence)). |
 | `caddy` | `caddy:2`, in `docker-compose.https.yml` | Obtains certificates automatically for `FLOWE_DOMAIN`. Reaches the app over the Compose network, not through the published port, from the fixed address `172.31.250.2`. The file gives the network the fixed subnet `172.31.250.0/24` and hands other containers addresses from its upper half only. Operators enable it with `COMPOSE_FILE=docker-compose.yml:docker-compose.https.yml` in `.env`, and set `FLOWE_TRUSTED_PROXIES=172.31.250.2`. A plain `docker compose up` gets no fixed subnet, so several stacks can run on one machine ([ADR 0040](adr/0040-transport-protections-behind-a-trusted-proxy.md)). |
 
+- **Demo stack:** `docker-compose.demo.yml` runs the demo of §4.6 with one command, `docker compose -f docker-compose.demo.yml up --build`. Its services extend those of `docker-compose.yml`, so images and settings are defined once. It is the Compose project `flowe-demo`, sets `FLOWE_DEMO=true`, publishes the app on `127.0.0.1:8090` and the database on `127.0.0.1:5433` (for `dotnet run --launch-profile Demo`), and replaces every volume with `tmpfs`: each start begins empty, and nothing outlives `down` ([ADR 0046](adr/0046-demo-mode-enters-sample-data-through-the-users-operations.md)).
 - **No configuration needed for a first run:** `docker compose up` works without a `.env` file (§2.3). Every variable has a default that suits `http://localhost:8080`, including a development database password. The database isn't reachable from outside the Compose network, the superuser can't sign in over the network at all, and the app refuses to start with the development owner password unless its public URL is a loopback address (see [Startup checks](#startup-checks)).
 - **The app's port is published on `127.0.0.1` only,** by default. `http://localhost:8080` works on the machine itself, and nothing else can reach the app unencrypted. Docker's port publishing bypasses host firewalls such as `ufw`, so binding to the loopback address is the only reliable way to keep the port private. Setups without the Caddy profile that need access from other machines set `FLOWE_HTTP_BIND=0.0.0.0`; the README explains the risk.
 - **Reverse proxy:** `X-Forwarded-For` and `X-Forwarded-Proto` are believed only from the addresses and networks in `FLOWE_TRUSTED_PROXIES`, empty by default; a chain of listed proxies is followed up to the first sender that isn't listed. `X-Forwarded-Host` is never believed: the public URL decides the host. A proxy that isn't listed is reported in the log (see [Startup checks](#startup-checks)).
@@ -1816,6 +1820,7 @@ Environment variables, documented in `.env.example`:
 | Registration | the registration mode (`FLOWE_REGISTRATION`: `invite-only` or `open`, default `invite-only`; §6.3); any other value stops the app at startup with an error that names the setting |
 | Passwords | the zxcvbn score a new password needs (`FLOWE_PASSWORD_MIN_STRENGTH`: 2, 3 or 4, default 3; [ADR 0036](adr/0036-password-strength-estimated-with-zxcvbn.md)) |
 | AGPL | the source code URL (`FLOWE_SOURCE_URL`, see below) |
+| Demo | demo mode (`FLOWE_DEMO`: `true` or `false`, default `false`; §4.6), only with a loopback public URL; set by `docker-compose.demo.yml`, not by `docker-compose.yml` |
 
 ### Source code link (AGPL)
 
@@ -1834,7 +1839,7 @@ The AGPL license requires offering the source code to everyone who uses Flowe ov
   3. Apply migrations.
   4. Set up the runtime role: create it if needed, give it a new random password, apply the grants. Copy the log retention periods into `system_settings`.
   5. Close the owner connection and open the connection pool as the runtime role.
-  6. Enter setup mode if needed, and log the setup code.
+  6. Enter setup mode if needed, and log the setup code. In demo mode, instead: if setup isn't complete, complete it and enter the sample data through the users' operations; then log the demo accounts (§4.6).
   7. Start background jobs.
   8. Start serving requests.
 - **Upgrading:** `git pull && docker compose up -d --build`. Migrations apply automatically (§4.2).
@@ -1927,7 +1932,7 @@ The plan follows §16.3, with two additions marked ➕.
 | 5 | Full board | As in §16.3, including the trash (soft delete becomes visible) and the activity log viewer |
 | 6 | Live | Hub, messages, cache updates, glide animations, popups, presence |
 | 7 | Tokens and MCP | Tokens with scopes, channel rules, the MCP server and tools for every existing feature. From here on, every slice includes its MCP tools (§16.1). |
-| 8 | Security and administration | As in §16.3, including re-authentication, and log retention with its cleanup job. Until then, both logs are kept in full. Sign-in throttling is completed: the growing delays after wrong passwords, per username and IP address, and known devices, which the 2FA throttle uses too (see [Rate limiting](#20-rate-limiting)). ➕ Setup gains 2FA enrolment; an existing Super Admin without 2FA is sent to enrolment by the normal rules. |
+| 8 | Security and administration | As in §16.3, including re-authentication, and log retention with its cleanup job. Until then, both logs are kept in full. Sign-in throttling is completed: the growing delays after wrong passwords, per username and IP address, and known devices, which the 2FA throttle uses too (see [Rate limiting](#20-rate-limiting)). ➕ Setup gains 2FA enrolment; an existing Super Admin without 2FA is sent to enrolment by the normal rules. Demo accounts are exempt from every 2FA requirement while demo mode is on (§4.6). |
 | 9 | OAuth for MCP | |
 | 10 | Remaining should-haves | Archive, board filters, My tasks, WIP limits |
 | 11 | Nice-to-haves | §15.3, including checklists and attachments. Their groundwork comes earlier: file storage arrives with avatars (step 4), and this document already designs both into the task model (lists, counters, count limits, trash behaviour). Adding them later therefore needs no restructuring (§2.4). |

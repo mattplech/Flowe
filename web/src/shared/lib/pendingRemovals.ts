@@ -13,7 +13,7 @@ export const maxPendingRemovals = 3;
  * is hidden at once; the request is sent only when the popup runs out.
  */
 export interface Removal {
-  /** What the popup says, such as "Jana Nováková unassigned from WEB-42". */
+  /** What the popup says, such as "John Smith unassigned from WEB-42". */
   message: string;
   /** What the item belongs to, such as a task's ID: lists filter their pending removals by it. */
   scope: string;

@@ -20,12 +20,13 @@ export interface SignInPageProps {
 
 /**
  * Sign-in with username and password (requirements §6.4). Every failure shows the same message.
- * While registration is open, it offers "Create account" (requirements §6.3).
+ * While registration is open, it offers "Create account" (requirements §6.3). In demo mode, it
+ * says where the demo accounts are listed; the server never sends them (requirements §4.6).
  */
 export function SignInPage({ returnUrl, username = '' }: SignInPageProps) {
   const navigate = useNavigate();
   const signIn = useSignIn();
-  const registration = useSuspenseQuery(systemStatusQuery).data.registration;
+  const { registration, demo } = useSuspenseQuery(systemStatusQuery).data;
   const { control, handleSubmit } = useForm<SignInRequest>({
     defaultValues: { username, password: '' },
   });
@@ -37,7 +38,14 @@ export function SignInPage({ returnUrl, username = '' }: SignInPageProps) {
   });
 
   return (
-    <AnonymousPage title="Sign in">
+    <AnonymousPage
+      title="Sign in"
+      intro={
+        demo
+          ? 'This is a demo with sample data. The demo accounts and their password are in the README and in the app’s log.'
+          : undefined
+      }
+    >
       <Form fieldErrors={fieldErrorsOf(signIn.error)} onSubmit={() => void submit()}>
         {formError !== undefined && <Alert>{formError}</Alert>}
         <Controller

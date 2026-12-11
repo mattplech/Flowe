@@ -42,6 +42,7 @@ export const handlers = {
     setupRequired: boolean,
     passwordMinStrength = 3,
     registration: 'inviteOnly' | 'open' = 'inviteOnly',
+    demo = false,
   ) =>
     http.get('*/api/v1/system/status', () =>
       HttpResponse.json({
@@ -52,6 +53,7 @@ export const handlers = {
         changelogUrl: `${sourceCodeUrl}/CHANGELOG.md`,
         documentationUrl: `${sourceCodeUrl}/docs`,
         registration,
+        demo,
       }),
     ),
   /** A signed-in user with the User role and the default preferences; `systemPermissions` makes them an admin. */

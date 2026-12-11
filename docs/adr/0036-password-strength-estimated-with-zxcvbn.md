@@ -2,6 +2,7 @@
 
 - **Status:** Accepted (2026-11-24)
 - **Date:** 2026-11-24
+- **Revised:** 2026-12-11 (the example name is English, "John Smith"; the decision is unchanged)
 - **Related:** requirements §6.1, §5.5 · architecture: [Authentication](../architecture.md#13-authentication), [Security](../architecture.md#22-security), [Libraries](../architecture.md#24-libraries), [Configuration](../architecture.md#configuration) · ADR 0012, ADR 0028
 
 ## Context
@@ -18,7 +19,7 @@ The policy has no composition rules (§6.1), so the only defence against a weak 
   - **4** (about 10¹⁰ guesses) suits installations whose users have password managers.
   - **2** (about 10⁶ guesses) suits installations that value easy passwords over resistance to an offline attack on a leaked database.
   - **0 and 1 aren't allowed:** they accept `password1234`-style passwords, which would make the check almost meaningless.
-- **Words tied to the account count against the password:** the username, each word of the display name, and "flowe". They are passed one word at a time, because zxcvbn finds "Nováková" in a password but not the phrase "Jana Nováková". The existing rule that a password must not contain the username stays, with its own error.
+- **Words tied to the account count against the password:** the username, each word of the display name, and "flowe". They are passed one word at a time, because zxcvbn finds "Smith" in a password but not the phrase "John Smith". The existing rule that a password must not contain the username stays, with its own error.
 - **The web app shows the estimate while the password is typed**, with zxcvbn-ts (`@zxcvbn-ts/core` with its common and English dictionaries, MIT): a strength meter under the field, and, while the score is below the threshold, the score needed with zxcvbn's warning and suggestions. It uses the same account words as the server.
 - **The web app learns the threshold from the server.** The system status (`GET /api/v1/system/status`), which every page already loads, includes it as `passwordMinStrength`. The web app is built once for every installation, so the value can't be part of the build, and with one source the two sides can't disagree on it.
 - **The server has the final word.** The web app doesn't block sending the form: the server reports every invalid field at once (§5.5), including `too_weak`, and the page shows its errors as for any other field.

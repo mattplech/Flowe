@@ -6,6 +6,7 @@ using Flowe.Application.Common.Authorization;
 using Flowe.Application.Common.Events;
 using Flowe.Application.Common.Pipeline;
 using Flowe.Application.Common.Requests;
+using Flowe.Application.Demo;
 using Flowe.Application.Logs;
 using Flowe.Application.Projects;
 using Flowe.Application.Setup;
@@ -50,6 +51,7 @@ internal static class ApplicationServices
         services.AddScoped<RequestAuthorization>();
         services.AddSingleton<SetupMode>();
         services.AddScoped<SetupStartup>();
+        services.AddScoped<DemoStartup>();
         services.AddScoped<SessionAuthenticator>();
         services.AddScoped<AuditRecorder>();
         services.AddScoped<ActivityRecorder>();

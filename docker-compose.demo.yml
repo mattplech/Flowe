@@ -1,0 +1,55 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+#
+# The demo (requirements §4.6, ADR 0046): Flowe with sample data, in one command:
+#
+#   docker compose -f docker-compose.demo.yml up --build
+#
+# then open http://localhost:8090 and sign in with a demo account from the README or the log:
+#
+#   docker compose -f docker-compose.demo.yml logs flowe | grep DEMO
+#
+# A stack of its own, separate from docker-compose.yml's, whose volumes it never touches. Its
+# database and files live in memory only, so every start begins with fresh sample data, and
+# `docker compose -f docker-compose.demo.yml down` leaves nothing behind. The services extend
+# those of docker-compose.yml, so images and settings are defined once.
+
+name: flowe-demo
+
+services:
+  flowe:
+    extends:
+      file: docker-compose.yml
+      service: flowe
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      FLOWE_DEMO: "true"
+      # Demo mode runs only at a local address: the demo accounts' password is published.
+      FLOWE_PUBLIC_BASE_URL: http://localhost:8090
+      FLOWE_LOG_FORMAT: text
+    ports: !override
+      - "127.0.0.1:8090:8080"
+    # A tmpfs mount belongs to root, and the app doesn't run as root: writable for everyone, as /tmp is.
+    volumes: !override
+      - type: tmpfs
+        target: /data/files
+        tmpfs:
+          mode: 0o1777
+      - type: tmpfs
+        target: /data/keys
+        tmpfs:
+          mode: 0o1777
+
+  db:
+    extends:
+      file: docker-compose.yml
+      service: db
+    # Published on the loopback address for the backend run with `dotnet run --launch-profile Demo`
+    # (see CONTRIBUTING.md).
+    ports:
+      - "127.0.0.1:5433:5432"
+    volumes: !override
+      - type: tmpfs
+        target: /var/lib/postgresql
+      - ./deploy/postgres-init:/docker-entrypoint-initdb.d:ro
