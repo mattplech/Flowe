@@ -405,6 +405,60 @@ describe('the board', () => {
     expect(onReload).toHaveBeenCalledOnce();
   });
 
+  it('shows a column someone else changed with Reload, Overwrite and Dismiss', async () => {
+    const conflict = { onReload: vi.fn(), onOverwrite: vi.fn() };
+    const onDismissNotice = vi.fn();
+    renderBoard({
+      notice: {
+        conflict: {
+          subject: 'the column “To Do”',
+          changes: [{ label: 'Name', value: 'Backlog' }],
+          ...conflict,
+        },
+      },
+      onDismissNotice,
+    });
+
+    const alert = screen.getByRole('alert');
+    expect(alert.textContent).toContain('Someone else changed the column “To Do” in the meantime.');
+    expect(alert.textContent).toContain('NameBacklog');
+    await userEvent.click(within(alert).getByRole('button', { name: 'Overwrite' }));
+    await userEvent.click(within(alert).getByRole('button', { name: 'Reload' }));
+    await userEvent.click(within(alert).getByRole('button', { name: 'Dismiss' }));
+
+    expect(conflict.onOverwrite).toHaveBeenCalledOnce();
+    expect(conflict.onReload).toHaveBeenCalledOnce();
+    expect(onDismissNotice).toHaveBeenCalledOnce();
+  });
+
+  it('saves a new name as a change of the column as it was when renaming started', async () => {
+    const callbacks = handlers();
+    const board = sampleBoard();
+    const { rerender } = render(<BoardView board={board} now={now} {...callbacks} />);
+    await userEvent.click(
+      within(await openMenu('To Do')).getByRole('menuitem', { name: 'Rename column' }),
+    );
+
+    // The board is loaded again meanwhile, with someone else's change to the column.
+    const reloaded = {
+      ...board,
+      columns: board.columns.map((column) =>
+        column.id === '1'
+          ? { ...column, color: 'rose' as const, version: column.version + 1 }
+          : column,
+      ),
+    };
+    rerender(<BoardView board={reloaded} now={now} {...callbacks} />);
+    const field = screen.getByRole('textbox', { name: 'Column name' });
+    await userEvent.clear(field);
+    await userEvent.type(field, 'Backlog{Enter}');
+
+    expect(callbacks.columnActions.onRename).toHaveBeenCalledWith(
+      board.columns.find((column) => column.id === '1'),
+      'Backlog',
+    );
+  });
+
   it('lists each column’s cards in manual order', () => {
     const board = sampleBoard();
     board.tasks = [

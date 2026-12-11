@@ -4,7 +4,7 @@ import { screen, waitFor, within } from '@testing-library/react';
 import { http, HttpResponse } from 'msw';
 import { describe, expect, it, vi } from 'vitest';
 import { flushPendingRemovals, usePendingRemovalsStore } from '../../shared/lib';
-import { problem, server } from '../../shared/testing/server';
+import { conflict, problem, server } from '../../shared/testing/server';
 import type { ProjectMember, TaskChanges, TaskDetail, TaskTag } from './api';
 import { TaskDetailDialog, type TaskDetailDialogProps } from './TaskDetailDialog';
 import { renderDialog } from './testing';
@@ -165,13 +165,10 @@ describe('the task detail dialog', () => {
     expect(await screen.findByRole('heading', { name: 'Pricing copy' })).toBeDefined();
   });
 
-  it('keeps the form and offers Reload when someone else changed the task', async () => {
+  it('keeps the form, shows the other change and offers Reload', async () => {
+    const theirs: TaskDetail = { ...task, priority: 'critical', dueAt: null, version: 4 };
     serve();
-    server.use(
-      http.patch('*/api/v1/tasks/WEB-42', () =>
-        problem(409, 'concurrency.conflict', 'Someone else changed this in the meantime.'),
-      ),
-    );
+    server.use(http.patch('*/api/v1/tasks/WEB-42', () => conflict(theirs)));
     const { user } = await open();
 
     await user.click(screen.getByRole('button', { name: 'Task options' }));
@@ -179,12 +176,56 @@ describe('the task detail dialog', () => {
     await user.type(screen.getByRole('textbox', { name: 'Title' }), '!');
     await user.click(screen.getByRole('button', { name: 'Save' }));
 
-    expect(await screen.findByText(/Someone else changed this task in the meantime/)).toBeDefined();
+    const notice = await screen.findByRole('alert');
+    expect(notice.textContent).toContain('Someone else changed this task in the meantime.');
+    expect(notice.textContent).toContain('PriorityCritical');
+    expect(notice.textContent).toContain('Due dateNone');
+    expect(notice.textContent).not.toContain('Title');
     expect(screen.getByRole('textbox', { name: 'Title' })).toHaveProperty(
       'value',
       'Pricing page copy!',
     );
-    expect(screen.getByRole('button', { name: 'Reload' })).toBeDefined();
+
+    // Reload drops the user's edit and shows the task as it is now.
+    serve(theirs);
+    await user.click(within(notice).getByRole('button', { name: 'Reload' }));
+
+    expect(await screen.findByText('Critical')).toBeDefined();
+    expect(screen.queryByRole('textbox', { name: 'Title' })).toBeNull();
+  });
+
+  it('overwrites with only the fields the user changed, sent with the version they have now', async () => {
+    const theirs: TaskDetail = { ...task, priority: 'critical', version: 4 };
+    const sent: TaskChanges[] = [];
+    serve();
+    server.use(
+      http.patch('*/api/v1/tasks/WEB-42', async ({ request }) => {
+        const changes = (await request.json()) as TaskChanges;
+        sent.push(changes);
+        return changes.version === theirs.version
+          ? HttpResponse.json({ ...theirs, title: changes.title ?? theirs.title, version: 5 })
+          : conflict(theirs);
+      }),
+    );
+    const { user, onChanged } = await open();
+
+    await user.click(screen.getByRole('button', { name: 'Task options' }));
+    await user.click(screen.getByRole('menuitem', { name: 'Edit' }));
+    await user.type(screen.getByRole('textbox', { name: 'Title' }), '!');
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    await user.click(await screen.findByRole('button', { name: 'Overwrite' }));
+
+    await waitFor(() => {
+      expect(onChanged).toHaveBeenCalled();
+    });
+    expect(sent).toEqual([
+      { version: 3, title: 'Pricing page copy!' },
+      { version: 4, title: 'Pricing page copy!' },
+    ]);
+    expect(onChanged.mock.calls[0]?.[0]).toMatchObject({
+      title: 'Pricing page copy!',
+      priority: 'critical',
+    });
   });
 
   it('asks before closing with unsaved changes: Keep editing returns, Discard closes', async () => {

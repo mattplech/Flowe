@@ -19,6 +19,7 @@ import {
   Button,
   CircleCheckIcon,
   CollapseIcon,
+  ConflictNotice,
   Dialog,
   DialogButtons,
   ExpandIcon,
@@ -32,6 +33,7 @@ import {
   StarIcon,
   useMediaQuery,
   VisuallyHidden,
+  type ConflictChange,
 } from '../../shared/ui';
 import { ProjectOptionsMenu } from '../projects';
 import {
@@ -55,10 +57,22 @@ import { SortNotice } from './SortNotice';
 import { sortedIndex, sortNotes, sortTasks, type SortMode } from './sorting';
 import { useDoneColumnCollapsed } from './useDoneColumnCollapsed';
 
-/** A message about the last change that didn't go through, with Reload when the board is out of date. */
-export interface BoardNotice {
-  message: string;
-  onReload?: (() => void) | undefined;
+/**
+ * A message about the last change that didn't go through, with Reload when the board is out of
+ * date; or, for an edit refused because someone else changed the item meanwhile, their changes
+ * with Reload and Overwrite (requirements §9.1).
+ */
+export type BoardNotice =
+  | { message: string; onReload?: (() => void) | undefined; conflict?: undefined }
+  | { conflict: BoardConflict };
+
+/** An edit someone else's change got in the way of, as the conflict notice shows it. */
+export interface BoardConflict {
+  /** What was changed, such as "the column “Review”". */
+  subject: string;
+  changes: readonly ConflictChange[];
+  onReload: () => void;
+  onOverwrite: () => void;
 }
 
 export interface BoardViewProps {
@@ -280,22 +294,28 @@ export function BoardView({
               onOpenSettings={onOpenSettings}
               onFavoriteChange={onFavoriteChange}
             />
-            {notice !== undefined && (
+            {notice?.conflict !== undefined ? (
               <div className={styles.notice}>
-                <Alert>
-                  <span className={styles.noticeText}>{notice.message}</span>
-                  {notice.onReload !== undefined && (
-                    <Button variant="secondary" onPress={notice.onReload}>
-                      Reload
-                    </Button>
-                  )}
-                  {onDismissNotice !== undefined && (
-                    <Button variant="quiet" onPress={onDismissNotice}>
-                      Dismiss
-                    </Button>
-                  )}
-                </Alert>
+                <ConflictNotice {...notice.conflict} onDismiss={onDismissNotice} />
               </div>
+            ) : (
+              notice !== undefined && (
+                <div className={styles.notice}>
+                  <Alert className={styles.noticeRow}>
+                    <span className={styles.noticeText}>{notice.message}</span>
+                    {notice.onReload !== undefined && (
+                      <Button variant="secondary" onPress={notice.onReload}>
+                        Reload
+                      </Button>
+                    )}
+                    {onDismissNotice !== undefined && (
+                      <Button variant="quiet" onPress={onDismissNotice}>
+                        Dismiss
+                      </Button>
+                    )}
+                  </Alert>
+                </div>
+              )
             )}
             {isPhone && (
               <ColumnTabs

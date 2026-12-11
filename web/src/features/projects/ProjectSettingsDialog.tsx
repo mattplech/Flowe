@@ -4,7 +4,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import clsx from 'clsx';
 import { useState, type Key } from 'react';
 import { Tab, TabList, TabPanel, Tabs } from 'react-aria-components';
-import { ApiError, fieldErrorsOf, formErrorOf, limits } from '../../shared/api';
+import { ApiError, conflictOf, fieldErrorsOf, formErrorOf, limits } from '../../shared/api';
 import { scheduleRemoval, usePendingItems } from '../../shared/lib';
 import {
   accentClass,
@@ -12,11 +12,14 @@ import {
   AlertIcon,
   Button,
   ColorPicker,
+  ConflictColor,
+  ConflictNotice,
   Dialog,
   DialogButtons,
   DialogStatus,
   Form,
   MarkdownEditor,
+  MarkdownPreview,
   phoneQuery,
   ProjectIcon,
   SettingsIcon,
@@ -25,20 +28,20 @@ import {
   TextField,
   useMediaQuery,
   type AccentName,
+  type ConflictChange,
 } from '../../shared/ui';
 import { projectDetailsQuery, useUpdateProject, type ProjectDetails } from './api';
 import { ConfirmDialog } from './ConfirmDialog';
 import { DeleteProjectDialog } from './DeleteProjectDialog';
 import { ProjectBadge } from './ProjectBadge';
 import styles from './ProjectSettingsDialog.module.css';
-import { TagEditor, type EditableTag, type TagEditorError } from './TagEditor';
 import {
-  deleteProjectTag,
-  tagsQuery,
-  useProjectTagChanges,
-  useTaskTagChanges,
-  type TaskTag,
-} from './tagsApi';
+  TagEditor,
+  type EditableTag,
+  type TagEditorError,
+  type TagEditorValues,
+} from './TagEditor';
+import { deleteProjectTag, tagsQuery, useProjectTagChanges, useTaskTagChanges } from './tagsApi';
 import { TransferOwnershipDialog } from './TransferOwnershipDialog';
 
 const formId = 'project-settings';
@@ -74,7 +77,9 @@ export interface ProjectSettingsDialogProps {
  * General closes the settings and returns to Project details; the tag sections save each tag at once.
  *
  * While General has unsaved changes, Esc and a click beside the dialog don't close it, so a slip
- * can't lose them; the close button and Cancel do.
+ * can't lose them; the close button and Cancel do. General and the tags are saved with the version
+ * they had when the user started changing them: when someone else changed them since, a notice
+ * lists their changes and offers Reload or Overwrite (requirements §9.1).
  */
 export function ProjectSettingsDialog({
   project,
@@ -94,22 +99,27 @@ export function ProjectSettingsDialog({
     id === 'taskTags' ? permissions.includes('manageTags') : canManageProject,
   );
   const section = chosen !== undefined && sections.includes(chosen) ? chosen : sections[0];
-  const [form, setForm] = useState<GeneralForm>();
+  // General's values once the user changed them, with the project as it was then: the details may
+  // be loaded again meanwhile, but the edit stays one of what the user saw (requirements §9.1).
+  const [form, setForm] = useState<{ values: GeneralForm; opened: ProjectDetails }>();
   const [confirming, setConfirming] = useState<'transfer' | 'delete'>();
   const update = useUpdateProject(project.key);
   const shown = details.data ?? project;
 
-  const base = details.data === undefined ? undefined : formOf(details.data);
-  const current = form ?? base;
+  const opened = form?.opened ?? details.data;
+  const base = opened === undefined ? undefined : formOf(opened);
+  const current = form?.values ?? base;
   const isDirty = base !== undefined && current !== undefined && !sameForm(base, current);
+  const conflict = conflictOf(update.error) as ProjectDetails | undefined;
 
-  const save = () => {
-    if (details.data === undefined || current === undefined || base === undefined) {
+  /** Sends the fields the user changed; Overwrite sends them with the project's version now. */
+  const save = (version = opened?.version) => {
+    if (version === undefined || current === undefined || base === undefined) {
       return;
     }
     update.mutate(
       {
-        version: details.data.version,
+        version,
         ...(current.name !== base.name ? { name: current.name } : {}),
         ...(current.description !== base.description ? { description: current.description } : {}),
         ...(current.color !== base.color ? { color: current.color } : {}),
@@ -153,7 +163,7 @@ export function ProjectSettingsDialog({
           section === 'general' && current !== undefined ? (
             <>
               <DialogStatus>
-                <SaveStatus error={update.error} isDirty={isDirty} onReload={reload} />
+                <SaveStatus error={update.error} isDirty={isDirty} />
               </DialogStatus>
               <DialogButtons>
                 {!isPhone && (
@@ -216,12 +226,27 @@ export function ProjectSettingsDialog({
             </TabList>
             <TabPanel id="general" className={clsx(styles.panel)}>
               <h3 className={clsx(styles.heading)}>General</h3>
+              {conflict !== undefined && opened !== undefined && (
+                <ConflictNotice
+                  subject="these settings"
+                  changes={projectConflictChanges(opened, conflict)}
+                  isPending={update.isPending}
+                  onReload={reload}
+                  onOverwrite={() => {
+                    save(conflict.version);
+                  }}
+                />
+              )}
               <GeneralSection
                 projectKey={details.data.key}
                 value={current}
                 error={update.error}
-                onChange={setForm}
-                onSubmit={save}
+                onChange={(values) => {
+                  setForm({ values, opened: form?.opened ?? details.data });
+                }}
+                onSubmit={() => {
+                  save();
+                }}
               />
             </TabPanel>
             <TabPanel id="projectTags" className={clsx(styles.panel)}>
@@ -327,16 +352,21 @@ function ProjectTagsSection({
       limitMessage={`A project can have at most ${String(maxProjectTags)} project tags.`}
       defaultColor="blue"
       onSave={async (values, tag) => {
+        if (tag !== undefined) {
+          return changeTag(
+            tag,
+            values,
+            tag.version,
+            (changed) => changes.update.mutateAsync({ id: tag.id, changes: changed }),
+            'project_tag.name_taken',
+            () => void onReload(),
+          );
+        }
         try {
-          if (tag === undefined) {
-            await changes.create.mutateAsync(values);
-          } else {
-            const version = project.tags.find((candidate) => candidate.id === tag.id)?.version ?? 1;
-            await changes.update.mutateAsync({ id: tag.id, changes: { ...values, version } });
-          }
+          await changes.create.mutateAsync(values);
           return undefined;
         } catch (error) {
-          return tagErrorOf(error, 'project_tag.name_taken', () => void onReload());
+          return tagErrorOf(error, 'project_tag.name_taken');
         }
       }}
       onDelete={(tag) => {
@@ -374,7 +404,6 @@ function TaskTagsSection({
     );
   }
 
-  const versionOf = (id: string) => tags.data.find((tag: TaskTag) => tag.id === id)?.version ?? 1;
   return (
     <>
       <TagEditor
@@ -383,19 +412,25 @@ function TaskTagsSection({
         addLabel="New task tag"
         defaultColor="blue"
         onSave={async (values, tag) => {
+          if (tag !== undefined) {
+            return changeTag(
+              tag,
+              values,
+              tag.version,
+              async (changed) => {
+                await changes.update.mutateAsync({ id: tag.id, changes: changed });
+                onChanged?.();
+              },
+              'tag.name_taken',
+              () => void tags.refetch(),
+            );
+          }
           try {
-            if (tag === undefined) {
-              await changes.create.mutateAsync(values);
-            } else {
-              await changes.update.mutateAsync({
-                id: tag.id,
-                changes: { ...values, version: versionOf(tag.id) },
-              });
-            }
+            await changes.create.mutateAsync(values);
             onChanged?.();
             return undefined;
           } catch (error) {
-            return tagErrorOf(error, 'tag.name_taken', () => void tags.refetch());
+            return tagErrorOf(error, 'tag.name_taken');
           }
         }}
         onDelete={(tag) => {
@@ -428,13 +463,63 @@ function TaskTagsSection({
   );
 }
 
-/** Why saving a tag failed: a taken name is the name's fault; a conflict offers Reload (§9.1). */
-function tagErrorOf(error: unknown, nameTaken: string, reload: () => void): TagEditorError {
+/** A tag as the server returns it, with the version its edits are compared with (§9.1). */
+interface VersionedTag extends EditableTag {
+  version: number;
+}
+
+/**
+ * Sends the fields of a tag the user changed, with `version`. When someone else changed the tag
+ * since, the error lists their changes, and Overwrite sends the same fields with the version it
+ * has now, so a field the user didn't change keeps the other change (requirements §9.1).
+ */
+async function changeTag(
+  tag: VersionedTag,
+  values: TagEditorValues,
+  version: number,
+  send: (changes: Partial<TagEditorValues> & { version: number }) => Promise<unknown>,
+  nameTaken: string,
+  reload: () => void,
+): Promise<TagEditorError | undefined> {
+  try {
+    await send({
+      version,
+      ...(values.name !== tag.name ? { name: values.name } : {}),
+      ...(values.color !== tag.color ? { color: values.color } : {}),
+    });
+    return undefined;
+  } catch (error) {
+    const current = conflictOf(error) as VersionedTag | undefined;
+    if (current === undefined) {
+      return tagErrorOf(error, nameTaken);
+    }
+    return {
+      message: 'Someone else changed this tag in the meantime.',
+      conflict: {
+        changes: tagConflictChanges(tag, current),
+        onReload: reload,
+        onOverwrite: () => changeTag(tag, values, current.version, send, nameTaken, reload),
+      },
+    };
+  }
+}
+
+/** The tag's fields that someone else changed since the user started editing it. */
+function tagConflictChanges(opened: EditableTag, current: EditableTag): ConflictChange[] {
+  const changes: ConflictChange[] = [];
+  if (current.name !== opened.name) {
+    changes.push({ label: 'Name', value: <bdi>{current.name}</bdi> });
+  }
+  if (current.color !== opened.color) {
+    changes.push({ label: 'Color', value: <ConflictColor color={current.color} /> });
+  }
+  return changes;
+}
+
+/** Why saving a tag failed: a taken name is the name's fault. */
+function tagErrorOf(error: unknown, nameTaken: string): TagEditorError {
   if (error instanceof ApiError && error.code === nameTaken) {
     return { message: 'Another tag of this project already has this name.', isAboutName: true };
-  }
-  if (error instanceof ApiError && error.code === 'concurrency.conflict') {
-    return { message: 'Someone else changed this tag in the meantime.', onReload: reload };
   }
   return {
     message:
@@ -517,28 +602,12 @@ function GeneralSection({
   );
 }
 
-/** "Unsaved changes" while the form differs from the project, or why saving failed. */
-function SaveStatus({
-  error,
-  isDirty,
-  onReload,
-}: {
-  error: Error | null;
-  isDirty: boolean;
-  onReload: () => void;
-}) {
-  if (error instanceof ApiError && error.code === 'concurrency.conflict') {
-    return (
-      <Alert>
-        Someone else changed these settings in the meantime. Reload to see their change; yours will
-        be lost.{' '}
-        <Button variant="quiet" onPress={onReload}>
-          Reload
-        </Button>
-      </Alert>
-    );
-  }
-  const message = formErrorOf(error);
+/**
+ * "Unsaved changes" while the form differs from the project, or why saving failed; a conflict has
+ * its own notice above the form.
+ */
+function SaveStatus({ error, isDirty }: { error: Error | null; isDirty: boolean }) {
+  const message = conflictOf(error) === undefined ? formErrorOf(error) : undefined;
   if (message !== undefined) {
     return <Alert>{message}</Alert>;
   }
@@ -548,4 +617,27 @@ function SaveStatus({
       Unsaved changes
     </span>
   ) : null;
+}
+
+/** The project's fields that someone else changed since the user opened them (requirements §9.1). */
+function projectConflictChanges(opened: ProjectDetails, current: ProjectDetails): ConflictChange[] {
+  const changes: ConflictChange[] = [];
+  if (current.name !== opened.name) {
+    changes.push({ label: 'Name', value: <bdi>{current.name}</bdi> });
+  }
+  if (current.description !== opened.description) {
+    changes.push(
+      current.description === ''
+        ? { label: 'Description', value: 'None' }
+        : {
+            label: 'Description',
+            value: 'Show',
+            details: <MarkdownPreview markdown={current.description} />,
+          },
+    );
+  }
+  if (current.color !== opened.color) {
+    changes.push({ label: 'Color', value: <ConflictColor color={current.color} /> });
+  }
+  return changes;
 }

@@ -7,7 +7,7 @@ import { http, HttpResponse } from 'msw';
 import { Suspense } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { flushPendingRemovals, usePendingRemovalsStore } from '../../shared/lib';
-import { handlers, problem, server } from '../../shared/testing/server';
+import { conflict, handlers, problem, server } from '../../shared/testing/server';
 import { ReauthenticationProvider } from '../auth';
 import type { PermissionCode, ProjectDetails } from './api';
 import type { Member } from './membersApi';
@@ -72,7 +72,7 @@ function renderWithProviders(dialog: React.ReactNode) {
       </Suspense>
     </QueryClientProvider>,
   );
-  return userEvent.setup();
+  return { user: userEvent.setup(), queryClient };
 }
 
 function openSettings() {
@@ -82,7 +82,7 @@ function openSettings() {
     onDeleted: vi.fn(),
     onTaskTagsChanged: vi.fn(),
   };
-  const user = renderWithProviders(
+  const { user, queryClient } = renderWithProviders(
     <ProjectSettingsDialog
       project={project}
       currentUserId="jana"
@@ -90,7 +90,7 @@ function openSettings() {
       {...callbacks}
     />,
   );
-  return { user, ...callbacks };
+  return { user, queryClient, ...callbacks };
 }
 
 describe('the project settings', () => {
@@ -120,25 +120,27 @@ describe('the project settings', () => {
     expect(sent).toEqual({ version: 3, name: 'Website 2.0' });
   });
 
-  it('say when someone else changed the settings, and Reload brings their change', async () => {
+  it('list what someone else changed meanwhile, and Reload brings their change', async () => {
+    const theirs = { ...details(), name: 'Renamed elsewhere', color: 'teal' as const, version: 4 };
     serve();
-    server.use(
-      http.patch('*/api/v1/projects/WEB', () =>
-        problem(409, 'concurrency.conflict', 'Someone else changed this in the meantime.'),
-      ),
-    );
+    server.use(http.patch('*/api/v1/projects/WEB', () => conflict(theirs)));
     const { user } = openSettings();
 
     const name = await screen.findByRole('textbox', { name: 'Name' });
     await user.type(name, '!');
     await user.click(screen.getByRole('button', { name: 'Save changes' }));
 
-    expect(await screen.findByText(/Someone else changed these settings/)).toBeDefined();
-    server.use(
-      http.get('*/api/v1/projects/WEB', () =>
-        HttpResponse.json({ ...details(), name: 'Renamed elsewhere', version: 4 }),
-      ),
+    const notice = await screen.findByText(/Someone else changed these settings/);
+    const alert = notice.closest('[role="alert"]');
+    expect(alert?.textContent).toContain('NameRenamed elsewhere');
+    expect(alert?.textContent).toContain('ColorTeal');
+    expect(alert?.textContent).not.toContain('Description');
+    expect(screen.getByRole('textbox', { name: 'Name' })).toHaveProperty(
+      'value',
+      'Website relaunch!',
     );
+
+    serve(theirs);
     await user.click(screen.getByRole('button', { name: 'Reload' }));
 
     await waitFor(() => {
@@ -147,6 +149,76 @@ describe('the project settings', () => {
         'Renamed elsewhere',
       );
     });
+  });
+
+  it('overwrite with only the fields the user changed, after a reload of the details too', async () => {
+    const theirs = { ...details(), description: 'Their description', version: 4 };
+    const sent: unknown[] = [];
+    serve();
+    server.use(
+      http.patch('*/api/v1/projects/WEB', async ({ request }) => {
+        const changes = (await request.json()) as { version: number; name?: string };
+        sent.push(changes);
+        return changes.version === theirs.version
+          ? HttpResponse.json({ ...theirs, name: changes.name ?? theirs.name, version: 5 })
+          : conflict(theirs);
+      }),
+    );
+    const { user, onSaved, queryClient } = openSettings();
+
+    const name = await screen.findByRole('textbox', { name: 'Name' });
+    await user.type(name, '!');
+    // The details are loaded again while the user edits, as when the window regains the focus:
+    // the edit still belongs to the version the user saw, so their save is a conflict.
+    serve(theirs);
+    await queryClient.refetchQueries();
+    await user.click(screen.getByRole('button', { name: 'Save changes' }));
+    await user.click(await screen.findByRole('button', { name: 'Overwrite' }));
+
+    await waitFor(() => {
+      expect(onSaved).toHaveBeenCalled();
+    });
+    expect(sent).toEqual([
+      { version: 3, name: 'Website relaunch!' },
+      { version: 4, name: 'Website relaunch!' },
+    ]);
+  });
+
+  it('overwrite a task tag someone else changed, with the fields the user changed', async () => {
+    serve(details(['view', 'manageProject', 'manageTags']));
+    const copy = { id: 'tag-copy', name: 'Copy', color: 'violet', version: 1, revision: 1 };
+    const theirs = { ...copy, color: 'amber', version: 2, revision: 2 };
+    const sent: unknown[] = [];
+    server.use(
+      http.get('*/api/v1/projects/WEB/tags', () => HttpResponse.json([copy])),
+      http.patch('*/api/v1/projects/WEB/tags/tag-copy', async ({ request }) => {
+        const changes = (await request.json()) as { version: number; name?: string };
+        sent.push(changes);
+        return changes.version === theirs.version
+          ? HttpResponse.json({ ...theirs, name: changes.name ?? theirs.name, version: 3 })
+          : conflict(theirs);
+      }),
+    );
+    const { user } = openSettings();
+
+    await user.click(await screen.findByRole('tab', { name: 'Task tags' }));
+    await user.click(await screen.findByRole('button', { name: 'Edit Copy' }));
+    const field = screen.getByRole('textbox', { name: 'Name' });
+    await user.clear(field);
+    await user.type(field, 'Copywriting');
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+
+    const notice = await screen.findByText(/Someone else changed this tag/);
+    expect(notice.closest('[role="alert"]')?.textContent).toContain('ColorAmber');
+    await user.click(screen.getByRole('button', { name: 'Overwrite' }));
+
+    await waitFor(() => {
+      expect(screen.queryByRole('button', { name: 'Overwrite' })).toBeNull();
+    });
+    expect(sent).toEqual([
+      { version: 1, name: 'Copywriting' },
+      { version: 2, name: 'Copywriting' },
+    ]);
   });
 
   it('transfer the ownership to the member chosen', async () => {
@@ -243,7 +315,7 @@ describe('Project details', () => {
   it('show the description, the Owner, the members and the counts, read-only', async () => {
     serve(details(['view']));
     const onOpenMembers = vi.fn();
-    const user = renderWithProviders(
+    const { user } = renderWithProviders(
       <ProjectDetailsDialog
         project={project}
         onClose={vi.fn()}
@@ -266,7 +338,7 @@ describe('Project details', () => {
   it('offer the settings to those who may open them', async () => {
     serve();
     const onOpenSettings = vi.fn();
-    const user = renderWithProviders(
+    const { user } = renderWithProviders(
       <ProjectDetailsDialog project={project} onClose={vi.fn()} onOpenSettings={onOpenSettings} />,
     );
 

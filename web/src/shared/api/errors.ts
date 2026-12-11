@@ -20,3 +20,13 @@ export function formErrorOf(error: unknown): string | undefined {
   }
   return Object.keys(error.fieldErrors).length > 0 ? undefined : error.message;
 }
+
+/**
+ * For a `concurrency.conflict`, the entity as it is now, in the shape its endpoint returns it, so
+ * the user can see the other change (requirements §9.1); for any other error, `undefined`.
+ */
+export function conflictOf(error: unknown): unknown {
+  return error instanceof ApiError && error.code === 'concurrency.conflict'
+    ? (error.problem?.current ?? undefined)
+    : undefined;
+}

@@ -4,8 +4,8 @@ import type { QueryClient } from '@tanstack/react-query';
 import { useQueryClient, useSuspenseQuery } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
 import { useEffect, useEffectEvent, useState } from 'react';
-import { ApiError } from '../../shared/api';
-import { UndoPopups } from '../../shared/ui';
+import { ApiError, conflictOf } from '../../shared/api';
+import { ConflictColor, UndoPopups, type ConflictChange } from '../../shared/ui';
 import { sessionQuery } from '../auth';
 import {
   canOpenSettings,
@@ -31,6 +31,7 @@ import {
   withTag,
   withTask,
   type BoardColumn,
+  type ColumnChanges,
 } from './api';
 import { BoardView, type BoardNotice } from './BoardView';
 
@@ -41,9 +42,9 @@ export async function loadBoardPage(queryClient: QueryClient, projectKey: string
 
 /**
  * A project's board, at `/p/{key}` (requirements §8.1), with its columns and what the user may do
- * with them (requirements §8.2). Edits made on a column someone else changed meanwhile are refused;
- * until conflicts can be resolved (step 5), the page says so and offers Reload (architecture:
- * Delivery plan).
+ * with them (requirements §8.2). An edit of a column someone else changed meanwhile is refused; the
+ * page lists their changes and offers Reload, or Overwrite, which sends the edit again with the
+ * column's version now (requirements §9.1).
  *
  * The task in the address, `?task=WEB-42`, opens over the board in the task detail dialog; a
  * column's "New task" opens the create-task dialog (requirements §8.3). Both put the task they
@@ -130,17 +131,41 @@ export function BoardPage({
   const report = (error: unknown) => {
     if (!(error instanceof ApiError)) {
       setNotice({ message: 'Flowe can’t be reached. Check your connection and try again.' });
-    } else if (error.code === 'concurrency.conflict') {
-      setNotice({
-        message: 'Someone else changed this column in the meantime. Reload to see their change.',
-        onReload: reload,
-      });
     } else if (error.code === 'column.not_found') {
       setNotice({ message: 'This column has been deleted in the meantime.', onReload: reload });
     } else {
       setNotice({ message: error.message });
     }
   };
+
+  /**
+   * Renames or recolors a column, sent with the version of `column`, the column as the user saw it.
+   * A conflict lists the other change; Overwrite sends the same edit with the version it has now.
+   */
+  const editColumn = (column: BoardColumn, edit: Omit<ColumnChanges, 'version'>) =>
+    updateColumn
+      .mutateAsync({ columnId: column.id, changes: { ...edit, version: column.version } })
+      .then(
+        () => undefined,
+        (error: unknown) => {
+          const current = conflictOf(error) as BoardColumn | undefined;
+          if (current === undefined) {
+            throw error;
+          }
+          setNotice({
+            conflict: {
+              subject: `the column “${column.name}”`,
+              changes: columnConflictChanges(column, current),
+              onReload: reload,
+              onOverwrite: () => {
+                setNotice(undefined);
+                void editColumn({ ...column, version: current.version }, edit).catch(report);
+              },
+            },
+          });
+          return undefined;
+        },
+      );
 
   /** Moves a column next to another; it shows at once and is rolled back if refused (§8.5). */
   const moveColumnTo = (
@@ -222,10 +247,7 @@ export function BoardPage({
           onRename: async (column, name) => {
             setNotice(undefined);
             try {
-              await updateColumn.mutateAsync({
-                columnId: column.id,
-                changes: { name, version: column.version },
-              });
+              await editColumn(column, { name });
               return undefined;
             } catch (error) {
               // A name that is taken or invalid is explained at the field, which stays open.
@@ -241,10 +263,7 @@ export function BoardPage({
           },
           onRecolor: (column, color) => {
             setNotice(undefined);
-            updateColumn.mutate(
-              { columnId: column.id, changes: { color, version: column.version } },
-              { onError: report },
-            );
+            void editColumn(column, { color }).catch(report);
           },
           onMove: (column, direction) => {
             const open = board.columns.filter((other) => !other.isDone);
@@ -394,4 +413,16 @@ function useMinuteClock(): Date {
     };
   }, []);
   return now;
+}
+
+/** The column's fields that someone else changed since the user saw it (requirements §9.1). */
+function columnConflictChanges(seen: BoardColumn, current: BoardColumn): ConflictChange[] {
+  const changes: ConflictChange[] = [];
+  if (current.name !== seen.name) {
+    changes.push({ label: 'Name', value: <bdi>{current.name}</bdi> });
+  }
+  if (current.color !== seen.color) {
+    changes.push({ label: 'Color', value: <ConflictColor color={current.color} /> });
+  }
+  return changes;
 }

@@ -7,7 +7,7 @@ import { accents, palettes, priorities, priorityNames, type Palette } from './to
  * WCAG AA contrast in both themes (requirements §13.1, architecture: Design tokens and themes):
  * at least 4.5:1 for every text color on the backgrounds it appears on, and 3:1 for the borders
  * of controls, the focus ring and icons that carry meaning on their own, such as the priority
- * bars on every background a card or the task dialog puts them on.
+ * bars on every background a card, the task dialog or its conflict notice puts them on.
  */
 const textPairs: [foreground: keyof Palette, background: keyof Palette][] = [
   ['text', 'background'],
@@ -27,6 +27,8 @@ const textPairs: [foreground: keyof Palette, background: keyof Palette][] = [
   ['success', 'surface'],
   ['danger', 'surface'],
   ['text', 'dangerSurface'],
+  // The labels and the hint of the conflict notice.
+  ['textMuted', 'dangerSurface'],
 ];
 
 const interfacePairs: [foreground: keyof Palette, background: keyof Palette][] = [
@@ -49,7 +51,7 @@ describe.each(Object.entries(palettes))('the %s theme', (theme, palette) => {
   const priority = priorities[theme as keyof typeof priorities];
   it.each(
     priorityNames.flatMap((level) =>
-      (['background', 'surface', 'primarySoft'] as const).map(
+      (['background', 'surface', 'primarySoft', 'dangerSurface'] as const).map(
         (background) => [level, background] as const,
       ),
     ),

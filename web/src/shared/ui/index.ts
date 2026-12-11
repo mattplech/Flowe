@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-export { accentClass, accentFor, accentNames, type AccentName } from './accent';
+export { accentClass, accentFor, accentLabel, accentNames, type AccentName } from './accent';
 export { ActionMenu, type Action } from './ActionMenu';
 export { Alert } from './Alert';
 export { Avatar, AvatarStack, fileUrl, type AvatarUser } from './Avatar';
 export { Button, type ButtonProps } from './Button';
+export { ConflictColor, ConflictNotice, type ConflictChange } from './ConflictNotice';
 export { ColorPicker } from './ColorPicker';
 export { ComboBoxField, type ComboBoxOption } from './ComboBoxField';
 export { DateTimeField, type DateTimeFieldProps } from './DateTimeField';

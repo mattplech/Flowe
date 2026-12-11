@@ -1,0 +1,76 @@
+/* SPDX-License-Identifier: AGPL-3.0-or-later */
+
+.conflict {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.message,
+.hint {
+  margin: 0;
+}
+
+.hint {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-small);
+}
+
+.changes {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  margin: 0;
+}
+
+.change {
+  display: grid;
+  grid-template-columns: minmax(5rem, auto) minmax(0, 1fr);
+  gap: var(--space-3);
+  align-items: baseline;
+}
+
+.label {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-small);
+}
+
+.value {
+  min-width: 0;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.color {
+  display: inline-flex;
+  gap: var(--space-2);
+  align-items: center;
+}
+
+.dot {
+  flex: none;
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: var(--radius-round);
+  background: var(--accent-strong);
+}
+
+.summary {
+  cursor: pointer;
+}
+
+.detailsBody {
+  max-height: 12rem;
+  margin-top: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  overflow-y: auto;
+  border-radius: var(--radius-chip);
+  background: var(--color-surface);
+}
+
+.buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}

@@ -7,6 +7,7 @@ import {
   Alert,
   Button,
   ColorPicker,
+  ConflictNotice,
   IconButton,
   PencilIcon,
   PlusIcon,
@@ -14,6 +15,7 @@ import {
   TextField,
   TrashIcon,
   type AccentName,
+  type ConflictChange,
 } from '../../shared/ui';
 import styles from './TagEditor.module.css';
 
@@ -28,11 +30,19 @@ export interface TagEditorValues {
   color: AccentName;
 }
 
-/** Why a save failed: a message, about the name when it is the name's fault, and Reload for a conflict. */
+/** Why a save failed: a message, about the name when it is the name's fault, or a conflict. */
 export interface TagEditorError {
   message: string;
   isAboutName?: boolean;
-  onReload?: () => void;
+  /**
+   * Someone else changed the tag since the user started editing it: their changes, and the choice
+   * between Reload, which drops the edit, and Overwrite, which saves it over theirs (§9.1).
+   */
+  conflict?: {
+    changes: readonly ConflictChange[];
+    onReload: () => void;
+    onOverwrite: () => Promise<TagEditorError | undefined>;
+  };
 }
 
 const nameLimits = limits.NewTag.name;
@@ -44,9 +54,10 @@ const nameLimits = limits.NewTag.name;
  * with Cancel and Save, and the button below the list adds a tag the same way. It is no form of its
  * own, so it can sit inside one, such as the create-project dialog's: Enter in the name saves.
  *
- * Saving waits for `onSave`, which says why it failed, if it did.
+ * Saving waits for `onSave`, which gets the tag as it was when editing started, even if the list
+ * has changed since, and says why it failed, if it did.
  */
-export function TagEditor({
+export function TagEditor<T extends EditableTag>({
   label,
   tags,
   addLabel,
@@ -58,7 +69,7 @@ export function TagEditor({
 }: {
   /** What the list is, for screen readers, such as "Project tags". */
   label: string;
-  tags: readonly EditableTag[];
+  tags: readonly T[];
   /** The button that adds a tag, such as "New project tag". */
   addLabel: string;
   /** The most tags allowed, when the list knows it; otherwise the server refuses one too many. */
@@ -68,27 +79,23 @@ export function TagEditor({
   /** The color a new tag starts with. */
   defaultColor: AccentName;
   /** Creates a tag, without `tag`, or changes one; resolves with why it failed, if it did. */
-  onSave: (values: TagEditorValues, tag?: EditableTag) => Promise<TagEditorError | undefined>;
-  onDelete: (tag: EditableTag) => void;
+  onSave: (values: TagEditorValues, tag?: T) => Promise<TagEditorError | undefined>;
+  onDelete: (tag: T) => void;
 }) {
   // The tag being edited, or 'new' while one is added.
   const [editing, setEditing] = useState<string>();
 
-  const editor = (tag?: EditableTag) => (
+  const close = () => {
+    setEditing(undefined);
+  };
+  const editor = (tag?: T) => (
     <TagForm
       key={tag?.id ?? 'new'}
       tag={tag}
       defaultColor={defaultColor}
-      onCancel={() => {
-        setEditing(undefined);
-      }}
-      onSave={async (values) => {
-        const error = await onSave(values, tag);
-        if (error === undefined) {
-          setEditing(undefined);
-        }
-        return error;
-      }}
+      onCancel={close}
+      onSave={onSave}
+      onSaved={close}
     />
   );
 
@@ -150,17 +157,21 @@ export function TagEditor({
 }
 
 /** The name and color of a tag being added or edited, with Cancel and Save. */
-function TagForm({
-  tag,
+function TagForm<T extends EditableTag>({
+  tag: shown,
   defaultColor,
   onCancel,
   onSave,
+  onSaved,
 }: {
-  tag: EditableTag | undefined;
+  tag: T | undefined;
   defaultColor: AccentName;
   onCancel: () => void;
-  onSave: (values: TagEditorValues) => Promise<TagEditorError | undefined>;
+  onSave: (values: TagEditorValues, tag?: T) => Promise<TagEditorError | undefined>;
+  onSaved: () => void;
 }) {
+  // The tag as it was when editing started, whose version the edit is saved with (§9.1).
+  const [tag] = useState(shown);
   const [values, setValues] = useState<TagEditorValues>({
     name: tag?.name ?? '',
     color: tag?.color ?? defaultColor,
@@ -170,6 +181,20 @@ function TagForm({
   const name = values.name.trim();
   const unchanged = tag?.name === name && tag.color === values.color;
 
+  /** Waits for a save: the form closes when it went through, and says why when it didn't. */
+  const settle = (saving: Promise<TagEditorError | undefined>) => {
+    setSaving(true);
+    setError(undefined);
+    void saving.then((failure) => {
+      setSaving(false);
+      if (failure === undefined) {
+        onSaved();
+      } else {
+        setError({ ...failure, name: values.name });
+      }
+    });
+  };
+
   const save = () => {
     if (name === '' || isSaving) {
       return;
@@ -178,14 +203,7 @@ function TagForm({
       onCancel();
       return;
     }
-    setSaving(true);
-    setError(undefined);
-    void onSave({ name, color: values.color }).then((failure) => {
-      setSaving(false);
-      if (failure !== undefined) {
-        setError({ ...failure, name: values.name });
-      }
-    });
+    settle(onSave({ name, color: values.color }, tag));
   };
 
   return (
@@ -227,25 +245,24 @@ function TagForm({
           setValues({ ...values, color });
         }}
       />
-      {error !== undefined && error.isAboutName !== true && (
-        <Alert>
-          {error.message}
-          {error.onReload !== undefined && (
-            <>
-              {' '}
-              <Button
-                variant="quiet"
-                onPress={() => {
-                  // Someone else's change replaces the edit, which is dropped (requirements §9.1).
-                  error.onReload?.();
-                  onCancel();
-                }}
-              >
-                Reload
-              </Button>
-            </>
-          )}
-        </Alert>
+      {error?.conflict !== undefined ? (
+        <ConflictNotice
+          subject="this tag"
+          changes={error.conflict.changes}
+          isPending={isSaving}
+          onReload={() => {
+            // Someone else's change replaces the edit, which is dropped (requirements §9.1).
+            error.conflict?.onReload();
+            onCancel();
+          }}
+          onOverwrite={() => {
+            if (error.conflict !== undefined) {
+              settle(error.conflict.onOverwrite());
+            }
+          }}
+        />
+      ) : (
+        error !== undefined && error.isAboutName !== true && <Alert>{error.message}</Alert>
       )}
       <div className={clsx(styles.buttons)}>
         <Button variant="secondary" onPress={onCancel}>

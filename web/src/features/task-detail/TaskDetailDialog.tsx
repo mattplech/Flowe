@@ -4,7 +4,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useBlocker } from '@tanstack/react-router';
 import clsx from 'clsx';
 import { useState } from 'react';
-import { ApiError, fieldErrorsOf } from '../../shared/api';
+import { ApiError, conflictOf, fieldErrorsOf } from '../../shared/api';
 import {
   formatDateTime,
   scheduleRemoval,
@@ -18,6 +18,7 @@ import {
   Alert,
   Button,
   CloseIcon,
+  ConflictNotice,
   Dialog,
   DialogButtons,
   DueDate,
@@ -47,6 +48,7 @@ import {
 } from './api';
 import { AssigneesField } from './AssigneesField';
 import { ColumnLabel, type TaskColumn } from './ColumnLabel';
+import { taskConflictChanges } from './conflicts';
 import { DiscardChangesDialog } from './DiscardChangesDialog';
 import styles from './TaskDialog.module.css';
 import { TaskDialogFrame } from './TaskDialogFrame';
@@ -86,6 +88,10 @@ export interface TaskDetailDialogProps {
  * a form saved with one "Save". Leaving with unsaved changes, by any way the address can change,
  * asks first. Controls the user's permissions don't allow are hidden.
  *
+ * Saving a task someone else changed since the form opened is refused; the form stays, and a
+ * notice lists their changes and offers Reload, which drops the user's, or Overwrite, which sends
+ * them again with the version the task has now (requirements §9.1).
+ *
  * Assignees and tags change in place in both modes, each change saved at once. A removal waits for
  * its "Undo" popup to run out before it is sent, and the item is hidden meanwhile (ADR 0041).
  */
@@ -122,7 +128,7 @@ export function TaskDetailDialog(props: TaskDetailDialogProps) {
   );
 }
 
-type Notice = { message: string; onReload?: () => void } | undefined;
+type Notice = { message: string } | undefined;
 
 function LoadedTaskDialog({
   task,
@@ -146,6 +152,8 @@ function LoadedTaskDialog({
   const regional = useRegionalSettings();
   const isPhone = useMediaQuery(phoneQuery);
   const [editing, setEditing] = useState<{ values: TaskFormValues; base: TaskDetail }>();
+  // The task as someone else left it, after a save was refused because of their change.
+  const [conflict, setConflict] = useState<TaskDetail>();
   const [deleting, setDeleting] = useState(false);
   const [notice, setNotice] = useState<Notice>();
   const update = useUpdateTask();
@@ -169,11 +177,13 @@ function LoadedTaskDialog({
   const startEditing = () => {
     update.reset();
     setNotice(undefined);
+    setConflict(undefined);
     setEditing({ values: valuesOf(task), base: task });
   };
 
   const stopEditing = () => {
     update.reset();
+    setConflict(undefined);
     setEditing(undefined);
   };
 
@@ -186,7 +196,11 @@ function LoadedTaskDialog({
     }
   };
 
-  const save = () => {
+  /**
+   * Sends the fields the user changed since the form opened. Overwrite sends them with the version
+   * of the task as someone else left it, so the fields the user didn't change keep that change.
+   */
+  const save = (version?: number) => {
     if (editing === undefined) {
       return;
     }
@@ -196,7 +210,7 @@ function LoadedTaskDialog({
       stopEditing();
       return;
     }
-    const changes: TaskChanges = { version: editing.base.version };
+    const changes: TaskChanges = { version: version ?? editing.base.version };
     if (after.title !== before.title) changes.title = after.title;
     if (after.description !== before.description) changes.description = after.description;
     if (after.priority !== before.priority) changes.priority = after.priority;
@@ -206,19 +220,20 @@ function LoadedTaskDialog({
       { taskKey: task.key, changes },
       {
         onSuccess: (saved) => {
+          setConflict(undefined);
           setEditing(undefined);
           onChanged(saved);
         },
         onError: (error) => {
+          const current = conflictOf(error) as TaskDetail | undefined;
+          if (current !== undefined) {
+            // Unsaved edits are never replaced silently (requirements §9.1): the form stays.
+            setConflict(current);
+            return;
+          }
+          setConflict(undefined);
           if (!(error instanceof ApiError)) {
             setNotice({ message: 'Flowe can’t be reached. Check your connection and try again.' });
-          } else if (error.code === 'concurrency.conflict') {
-            // Unsaved edits are never replaced silently (requirements §9.1): the form stays.
-            setNotice({
-              message:
-                'Someone else changed this task in the meantime. Reload to see their change; yours will be lost.',
-              onReload: () => void reloadAfterConflict(),
-            });
           } else if (error.code === 'task.not_found') {
             setNotice({ message: 'This task has been deleted in the meantime.' });
           } else if (error.code !== 'validation.failed') {
@@ -436,17 +451,26 @@ function LoadedTaskDialog({
         onDismiss={onClose}
         header={header}
         notice={
-          notice !== undefined && (
+          editing !== undefined && conflict !== undefined ? (
             <div className={clsx(styles.notice)}>
-              <Alert>
-                <span className={clsx(styles.noticeText)}>{notice.message}</span>
-                {notice.onReload !== undefined && (
-                  <Button variant="secondary" onPress={notice.onReload}>
-                    Reload
-                  </Button>
-                )}
-              </Alert>
+              <ConflictNotice
+                subject="this task"
+                changes={taskConflictChanges(editing.base, conflict, now, regional)}
+                isPending={update.isPending}
+                onReload={() => void reloadAfterConflict()}
+                onOverwrite={() => {
+                  save(conflict.version);
+                }}
+              />
             </div>
+          ) : (
+            notice !== undefined && (
+              <div className={clsx(styles.notice)}>
+                <Alert className={clsx(styles.noticeRow)}>
+                  <span className={clsx(styles.noticeText)}>{notice.message}</span>
+                </Alert>
+              </div>
+            )
           )
         }
         footer={
@@ -480,7 +504,9 @@ function LoadedTaskDialog({
               setEditing({ ...editing, values });
             }}
             fieldErrors={fieldErrorsOf(update.error)}
-            onSubmit={save}
+            onSubmit={() => {
+              save();
+            }}
             properties={
               <>
                 {assigneesField}

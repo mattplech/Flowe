@@ -108,7 +108,7 @@ export function ColumnHeader({
       {renaming ? (
         <ColumnNameField
           column={column}
-          onSave={(name) => actions.onRename(column, name)}
+          onSave={(name, opened) => actions.onRename(opened, name)}
           onClose={() => {
             setRenaming(false);
           }}
@@ -309,9 +309,13 @@ function ColumnNameField({
   onClose,
 }: {
   column: BoardColumn;
-  onSave: (name: string) => Promise<string | undefined>;
+  /** Saves the name, as a change of the column as it was when renaming started (requirements §9.1). */
+  onSave: (name: string, opened: BoardColumn) => Promise<string | undefined>;
   onClose: () => void;
 }) {
+  // The column as it was when renaming started: its version makes a change someone else saved
+  // meanwhile a conflict, even if the board has been loaded again since.
+  const [opened] = useState(column);
   const [name, setName] = useState(column.name);
   const [error, setError] = useState<string>();
   const [saving, setSaving] = useState(false);
@@ -329,7 +333,7 @@ function ColumnNameField({
       return;
     }
     const trimmed = name.trim();
-    if (trimmed === column.name) {
+    if (trimmed === opened.name) {
       onClose();
       return;
     }
@@ -338,7 +342,7 @@ function ColumnNameField({
       return;
     }
     setSaving(true);
-    const refusal = await onSave(trimmed);
+    const refusal = await onSave(trimmed, opened);
     setSaving(false);
     if (refusal === undefined) {
       onClose();

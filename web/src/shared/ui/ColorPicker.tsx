@@ -3,7 +3,7 @@
 import clsx from 'clsx';
 import type { ReactNode } from 'react';
 import { Label, RadioButton, RadioField, RadioGroup } from 'react-aria-components';
-import { accentClass, accentNames, type AccentName } from './accent';
+import { accentClass, accentLabel, accentNames, type AccentName } from './accent';
 import styles from './ColorPicker.module.css';
 
 /**
@@ -41,7 +41,7 @@ export function ColorPicker({
             <RadioField
               key={color}
               value={color}
-              aria-label={nameOf(color)}
+              aria-label={accentLabel(color)}
               className={clsx(styles.option)}
             >
               <RadioButton className={clsx(styles.swatch, accentClass(color))} />
@@ -51,8 +51,4 @@ export function ColorPicker({
       </div>
     </RadioGroup>
   );
-}
-
-function nameOf(color: AccentName): string {
-  return color.charAt(0).toUpperCase() + color.slice(1);
 }
