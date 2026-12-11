@@ -1090,7 +1090,9 @@ A project can hold at most 10,000 tasks that aren't archived, including those in
 
 ### 14.7 Documentation
 
-- `README.md`: what Flowe is, screenshots, quick start, configuration, upgrading, HTTPS setup and which volumes to back up.
+- `README.md`: what Flowe is, screenshots, its features, quick start, the demo and the license.
+- `docs/self-hosting.md`: running Flowe for others — configuration, upgrading, HTTPS setup and which volumes to back up.
+- `SECURITY.md`: how to report a vulnerability privately, and which versions receive fixes.
 - `docs/architecture.md` and ADRs, kept current.
 - `CONTRIBUTING.md`: a contributor guide — how to build, test and run the app, the coding conventions, and how changes are proposed and reviewed.
 - `AGENTS.md`: instructions for AI coding agents working on the repository. It points to the contributor guide and the documents in `docs/` rather than repeating them.

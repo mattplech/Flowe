@@ -2,6 +2,7 @@
 
 - **Status:** Accepted (2026-11-22)
 - **Date:** 2026-11-21
+- **Revised:** 2026-12-11 (correction: the instructions for operators moved from the README to [docs/self-hosting.md](../self-hosting.md); the warning about shortening a retention period belongs there)
 - **Related:** requirements §4.2, §6.4, §6.7, §6.9, §10.1, §10.2, §10.3 · architecture: [Persistence](../architecture.md#8-persistence), [Domain events, activity log and audit log](../architecture.md#12-domain-events-activity-log-and-audit-log), [Background jobs](../architecture.md#19-background-jobs), [Resource estimates](../architecture.md#29-resource-estimates) · ADR 0005, ADR 0027
 
 ## Context
@@ -55,5 +56,5 @@ Two problems come with deletion:
 - **Old task history is lost.** A task older than the activity log retention period shows only its recent history. Who moved it to a done column more than a year ago is no longer known, although "Completed at" still is.
 - **Investigations have a deadline.** An incident must be investigated within the audit log retention period.
 - **No user can shorten the logs.** Only the operator can, to a minimum of 30 days. The change is audited and stays visible until it expires too.
-- **No confirmation dialog.** A shorter period takes effect at the next daily cleanup after a restart. The application log states how many entries will be deleted, and the README warns operators that shortening a period permanently deletes the older entries.
+- **No confirmation dialog.** A shorter period takes effect at the next daily cleanup after a restart. The application log states how many entries will be deleted, and [docs/self-hosting.md](../self-hosting.md) warns operators that shortening a period permanently deletes the older entries.
 - **Disk space is reused, not returned.** PostgreSQL reuses the space of deleted rows, so the database levels off rather than shrinking.

@@ -2,6 +2,7 @@
 
 - **Status:** Accepted (2026-11-30)
 - **Date:** 2026-11-30
+- **Revised:** 2026-12-11 (correction: the instructions for operators moved from the README to [docs/self-hosting.md](../self-hosting.md); copying `docker-compose.https.yml` for another subnet is described there)
 - **Related:** requirements §4.2, §14.3 · architecture: [Security](../architecture.md#22-security), [Deployment and operations](../architecture.md#28-deployment-and-operations), [Delivery plan](../architecture.md#31-delivery-plan) · ADR 0018, ADR 0026, ADR 0033
 
 ## Context
@@ -48,7 +49,7 @@ Some building blocks of ASP.NET Core don't fit as they are:
 ## Consequences
 
 - Behind Caddy or another listed proxy, the per-IP limits, the audit log and the request log see each client's own address, and the HTTPS redirect works without looping.
-- Only one HTTPS stack per machine, which ports 80 and 443 already imply. A server where `172.31.250.0/24` is already taken needs a copy of `docker-compose.https.yml` with another subnet. The README explains how.
+- Only one HTTPS stack per machine, which ports 80 and 443 already imply. A server where `172.31.250.0/24` is already taken needs a copy of `docker-compose.https.yml` with another subnet. The self-hosting guide, [docs/self-hosting.md](../self-hosting.md), explains how.
 - Switching an existing installation to HTTPS changes its Compose network, so it is stopped with `docker compose down` first. Its volumes are kept.
 - Operators of other reverse proxies must list them in `FLOWE_TRUSTED_PROXIES`. Until they do, the hourly warning tells them so.
 - `COMPOSE_FILE` separates files with `:`, except on Windows, where it is `;`.

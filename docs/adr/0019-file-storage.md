@@ -4,6 +4,7 @@
 - **Date:** 2026-11-20
 - **Revised:** 2026-12-09 (step 4: images are processed with SkiaSharp instead of ImageSharp, whose later versions need a license key to build; [ADR 0045](0045-images-processed-with-skiasharp.md) records that decision, and the checks on uploads stay as they are)
 - **Revised:** 2026-12-09 (correction: an avatar's address is that of its file, which a new avatar never reuses, so it needs no content hash to be cached for good)
+- **Revised:** 2026-12-11 (correction: the instructions for operators moved from the README to [docs/self-hosting.md](../self-hosting.md); the list of volumes to back up is there)
 - **Related:** requirements §4.2, §5.4, §6.1, §8.8, §8.10, §14.3 · architecture: [File storage](../architecture.md#18-file-storage), [Resource estimates](../architecture.md#29-resource-estimates)
 
 ## Context
@@ -54,7 +55,7 @@ Decoding images is the most memory-hungry thing Flowe does. A 50-megapixel photo
 
 ## Consequences
 
-- The files volume is part of every backup (README).
+- The files volume is part of every backup ([docs/self-hosting.md](../self-hosting.md)).
 - Tests use crafted files: wrong extensions, files that are valid in two formats, huge dimensions, hostile file names.
 - Under heavy upload load, images queue up briefly instead of exhausting memory.
 - A user who reaches the quota must delete attachments, or have the operator raise it. Settings shows the usage.

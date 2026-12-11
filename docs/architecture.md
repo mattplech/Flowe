@@ -151,7 +151,7 @@ Dockerfile  docker-compose.yml  .env.example
 docker-compose.https.yml        optional: Caddy in front, for HTTPS
 docker-compose.dev.yml          development only: publishes the database on 127.0.0.1
 .github/workflows/  .github/dependabot.yml
-README.md  CONTRIBUTING.md  AGENTS.md  CHANGELOG.md  LICENSE
+README.md  SECURITY.md  CONTRIBUTING.md  AGENTS.md  CHANGELOG.md  LICENSE
 ```
 
 ### Dependencies between projects
@@ -1809,12 +1809,12 @@ The image is built by a multi-stage `Dockerfile` (§4.2):
 
 - **Demo stack:** `docker-compose.demo.yml` runs the demo of §4.6 with one command, `docker compose -f docker-compose.demo.yml up --build`. Its services extend those of `docker-compose.yml`, so images and settings are defined once. It is the Compose project `flowe-demo`, sets `FLOWE_DEMO=true`, publishes the app on `127.0.0.1:8090` and the database on `127.0.0.1:5433` (for `dotnet run --launch-profile Demo`), and replaces every volume with `tmpfs`: each start begins empty, and nothing outlives `down` ([ADR 0046](adr/0046-demo-mode-enters-sample-data-through-the-users-operations.md)).
 - **No configuration needed for a first run:** `docker compose up` works without a `.env` file (§2.3). Every variable has a default that suits `http://localhost:8080`, including a development database password. The database isn't reachable from outside the Compose network, the superuser can't sign in over the network at all, and the app refuses to start with the development owner password unless its public URL is a loopback address (see [Startup checks](#startup-checks)).
-- **The app's port is published on `127.0.0.1` only,** by default. `http://localhost:8080` works on the machine itself, and nothing else can reach the app unencrypted. Docker's port publishing bypasses host firewalls such as `ufw`, so binding to the loopback address is the only reliable way to keep the port private. Setups without the Caddy profile that need access from other machines set `FLOWE_HTTP_BIND=0.0.0.0`; the README explains the risk.
+- **The app's port is published on `127.0.0.1` only,** by default. `http://localhost:8080` works on the machine itself, and nothing else can reach the app unencrypted. Docker's port publishing bypasses host firewalls such as `ufw`, so binding to the loopback address is the only reliable way to keep the port private. Setups without the Caddy profile that need access from other machines set `FLOWE_HTTP_BIND=0.0.0.0`; [docs/self-hosting.md](self-hosting.md) explains the risk.
 - **Reverse proxy:** `X-Forwarded-For` and `X-Forwarded-Proto` are believed only from the addresses and networks in `FLOWE_TRUSTED_PROXIES`, empty by default; a chain of listed proxies is followed up to the first sender that isn't listed. `X-Forwarded-Host` is never believed: the public URL decides the host. A proxy that isn't listed is reported in the log (see [Startup checks](#startup-checks)).
 - **HTTPS redirect:** when the public URL is HTTPS, a request that arrived over plain HTTP, directly or through a trusted proxy, is redirected to the same path and query at the public URL with status 308. HSTS then keeps browsers on HTTPS. A password is therefore never typed into a page loaded over HTTP. The one exception is `/health` (see Running below).
 - **Host names:** a request for any host name but the public URL's gets a bare 400, which stops DNS rebinding. The port isn't compared, and `/health` is exempt.
 - **Middleware order:** the forwarded headers come first, so that the request log, the rate limits and the redirect see the real client; the host filter and the HTTPS redirect follow the security headers, so that their answers carry them too ([ADR 0040](adr/0040-transport-protections-behind-a-trusted-proxy.md)).
-- **Passwords are set on first initialization only.** The database container applies `FLOWE_DB_SUPERUSER_PASSWORD` and the owner password when its volume is empty. Changing them later means changing them in PostgreSQL too; the README explains how.
+- **Passwords are set on first initialization only.** The database container applies `FLOWE_DB_SUPERUSER_PASSWORD` and the owner password when its volume is empty. Changing them later means changing them in PostgreSQL too; [docs/self-hosting.md](self-hosting.md) explains how.
 - **Data Protection keys** are written to the keys volume, `/data/keys`, under the fixed application name `Flowe`. The app does this when Microsoft's .NET image reports that it runs in a container (`DOTNET_RUNNING_IN_CONTAINER`); outside a container, as with `dotnet run` and the integration tests, it uses ASP.NET Core's default location in the user profile. The keys are stored unencrypted (see [Known limitations](#known-limitations)), so ASP.NET Core warns "No XML encryptor configured" whenever it creates one: on first start and when a key is rotated, every 90 days.
 - **Three volumes to back up:** database, files and keys. Losing the keys volume makes authenticator secrets and OAuth keys unreadable and forgets every known device. It signs nobody out: sessions are stored in the database, not in cookies protected with Data Protection (see [Authentication](#13-authentication)).
 
@@ -1915,7 +1915,9 @@ A board with 5,000 task summaries uses roughly 10–20 MB of memory in the brows
 
 | Document | For | Contents |
 |---|---|---|
-| `README.md` | Visitors and operators | What Flowe is, screenshots, quick start, configuration, upgrading, HTTPS, backups, license (§14.7) |
+| `README.md` | Visitors | What Flowe is, screenshots, features, quick start, the demo, license (§14.7) |
+| `docs/self-hosting.md` | Operators | Configuration, the database passwords, HTTPS, reverse proxies, backups, upgrading, logs (§14.7) |
+| `SECURITY.md` | Security researchers | Reporting a vulnerability privately; supported versions (§14.7) |
 | `CONTRIBUTING.md` | Contributors | How to build, test and run; coding conventions; how changes are proposed and reviewed (§14.7). Added with the skeleton. |
 | `AGENTS.md` | AI coding agents | Working rules for agents; points to `CONTRIBUTING.md` and `docs/` (§14.7) |
 | `CHANGELOG.md` | Everyone | Every release, using the "Keep a Changelog" format, with Added, Changed, Deprecated, Removed, Fixed and Security sections. Breaking changes are marked. |

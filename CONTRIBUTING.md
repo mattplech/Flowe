@@ -196,7 +196,7 @@ The conventions are described once, in the architecture's [Code quality and conv
 
 **Integration tests fail to start a container.** Docker isn't running, or the current user can't reach it.
 
-**The app stops with "FLOWE_DB_PASSWORD is still the development password".** The public URL isn't a local address, so the published default password isn't accepted (ADR 0033). Set `FLOWE_DB_PASSWORD`; for an existing database, change the owner's password in PostgreSQL too, as the README describes.
+**The app stops with "FLOWE_DB_PASSWORD is still the development password".** The public URL isn't a local address, so the published default password isn't accepted (ADR 0033). Set `FLOWE_DB_PASSWORD`; for an existing database, change the owner's password in PostgreSQL too, as [Database passwords](docs/self-hosting.md#database-passwords) describes.
 
 **The end-to-end setup test fails with "The stack is already set up, but signing in as e2eadmin fails".** The stack was set up with an account other than the one the setup test creates, for example by hand in a browser. The setup test doesn't set up a stack twice, so that account is never created. Run the tests against a new stack: `docker compose down --volumes` deletes the database and all of its data, or a separate `COMPOSE_PROJECT_NAME` leaves the existing stack untouched ([End-to-end tests](#end-to-end-tests)).
 
