@@ -43,7 +43,7 @@ export interface HomeViewProps {
   now: Date;
   /** Without it, "New project" isn't offered. */
   onNewProject?: (() => void) | undefined;
-  /** Without it, stars are disabled and there is no Favorites tab: favorites arrive with a later step. */
+  /** Without it, stars are disabled and there is no Favorites tab. */
   onFavoriteChange?: ((projectId: string, favorite: boolean) => void) | undefined;
   onAcceptInvitation: (invitationId: string) => void;
   onDeclineInvitation: (invitationId: string) => void;

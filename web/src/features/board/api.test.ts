@@ -71,11 +71,13 @@ function board(tasks: BoardTask[]): Board {
       memberCount: 1,
       lastChangedAt: '2026-12-01T09:00:00Z',
       version: 1,
+      favorite: false,
     },
     columns: [column('todo'), column('doing'), column('done', true)],
     tasks,
     members: [],
     permissions: ['view', 'updateTask'],
+    sortModes: {},
   };
 }
 
@@ -100,6 +102,18 @@ describe('showing a move before the server answers', () => {
     expect(moved?.orderKey).toBe('a0V');
     expect(moved?.updatedAt).toBe(now.toISOString());
     expect(after.columns.map((column) => column.taskCount)).toEqual([0, 3, 0]);
+  });
+
+  it('puts a task moved without neighbours at the bottom, as into a sorted column', () => {
+    const before = board([
+      boardTask('1', 'todo', 'a0'),
+      boardTask('2', 'doing', 'a0'),
+      boardTask('3', 'doing', 'a1'),
+    ]);
+
+    const after = withMovedTask(before, { taskId: '1', columnId: 'doing' }, now);
+
+    expect(after.tasks.find((task) => task.id === '1')?.orderKey).toBe('a2');
   });
 
   it('keeps the update time when the task is only reordered within its column', () => {

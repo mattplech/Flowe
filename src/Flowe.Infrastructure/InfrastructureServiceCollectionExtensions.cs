@@ -91,6 +91,8 @@ public static class InfrastructureServiceCollectionExtensions
         services.AddScoped<IMemberReader, MemberReader>();
         services.AddScoped<IColumnRepository, ColumnRepository>();
         services.AddScoped<IBoardReader, BoardReader>();
+        services.AddScoped<IProjectUserStates, ProjectUserStates>();
+        services.AddScoped<IColumnSortModes, ColumnSortModes>();
         services.AddScoped<ITaskRepository, TaskRepository>();
         services.AddScoped<ITaskReader, TaskReader>();
         services.AddScoped<IInviteLinkRepository, InviteLinkRepository>();

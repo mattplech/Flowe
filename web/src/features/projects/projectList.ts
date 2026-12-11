@@ -34,16 +34,40 @@ export function listProjects(
 /**
  * The projects of the navigation menu (requirements §13.2): those whose name or key contains the
  * filter text, like the home page's filter field, with favorites first, each group by name.
+ * `wasFavorite` groups them as they were when the menu opened, so a project starred meanwhile
+ * keeps its place; projects it doesn't know are grouped as they are now.
  */
 export function listMenuProjects(
   projects: readonly ProjectSummary[],
   text: string,
+  wasFavorite: ReadonlyMap<string, boolean> = new Map(),
 ): ProjectSummary[] {
+  const favorite = (project: ProjectSummary) => wasFavorite.get(project.id) ?? project.favorite;
   return projects
     .filter(textMatcher(text))
     .toSorted(
-      (first, second) => Number(second.favorite) - Number(first.favorite) || byName(first, second),
+      (first, second) =>
+        Number(favorite(second)) - Number(favorite(first)) || byName(first, second),
     );
+}
+
+/** How many recently opened projects the home page shows (requirements §13.8). */
+export const recentProjectCount = 4;
+
+/**
+ * The projects under "Pick up where you left off" (requirements §13.8): the four the user opened
+ * most recently, the latest first. Projects never opened aren't among them.
+ */
+export function listRecentProjects(projects: readonly ProjectSummary[]): ProjectSummary[] {
+  return projects
+    .filter((project) => project.lastOpenedAt !== undefined)
+    .toSorted(
+      // Compared as instants: the server writes the user's offset, which changes with summer time.
+      (first, second) =>
+        Date.parse(second.lastOpenedAt ?? '') - Date.parse(first.lastOpenedAt ?? '') ||
+        byName(first, second),
+    )
+    .slice(0, recentProjectCount);
 }
 
 /**

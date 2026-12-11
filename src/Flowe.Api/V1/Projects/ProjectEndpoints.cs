@@ -9,6 +9,8 @@ using Flowe.Application.Projects.CreateProject;
 using Flowe.Application.Projects.DeleteProject;
 using Flowe.Application.Projects.GetProject;
 using Flowe.Application.Projects.ListOwnProjects;
+using Flowe.Application.Projects.RecordProjectOpened;
+using Flowe.Application.Projects.SetFavorite;
 using Flowe.Application.Projects.TransferOwnership;
 using Flowe.Application.Projects.UpdateProject;
 using Microsoft.AspNetCore.Builder;
@@ -58,6 +60,24 @@ internal static class ProjectEndpoints
             .WithDescription("With version, an edit of a project changed since is refused with 409 concurrency.conflict, whose current field holds the project as it is now.")
             .Produces<ProjectDetails>()
             .ProducesErrors(400, 401, 403, 404, 409, 429, 503);
+
+        group.MapPut("/projects/{project}/favorite", AddFavoriteAsync)
+            .WithName("AddFavorite")
+            .WithSummary("Marks the project as one of your favorites, which come first in the navigation menu.")
+            .Produces(StatusCodes.Status204NoContent)
+            .ProducesErrors(401, 403, 404, 409, 429, 503);
+
+        group.MapDelete("/projects/{project}/favorite", RemoveFavoriteAsync)
+            .WithName("RemoveFavorite")
+            .WithSummary("Removes the project from your favorites.")
+            .Produces(StatusCodes.Status204NoContent)
+            .ProducesErrors(401, 403, 404, 409, 429, 503);
+
+        group.MapPost("/projects/{project}/opened", RecordOpenedAsync)
+            .WithName("RecordProjectOpened")
+            .WithSummary("Records that you opened the project's board, for the recent projects of the home page.")
+            .Produces(StatusCodes.Status204NoContent)
+            .ProducesErrors(401, 403, 404, 409, 429, 503);
 
         group.MapPost("/projects/{project}/ownership", TransferOwnershipAsync)
             .WithName("TransferOwnership")
@@ -110,6 +130,30 @@ internal static class ProjectEndpoints
         HttpContext http,
         CancellationToken cancellationToken) =>
         (await handler.HandleAsync(new UpdateProject(project, changes), cancellationToken)).ToHttpResult(http, Results.Ok);
+
+    private static async Task<IResult> AddFavoriteAsync(
+        string project,
+        ICommandHandler<SetFavorite, Unit> handler,
+        HttpContext http,
+        CancellationToken cancellationToken) =>
+        (await handler.HandleAsync(new SetFavorite(project, Favorite: true), cancellationToken))
+            .ToHttpResult(http, _ => Results.NoContent());
+
+    private static async Task<IResult> RemoveFavoriteAsync(
+        string project,
+        ICommandHandler<SetFavorite, Unit> handler,
+        HttpContext http,
+        CancellationToken cancellationToken) =>
+        (await handler.HandleAsync(new SetFavorite(project, Favorite: false), cancellationToken))
+            .ToHttpResult(http, _ => Results.NoContent());
+
+    private static async Task<IResult> RecordOpenedAsync(
+        string project,
+        ICommandHandler<RecordProjectOpened, Unit> handler,
+        HttpContext http,
+        CancellationToken cancellationToken) =>
+        (await handler.HandleAsync(new RecordProjectOpened(project), cancellationToken))
+            .ToHttpResult(http, _ => Results.NoContent());
 
     private static async Task<IResult> TransferOwnershipAsync(
         string project,

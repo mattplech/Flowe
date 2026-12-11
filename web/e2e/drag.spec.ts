@@ -3,12 +3,18 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { collectConsoleErrors } from './consoleErrors';
 import { signIn, superAdmin } from './superAdmin';
+import { registerUser, signInAs } from './users';
 
-/** Creates a project through the dialog, which opens its board. */
+/** Signs in as the Super Admin and creates a project through the dialog, which opens its board. */
 async function createProject(page: Page, name: string) {
   await page.goto('/sign-in');
   await signIn(page);
   await page.getByRole('heading', { name: `Welcome back, ${superAdmin.displayName}.` }).waitFor();
+  await newProject(page, name);
+}
+
+/** Creates a project through the dialog on the home page, which opens its board. */
+async function newProject(page: Page, name: string) {
   await page.getByRole('button', { name: 'New project' }).click();
   const dialog = page.getByRole('dialog', { name: 'New project' });
   await dialog.getByRole('textbox', { name: 'Name' }).fill(name);
@@ -169,13 +175,14 @@ test('a column is dragged by its header', async ({ page }, testInfo) => {
   const headings = page.getByRole('heading', { level: 2 });
   await expect(headings).toHaveText(['To Do', 'In Progress', 'Done']);
 
-  // Grabbed beside the column menu, on the header's free space; its controls don't start drags.
+  // Grabbed beside the sort button and the column menu, on the header's free space; its
+  // controls don't start drags.
   const toDo = await column(page, 'To Do').boundingBox();
   await drag(
     page,
     column(page, 'In Progress').locator('header'),
     { x: (toDo?.x ?? 0) + 16, y: (toDo?.y ?? 0) + 16 },
-    56,
+    96,
   );
 
   await expect(headings).toHaveText(['In Progress', 'To Do', 'Done']);
@@ -183,11 +190,18 @@ test('a column is dragged by its header', async ({ page }, testInfo) => {
   await expect(headings).toHaveText(['In Progress', 'To Do', 'Done']);
 });
 
-test('fifty quick moves in a row stay within the rate limits', async ({ page }, testInfo) => {
+test('fifty quick moves in a row stay within the rate limits', async ({
+  browser,
+  baseURL,
+}, testInfo) => {
   test.skip(testInfo.project.name !== 'chromium', 'One browser is enough to check the limits.');
   // Fifty drags, each waiting for its answer.
   test.setTimeout(120_000);
-  await createProject(page, `Quick ${testInfo.project.name} ${String(Date.now())}`);
+  // A user of its own: limits count per user, and the other tests' requests, all made as the
+  // Super Admin they share, would otherwise count against this one's.
+  const user = await registerUser(browser, baseURL ?? '', 'quick');
+  const page = await signInAs(browser, baseURL ?? '', user);
+  await newProject(page, `Quick ${testInfo.project.name} ${String(Date.now())}`);
   await createTasks(page, 'Bottom', 'Top');
 
   // The architecture's calibration: fast dragging stays well within the per-user write limit.

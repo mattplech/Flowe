@@ -14,7 +14,7 @@ import {
   SearchField,
   StarIcon,
 } from '../../shared/ui';
-import { projectsQuery } from './api';
+import { projectsQuery, useSetFavorite } from './api';
 import {
   ownInvitationsQuery,
   roleLabels,
@@ -47,8 +47,9 @@ export interface NavigationMenuProps {
  * and focus returns to the menu button when it was in the panel.
  *
  * Pending project invitations come first, with Accept and Decline (requirements §7.4); an accepted
- * project joins the list below at once. Favorites arrive with the full board (step 5) and "My
- * tasks" with step 10 (§13.4); until then the stars are disabled and "My tasks" is hidden.
+ * project joins the list below at once. Each project's star marks it as a favorite; the list
+ * keeps its order until the menu opens again, so a starred project doesn't jump away from the
+ * pointer. "My tasks" arrives with step 10 (§13.4); until then it is hidden.
  */
 export function NavigationMenu({ id, isOpen, onClose, menuButtonRef }: NavigationMenuProps) {
   const panelRef = useRef<HTMLElement>(null);
@@ -126,7 +127,7 @@ export function NavigationMenu({ id, isOpen, onClose, menuButtonRef }: Navigatio
         </div>
         <div className={styles.scrollArea}>
           <MenuInvitations text={text} />
-          <MenuProjects text={text} onChoose={close} />
+          <MenuProjects text={text} isOpen={isOpen} onChoose={close} />
         </div>
         <div className={styles.footer}>
           <Button
@@ -224,11 +225,38 @@ function MenuInvitationRow({ invitation }: { invitation: OwnInvitation }) {
 }
 
 /** The "Projects" group: its heading with the number shown, and the projects or why there are none. */
-function MenuProjects({ text, onChoose }: { text: string; onChoose: () => void }) {
+function MenuProjects({
+  text,
+  isOpen,
+  onChoose,
+}: {
+  text: string;
+  isOpen: boolean;
+  onChoose: () => void;
+}) {
   const headingId = useId();
   const query = useQuery(projectsQuery);
+  const setFavorite = useSetFavorite();
+
+  // The favorites as the menu opened, or as they loaded after: starring a project doesn't move
+  // it from under the pointer. The next opening sorts it among the favorites.
+  const [opened, setOpened] = useState<{
+    isOpen: boolean;
+    favorites: ReadonlyMap<string, boolean> | undefined;
+  }>({ isOpen: false, favorites: undefined });
+  if (opened.isOpen !== isOpen || (opened.favorites === undefined && query.data !== undefined)) {
+    setOpened({
+      isOpen,
+      favorites:
+        query.data === undefined
+          ? undefined
+          : new Map(query.data.map((project) => [project.id, project.favorite])),
+    });
+  }
   const projects =
-    query.data === undefined ? undefined : listMenuProjects(query.data.map(toProjectSummary), text);
+    query.data === undefined
+      ? undefined
+      : listMenuProjects(query.data.map(toProjectSummary), text, opened.favorites ?? new Map());
 
   return (
     <section aria-labelledby={headingId} className={styles.group}>
@@ -245,7 +273,14 @@ function MenuProjects({ text, onChoose }: { text: string; onChoose: () => void }
       ) : projects === undefined ? null : projects.length > 0 ? (
         <ul className={styles.list}>
           {projects.map((project) => (
-            <MenuProjectRow key={project.id} project={project} onChoose={onChoose} />
+            <MenuProjectRow
+              key={project.id}
+              project={project}
+              onChoose={onChoose}
+              onFavoriteChange={(favorite) => {
+                setFavorite(project.key, favorite);
+              }}
+            />
           ))}
         </ul>
       ) : text.trim() === '' && query.data?.length === 0 ? (
@@ -266,7 +301,15 @@ function MenuProjects({ text, onChoose }: { text: string; onChoose: () => void }
  * A project of the menu: its icon, name and key, leading to its board, and the favorite star. The
  * project open on the board is the link's current page.
  */
-function MenuProjectRow({ project, onChoose }: { project: ProjectSummary; onChoose: () => void }) {
+function MenuProjectRow({
+  project,
+  onChoose,
+  onFavoriteChange,
+}: {
+  project: ProjectSummary;
+  onChoose: () => void;
+  onFavoriteChange: (favorite: boolean) => void;
+}) {
   return (
     <li className={styles.row}>
       <span className={clsx(styles.icon, accentClass(project.color))}>
@@ -280,7 +323,7 @@ function MenuProjectRow({ project, onChoose }: { project: ProjectSummary; onChoo
       <IconToggleButton
         aria-label={`Favorite ${project.name}`}
         isSelected={project.favorite}
-        isDisabled
+        onChange={onFavoriteChange}
         className={styles.star}
       >
         <StarIcon size={18} fill={project.favorite ? 'currentColor' : 'none'} />

@@ -12,8 +12,7 @@ import { count, editedAgo } from './text';
  * A project on the home page (requirements §13.8): its identity, owner and number of tasks, its
  * tags, when it was last edited and who is viewing it. The card opens the project's board; the
  * star marks it as a favorite, and the options button opens the project's options menu: Project
- * details, Project settings and Leave project, each for those who may use it. Favorites arrive with
- * a later step, so the star is disabled until then.
+ * details, Project settings and Leave project, each for those who may use it.
  */
 export function ProjectCard({
   project,

@@ -4,7 +4,7 @@ Everything the Flowe web app does is also available through a REST API, for scri
 
 The reference for every endpoint is the OpenAPI document. A running Flowe serves it at `/api/v1/openapi.json` to signed-in users, and the repository keeps it in [web/openapi/flowe-v1.json](../web/openapi/flowe-v1.json).
 
-> **Status.** Flowe is in development. The API so far covers first-run setup and signing in, projects and their settings, boards, columns, tasks and members, which the web app uses. Personal access tokens for scripts and the MCP server arrive in later releases; this guide grows with them.
+> **Status.** Flowe is in development. The API so far covers first-run setup and signing in, projects and their settings, boards, columns, tasks, members and personal settings such as favorites and sort modes, which the web app uses. Personal access tokens for scripts and the MCP server arrive in later releases; this guide grows with them.
 
 ## Contents
 
@@ -79,6 +79,8 @@ A project you can't see answers 404, like one that doesn't exist, so the API nev
 **Edits and conflicts.** A response contains each object's `version`. Send it back with an edit, such as renaming a column, and the edit is refused with 409 `concurrency.conflict` if someone else changed the object since; the response's `current` field holds the object as it is now, so you can compare and try again. Without `version`, the last edit wins. Moves never conflict.
 
 **Moves.** Tasks and columns are moved by naming their new neighbours, never an index: `POST /api/v1/tasks/{task}/move` with `{ "columnId": …, "after": …, "before": … }` puts a task right after the task `after` if that task is in the column, otherwise right before `before` if it is, otherwise at the bottom of the column. The column may be the task's own. A neighbour that has moved away meanwhile is simply ignored, so a move never fails because someone else moved a card. Moving a task into the done column sets its `completedAt`, and moving it out clears it. Columns move the same way, with `POST /api/v1/projects/{project}/columns/{columnId}/move`.
+
+**Personal settings.** Some settings are yours alone and change nothing for other members. `PUT` and `DELETE /api/v1/projects/{project}/favorite` star and unstar a project; project summaries say whether it is a `favorite`. `PUT /api/v1/projects/{project}/columns/{columnId}/sort-mode` with `{ "mode": "dueDate" }` sets how you see a column's tasks; the board lists your `sortModes` by column ID, leaving out columns in the manual order (`"manual"`). The board still returns tasks in manual order, so a client that shows them sorted sorts them itself, falling back to the manual order on ties; a task moved into a sorted column is best sent without neighbours, which puts it at the bottom of the manual order. `POST /api/v1/projects/{project}/opened` records that you opened a project, which project summaries give as `lastOpenedAt`; the web app's recent projects come from it.
 
 **Partial updates.** `PATCH` changes only the fields you send. A field that may be empty is cleared with `null`, such as a task's `dueAt`; for fields that can't be cleared, such as a task's `title`, `null` is the same as leaving the field out.
 

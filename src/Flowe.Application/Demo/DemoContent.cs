@@ -173,6 +173,17 @@ internal static class DemoContent
                 new(Done, "Sign the lease", Priority.Critical, Assignees: [Oliver]),
             ]),
     ];
+
+    /// <summary>Favorites, recently opened projects and a sorted column, for the home page and the board.</summary>
+    public static IReadOnlyList<DemoPersonalSettings> PersonalSettings { get; } =
+    [
+        new(
+            John,
+            Favorites: ["WEB", "LAUNCH"],
+            Opened: ["LAUNCH", "APP", "WEB"],
+            SortModes: [new("WEB", InProgress, SortMode.DueDate)]),
+        new(Priya, Favorites: ["LAUNCH"], Opened: ["WEB", "APP", "LAUNCH"], SortModes: []),
+    ];
 }
 
 /// <summary>A sample project, created by its Owner.</summary>
@@ -195,6 +206,24 @@ internal sealed record DemoProject(
     IReadOnlyList<DemoMember> Invitations,
     IReadOnlyList<DemoColumn> AddedColumns,
     IReadOnlyList<DemoTask> Tasks);
+
+/// <summary>
+/// What one account has made its own (requirements §8.4, §13.8): the projects it starred, the
+/// boards it opened, oldest first, so the last one heads "Pick up where you left off", and its sort
+/// modes.
+/// </summary>
+/// <param name="Account">Whose settings these are; a member of every project they name.</param>
+/// <param name="Favorites">The keys of the projects it starred.</param>
+/// <param name="Opened">The keys of the projects whose boards it opened, the most recent last.</param>
+/// <param name="SortModes">Its columns not in manual order.</param>
+internal sealed record DemoPersonalSettings(
+    DemoAccount Account,
+    IReadOnlyList<string> Favorites,
+    IReadOnlyList<string> Opened,
+    IReadOnlyList<DemoSortMode> SortModes);
+
+/// <summary>A column, by its project's key and its name, and how an account sorts it.</summary>
+internal sealed record DemoSortMode(string ProjectKey, string Column, SortMode Mode);
 
 internal sealed record DemoMember(DemoAccount Account, RoleName Role);
 

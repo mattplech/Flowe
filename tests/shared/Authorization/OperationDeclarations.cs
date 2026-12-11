@@ -9,6 +9,7 @@ using Flowe.Application.Boards.GetBoard;
 using Flowe.Application.Columns.CreateColumn;
 using Flowe.Application.Columns.DeleteColumn;
 using Flowe.Application.Columns.MoveColumn;
+using Flowe.Application.Columns.SetSortMode;
 using Flowe.Application.Columns.UpdateColumn;
 using Flowe.Application.Common.Authorization;
 using Flowe.Application.Files.DeleteOrphanedFiles;
@@ -37,6 +38,8 @@ using Flowe.Application.Projects.CreateProject;
 using Flowe.Application.Projects.DeleteProject;
 using Flowe.Application.Projects.GetProject;
 using Flowe.Application.Projects.ListOwnProjects;
+using Flowe.Application.Projects.RecordProjectOpened;
+using Flowe.Application.Projects.SetFavorite;
 using Flowe.Application.Projects.TransferOwnership;
 using Flowe.Application.Projects.UpdateProject;
 using Flowe.Application.Registration.CheckInviteLink;
@@ -77,6 +80,11 @@ internal static class OperationDeclarations
         new(typeof(UpdatePreferences), AuthorizationKind.User, OperationCategory.PersonalSettings, IsCommand: true, DuringSetup: false, Permission: null),
         new(typeof(UploadAvatar), AuthorizationKind.User, OperationCategory.PersonalSettings, IsCommand: true, DuringSetup: false, Permission: null),
         new(typeof(RemoveAvatar), AuthorizationKind.User, OperationCategory.PersonalSettings, IsCommand: true, DuringSetup: false, Permission: null),
+
+        // Personal settings about a project: every member may change their own (requirements §8.4, §13.8).
+        new(typeof(SetFavorite), AuthorizationKind.Project, OperationCategory.PersonalSettings, IsCommand: true, DuringSetup: false, Permission: ProjectPermission.View),
+        new(typeof(RecordProjectOpened), AuthorizationKind.Project, OperationCategory.PersonalSettings, IsCommand: true, DuringSetup: false, Permission: ProjectPermission.View),
+        new(typeof(SetSortMode), AuthorizationKind.Project, OperationCategory.PersonalSettings, IsCommand: true, DuringSetup: false, Permission: ProjectPermission.View),
         new(typeof(GetFile), AuthorizationKind.User, OperationCategory.ProjectWork, IsCommand: false, DuringSetup: false, Permission: null),
         new(typeof(ListOwnProjects), AuthorizationKind.User, OperationCategory.ProjectWork, IsCommand: false, DuringSetup: false, Permission: null),
         new(typeof(CreateProject), AuthorizationKind.User, OperationCategory.ProjectWork, IsCommand: true, DuringSetup: false, Permission: null),

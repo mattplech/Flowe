@@ -795,6 +795,31 @@ namespace Flowe.Infrastructure.Persistence.Migrations
                     b.ToTable("accounts", (string)null);
                 });
 
+            modelBuilder.Entity("Flowe.Infrastructure.Persistence.ColumnSortPreference", b =>
+                {
+                    b.Property<Guid>("ColumnId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("column_id");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_id");
+
+                    b.Property<string>("Mode")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("mode");
+
+                    b.HasKey("ColumnId", "UserId")
+                        .HasName("pk_column_sort_modes");
+
+                    b.HasIndex("UserId")
+                        .HasDatabaseName("ix_column_sort_modes_user_id");
+
+                    b.ToTable("column_sort_modes", (string)null);
+                });
+
             modelBuilder.Entity("Flowe.Infrastructure.Persistence.ProjectKeyClaim", b =>
                 {
                     b.Property<string>("Key")
@@ -853,6 +878,33 @@ namespace Flowe.Infrastructure.Persistence.Migrations
                         .HasName("pk_project_task_counters");
 
                     b.ToTable("project_task_counters", (string)null);
+                });
+
+            modelBuilder.Entity("Flowe.Infrastructure.Persistence.ProjectUserState", b =>
+                {
+                    b.Property<Guid>("ProjectId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("project_id");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_id");
+
+                    b.Property<bool>("Favorite")
+                        .HasColumnType("boolean")
+                        .HasColumnName("favorite");
+
+                    b.Property<DateTimeOffset?>("LastOpenedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("last_opened_at");
+
+                    b.HasKey("ProjectId", "UserId")
+                        .HasName("pk_project_user_states");
+
+                    b.HasIndex("UserId")
+                        .HasDatabaseName("ix_project_user_states_user_id");
+
+                    b.ToTable("project_user_states", (string)null);
                 });
 
             modelBuilder.Entity("Flowe.Infrastructure.Persistence.UsernameClaim", b =>
@@ -1127,6 +1179,23 @@ namespace Flowe.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_accounts_users_id");
+                });
+
+            modelBuilder.Entity("Flowe.Infrastructure.Persistence.ColumnSortPreference", b =>
+                {
+                    b.HasOne("Flowe.Domain.Columns.Column", null)
+                        .WithMany()
+                        .HasForeignKey("ColumnId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_column_sort_modes_columns_column_id");
+
+                    b.HasOne("Flowe.Domain.Users.User", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_column_sort_modes_users_user_id");
                 });
 
             modelBuilder.Entity("Flowe.Infrastructure.Persistence.ProjectKeyClaim", b =>

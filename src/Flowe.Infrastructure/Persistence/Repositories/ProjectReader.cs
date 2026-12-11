@@ -87,7 +87,12 @@ internal sealed class ProjectReader(FloweDbContext db, UnitOfWork unitOfWork) : 
             user.DisplayName,
             db.Tasks.Count(task => task.ProjectId == project.Id),
             lastChange.ChangedAt,
-            role.Permissions);
+            role.Permissions,
+            db.ProjectUserStates.Any(state => state.ProjectId == project.Id && state.UserId == userId && state.Favorite),
+            db.ProjectUserStates
+                .Where(state => state.ProjectId == project.Id && state.UserId == userId)
+                .Select(state => state.LastOpenedAt)
+                .FirstOrDefault());
 
     // The value objects are stored through converters, so their text is read after the query.
     private static ProjectSummary ToSummary(SummaryRow row) => new(
@@ -98,7 +103,9 @@ internal sealed class ProjectReader(FloweDbContext db, UnitOfWork unitOfWork) : 
         new UserSummary(row.OwnerId, row.OwnerUsername.Value, row.OwnerDisplayName.Value),
         row.TaskCount,
         row.LastChangedAt,
-        [.. row.Permissions.Order().Select(permission => permission.ToContract())]);
+        [.. row.Permissions.Order().Select(permission => permission.ToContract())],
+        row.Favorite,
+        row.LastOpenedAt);
 
     private sealed record SummaryRow(
         Guid Id,
@@ -110,5 +117,7 @@ internal sealed class ProjectReader(FloweDbContext db, UnitOfWork unitOfWork) : 
         DisplayName OwnerDisplayName,
         int TaskCount,
         DateTimeOffset LastChangedAt,
-        ProjectPermission[] Permissions);
+        ProjectPermission[] Permissions,
+        bool Favorite,
+        DateTimeOffset? LastOpenedAt);
 }

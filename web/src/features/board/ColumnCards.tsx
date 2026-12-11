@@ -85,7 +85,9 @@ function useColumnDragState(columnId: string) {
     state.drag?.target.columnId === columnId ? state.drag.slotSize : 0,
   );
   const highlightedId = useDragState((state) => state.highlightedTaskId);
-  return { sourceId, placeholderIndex, placeholderSize, highlightedId };
+  // Every column already renders again when a drag starts or ends, so this costs no renders.
+  const isDragging = useDragState((state) => state.drag !== null);
+  return { sourceId, placeholderIndex, placeholderSize, highlightedId, isDragging };
 }
 
 // memo: the React Compiler doesn't memoize elements created in a loop, so without it every card
@@ -137,9 +139,8 @@ interface ListProps extends ColumnCardsProps {
 
 /** Every card mounted, at offsets computed from their measured heights. */
 function PlainCards({ column, tasks, now, canMove, onOpenTask, listRef }: ListProps) {
-  const { sourceId, placeholderIndex, placeholderSize, highlightedId } = useColumnDragState(
-    column.id,
-  );
+  const { sourceId, placeholderIndex, placeholderSize, highlightedId, isDragging } =
+    useColumnDragState(column.id);
   const items = displayItems(tasks, sourceId, placeholderIndex);
   const [, setLayoutVersion] = useState(0);
 
@@ -177,6 +178,7 @@ function PlainCards({ column, tasks, now, canMove, onOpenTask, listRef }: ListPr
             measure={measureSlot}
             columnId={column.id}
             setSize={tasks.length}
+            isAnimated={isDragging}
           >
             {item.kind === 'card' && (
               <MemoTaskCard
@@ -229,9 +231,8 @@ function VirtualCards({
   listRef,
   scroller,
 }: ListProps & { scroller: HTMLDivElement | null }) {
-  const { sourceId, placeholderIndex, placeholderSize, highlightedId } = useColumnDragState(
-    column.id,
-  );
+  const { sourceId, placeholderIndex, placeholderSize, highlightedId, isDragging } =
+    useColumnDragState(column.id);
   const items = displayItems(tasks, sourceId, placeholderIndex);
   const sourceIndex = items.findIndex((item) => item.kind === 'card' && item.collapsed);
 
@@ -309,6 +310,7 @@ function VirtualCards({
             measure={virtualizer.measureElement}
             columnId={column.id}
             setSize={tasks.length}
+            isAnimated={isDragging}
           >
             {item.kind === 'card' && (
               <MemoTaskCard
@@ -339,6 +341,7 @@ function Slot({
   measure,
   columnId,
   setSize,
+  isAnimated,
   children,
 }: {
   item: DisplayItem;
@@ -350,6 +353,11 @@ function Slot({
   measure: (element: HTMLElement) => void;
   columnId: string;
   setSize: number;
+  /**
+   * Whether the slot glides to a new offset: only while a card is dragged, and never the dragged
+   * card's own slot, which jumps to its new place under the overlay when the drop lands.
+   */
+  isAnimated: boolean;
   children: ReactNode;
 }) {
   // Measured as it mounts, then observed while it is mounted.
@@ -368,6 +376,7 @@ function Slot({
         ref={slotRef}
         data-index={index}
         aria-hidden="true"
+        data-animated={isAnimated || undefined}
         className={clsx(styles.slot, styles.placeholderSlot)}
         style={style}
       >
@@ -386,6 +395,7 @@ function Slot({
       data-slot-id={item.task.id}
       data-column-id={columnId}
       data-collapsed={item.collapsed || undefined}
+      data-animated={(isAnimated && !item.collapsed) || undefined}
       className={clsx(styles.slot, item.collapsed && styles.collapsed)}
       style={style}
     >

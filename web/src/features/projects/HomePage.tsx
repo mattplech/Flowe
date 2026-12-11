@@ -5,7 +5,7 @@ import { useQuery, useQueryClient, useSuspenseQuery } from '@tanstack/react-quer
 import { useNavigate } from '@tanstack/react-router';
 import { useState } from 'react';
 import { sessionQuery } from '../auth';
-import { projectsQuery } from './api';
+import { projectsQuery, useSetFavorite } from './api';
 import { CreateProjectDialog } from './CreateProjectDialog';
 import { HomeView } from './HomeView';
 import { LeaveProjectDialog } from './LeaveProjectDialog';
@@ -13,6 +13,7 @@ import { MembersDialog } from './MembersDialog';
 import { ownInvitationsQuery, useAcceptInvitation, useDeclineInvitation } from './membersApi';
 import { toInvitationSummary, toProjectSummary, type ProjectSummary } from './model';
 import { ProjectDetailsDialog } from './ProjectDetailsDialog';
+import { listRecentProjects } from './projectList';
 import { ProjectSettingsDialog } from './ProjectSettingsDialog';
 
 /**
@@ -29,13 +30,13 @@ export async function loadHomePage(queryClient: QueryClient) {
 /**
  * The home page of the signed-in app (requirements §13.8), with the user's pending project
  * invitations, which they accept or decline here, their projects and "New project". A card's options
- * menu opens Project details and the project settings over the page, and leaves the project. Recent projects
- * and favorites arrive with the full board, and the tasks due this week with My tasks; until then
- * their parts stay hidden.
+ * menu opens Project details and the project settings over the page, and leaves the project. Its
+ * star marks the project as a favorite; the projects opened most recently come under "Pick up
+ * where you left off". The tasks due this week arrive with My tasks; until then they stay hidden.
  */
 export function HomePage() {
   const { user } = useSuspenseQuery(sessionQuery).data;
-  const projects = useSuspenseQuery(projectsQuery).data;
+  const projects = useSuspenseQuery(projectsQuery).data.map(toProjectSummary);
   const [now] = useState(() => new Date());
   const invitations = useQuery(ownInvitationsQuery).data ?? [];
   const [creating, setCreating] = useState(false);
@@ -51,14 +52,15 @@ export function HomePage() {
   const queryClient = useQueryClient();
   const accept = useAcceptInvitation();
   const decline = useDeclineInvitation();
+  const setFavorite = useSetFavorite();
 
   return (
     <>
       <HomeView
         user={user}
         invitations={invitations.map(toInvitationSummary)}
-        recentProjects={[]}
-        projects={projects.map(toProjectSummary)}
+        recentProjects={listRecentProjects(projects)}
+        projects={projects}
         now={now}
         onNewProject={() => {
           setCreating(true);
@@ -68,6 +70,12 @@ export function HomePage() {
         }}
         onDeclineInvitation={(invitationId) => {
           decline.mutate(invitationId);
+        }}
+        onFavoriteChange={(projectId, favorite) => {
+          const project = projects.find((candidate) => candidate.id === projectId);
+          if (project !== undefined) {
+            setFavorite(project.key, favorite);
+          }
         }}
         onLeaveProject={setLeaving}
         onOpenProject={(project, dialog) => {

@@ -3,6 +3,7 @@
 using Flowe.Application.Boards;
 using Flowe.Application.Boards.GetBoard;
 using Flowe.Application.Columns.CreateColumn;
+using Flowe.Application.Columns.SetSortMode;
 using Flowe.Application.Columns.UpdateColumn;
 using Flowe.Application.Common.Actors;
 using Flowe.Application.Common.Requests;
@@ -13,6 +14,8 @@ using Flowe.Application.Members.AcceptInvitation;
 using Flowe.Application.Members.InviteMember;
 using Flowe.Application.Projects;
 using Flowe.Application.Projects.CreateProject;
+using Flowe.Application.Projects.RecordProjectOpened;
+using Flowe.Application.Projects.SetFavorite;
 using Flowe.Application.Registration.Register;
 using Flowe.Application.Setup;
 using Flowe.Application.Setup.CompleteSetup;
@@ -54,6 +57,11 @@ public sealed partial class DemoStartup(
         foreach (var project in DemoContent.Projects)
         {
             await CreateProjectAsync(project, cancellationToken);
+        }
+
+        foreach (var personal in DemoContent.PersonalSettings)
+        {
+            await ApplyPersonalSettingsAsync(personal, cancellationToken);
         }
 
         LogSampleDataAdded(logger, DemoAccounts.Summary, DemoAccounts.Password);
@@ -145,6 +153,37 @@ public sealed partial class DemoStartup(
         foreach (var task in project.Tasks.Reverse())
         {
             await CreateTaskAsync(project, task, columns[task.Column], cancellationToken);
+        }
+    }
+
+    /// <summary>The boards are opened one after the other, so the last one opened is the most recent.</summary>
+    private async Task ApplyPersonalSettingsAsync(DemoPersonalSettings personal, CancellationToken cancellationToken)
+    {
+        var actor = ActorOf(personal.Account);
+        var user = personal.Account.Username;
+        foreach (var key in personal.Opened)
+        {
+            Expect(
+                await requests.SendAsync<RecordProjectOpened, Unit>(new RecordProjectOpened(key), actor, cancellationToken),
+                $"{user} opening {key}");
+        }
+
+        foreach (var key in personal.Favorites)
+        {
+            Expect(
+                await requests.SendAsync<SetFavorite, Unit>(new SetFavorite(key, Favorite: true), actor, cancellationToken),
+                $"{user} starring {key}");
+        }
+
+        foreach (var sort in personal.SortModes)
+        {
+            var board = Expect(
+                await requests.QueryAsync<GetBoard, Board>(new GetBoard(sort.ProjectKey), actor, cancellationToken),
+                $"{user} opening the board of {sort.ProjectKey}");
+            var columnId = board.Columns.Single(column => column.Name == sort.Column).Id;
+            Expect(
+                await requests.SendAsync<SetSortMode, Unit>(new SetSortMode(sort.ProjectKey, columnId, sort.Mode), actor, cancellationToken),
+                $"{user} sorting {sort.Column} of {sort.ProjectKey}");
         }
     }
 

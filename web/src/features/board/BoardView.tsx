@@ -28,12 +28,20 @@ import {
   phoneQuery,
   PlusIcon,
   ProjectIcon,
+  SortIcon,
   StarIcon,
   useMediaQuery,
   VisuallyHidden,
 } from '../../shared/ui';
 import { ProjectOptionsMenu } from '../projects';
-import { inManualOrder, type Board, type BoardColumn, type BoardTask, type TaskMove } from './api';
+import {
+  inManualOrder,
+  sortModeOf,
+  type Board,
+  type BoardColumn,
+  type BoardTask,
+  type TaskMove,
+} from './api';
 import styles from './Board.module.css';
 import { ColumnCards } from './ColumnCards';
 import { ColumnHeader, type ColumnActions } from './ColumnHeader';
@@ -42,6 +50,8 @@ import { setBoardModel, useDragState } from './dnd/dragStore';
 import { neighboursAt } from './dnd/placement';
 import { CardOverlay, ColumnMarker, ColumnOverlay, DragAnnouncer } from './DragOverlays';
 import { BoardMembersProvider } from './members';
+import { SortNotice } from './SortNotice';
+import { sortedIndex, sortNotes, sortTasks, type SortMode } from './sorting';
 import { useDoneColumnCollapsed } from './useDoneColumnCollapsed';
 
 /** A message about the last change that didn't go through, with Reload when the board is out of date. */
@@ -61,6 +71,13 @@ export interface BoardViewProps {
   onOpenDetails?: (() => void) | undefined;
   /** "Project settings" in the options menu, for users who may open them. */
   onOpenSettings?: (() => void) | undefined;
+  /**
+   * The star beside the project's name (requirements §13.8). Without it there is no star: favorites
+   * are a member's, so someone who views the project without being a member has none.
+   */
+  onFavoriteChange?: ((favorite: boolean) => void) | undefined;
+  /** Sets the user's own sort mode of a column (requirements §8.4). */
+  onSortModeChange: (column: BoardColumn, mode: SortMode) => void;
   notice?: BoardNotice | undefined;
   onDismissNotice?: () => void;
   onAddColumn: () => void;
@@ -89,13 +106,15 @@ export interface BoardViewProps {
  * scroll sideways and end with "Add column". On phones, one column fills the screen, the columns
  * are swiped, and tabs above them show which one is in view (requirements §13.5).
  *
- * Each column lists its tasks' cards in manual order (requirements §8.4) below "New task", which
- * every column but the done column has. With UpdateTask, cards are dragged within and between
- * columns (requirements §8.5); with ManageColumns, columns are dragged by their header
- * (requirements §8.2). The header shows the members' avatars, which open the Members dialog,
- * "Invite" with ManageMembers and the project's options menu (requirements §8.1). Filters, presence
- * and favorites join the board with the steps that bring them; until then their controls are
- * hidden, or disabled like the star.
+ * Each column lists its tasks' cards below "New task", which every column but the done column has:
+ * in manual order, or in the user's own sort mode, which a note below "New task" names
+ * (requirements §8.4). With UpdateTask, cards are dragged within and between columns (requirements
+ * §8.5); a card dropped into a sorted column lands where the sort puts it, and reordering a sorted
+ * column is refused with a popup that offers to switch it to manual. With ManageColumns, columns
+ * are dragged by their header (requirements §8.2). The header shows the star, the members'
+ * avatars, which open the Members dialog, "Invite" with ManageMembers and the project's options
+ * menu (requirements §8.1). Filters and presence join the board with the steps that bring them;
+ * until then their controls are hidden.
  */
 export function BoardView({
   board,
@@ -104,6 +123,8 @@ export function BoardView({
   onLeave,
   onOpenDetails,
   onOpenSettings,
+  onFavoriteChange,
+  onSortModeChange,
   notice,
   onDismissNotice,
   onAddColumn,
@@ -128,6 +149,15 @@ export function BoardView({
   const canMoveTasks = board.permissions.includes('updateTask');
   const tasksByColumn = byColumn(board.tasks);
   const tasksById = new Map(board.tasks.map((task) => [task.id, task]));
+  // Each column's tasks as the user sees them: in manual order, or in their sort mode (§8.4).
+  const shownByColumn = new Map(
+    board.columns.map((column) => [
+      column.id,
+      sortTasks(tasksByColumn.get(column.id) ?? [], sortModeOf(board, column.id)),
+    ]),
+  );
+  const sortNoticeColumnId = useDragState((state) => state.sortNoticeColumnId);
+  const sortNoticeColumn = board.columns.find((column) => column.id === sortNoticeColumnId);
   const open = board.columns.filter((column) => !column.isDone);
   const dragging = useDragState((state) => state.drag !== null || state.columnDrag !== null);
   const movingColumnId = useDragState((state) => state.columnDrag?.columnId);
@@ -146,12 +176,30 @@ export function BoardView({
           {
             name: column.name,
             isDone: column.isDone,
-            taskIds: (tasksByColumn.get(column.id) ?? []).map((task) => task.id),
+            isSorted: sortModeOf(board, column.id) !== 'manual',
+            taskIds: (shownByColumn.get(column.id) ?? []).map((task) => task.id),
           },
         ]),
       ),
       taskKeys: new Map(board.tasks.map((task) => [task.id, task.key])),
+      landingIndex: (taskId, columnId) => {
+        const task = tasksById.get(taskId);
+        const others = (shownByColumn.get(columnId) ?? []).filter((other) => other.id !== taskId);
+        // Moving to another column counts as an update (the move's optimistic update does the same).
+        const moved =
+          task === undefined || task.columnId === columnId
+            ? task
+            : { ...task, updatedAt: new Date().toISOString() };
+        return moved === undefined
+          ? others.length
+          : sortedIndex(others, moved, sortModeOf(board, columnId));
+      },
       onMoveTask: (taskId, columnId, index) => {
+        if (sortModeOf(board, columnId) !== 'manual') {
+          // Into a sorted column, a task goes to the bottom of the manual order (requirements §8.4).
+          onMoveTask({ taskId, columnId });
+          return;
+        }
         const rest = (tasksByColumn.get(columnId) ?? [])
           .map((task) => task.id)
           .filter((id) => id !== taskId);
@@ -195,7 +243,11 @@ export function BoardView({
       canMoveLeft={!column.isDone && index > 0}
       canMoveRight={!column.isDone && index < open.length - 1}
       actions={actions}
-      tasks={tasksByColumn.get(column.id) ?? []}
+      tasks={shownByColumn.get(column.id) ?? []}
+      sortMode={sortModeOf(board, column.id)}
+      onSortModeChange={(mode) => {
+        onSortModeChange(column, mode);
+      }}
       now={now}
       canMoveTasks={canMoveTasks}
       isMoving={column.id === movingColumnId}
@@ -223,6 +275,7 @@ export function BoardView({
             onLeave={onLeave}
             onOpenDetails={onOpenDetails}
             onOpenSettings={onOpenSettings}
+            onFavoriteChange={onFavoriteChange}
           />
           {notice !== undefined && (
             <div className={styles.notice}>
@@ -351,6 +404,15 @@ export function BoardView({
               be deleted for good. This can’t be undone.
             </p>
           </Dialog>
+          {sortNoticeColumn !== undefined && (
+            <SortNotice
+              column={sortNoticeColumn}
+              mode={sortModeOf(board, sortNoticeColumn.id)}
+              onSwitchToManual={() => {
+                onSortModeChange(sortNoticeColumn, 'manual');
+              }}
+            />
+          )}
           <CardOverlay tasks={tasksById} now={now} />
           <ColumnOverlay columns={board.columns} />
           <DragAnnouncer />
@@ -372,6 +434,7 @@ function BoardHeader({
   onLeave,
   onOpenDetails,
   onOpenSettings,
+  onFavoriteChange,
 }: {
   board: Board;
   now: Date;
@@ -379,6 +442,7 @@ function BoardHeader({
   onLeave?: (() => void) | undefined;
   onOpenDetails?: (() => void) | undefined;
   onOpenSettings?: (() => void) | undefined;
+  onFavoriteChange?: ((favorite: boolean) => void) | undefined;
 }) {
   const { project } = board;
   const canInvite = board.permissions.includes('manageMembers');
@@ -402,10 +466,16 @@ function BoardHeader({
           )}
         </h1>
         <span className={styles.projectKey}>{project.key}</span>
-        {/* Favorites arrive with the full board (step 5); until then the star is disabled. */}
-        <IconToggleButton aria-label={`Favorite ${project.name}`} isDisabled>
-          <StarIcon size={18} />
-        </IconToggleButton>
+        {onFavoriteChange !== undefined && (
+          <IconToggleButton
+            aria-label={`Favorite ${project.name}`}
+            isSelected={project.favorite}
+            onChange={onFavoriteChange}
+            className={styles.favorite}
+          >
+            <StarIcon size={18} fill={project.favorite ? 'currentColor' : 'none'} />
+          </IconToggleButton>
+        )}
       </div>
       <p className={styles.meta}>
         {count(project.taskCount, 'task')} · {count(project.memberCount, 'member')} · Updated{' '}
@@ -456,6 +526,8 @@ function BoardColumnView({
   canMoveRight,
   actions,
   tasks,
+  sortMode,
+  onSortModeChange,
   now,
   canMoveTasks,
   isMoving,
@@ -468,7 +540,10 @@ function BoardColumnView({
   canMoveLeft: boolean;
   canMoveRight: boolean;
   actions: ColumnActions;
+  /** The column's tasks as the user sees them, in their sort mode. */
   tasks: readonly BoardTask[];
+  sortMode: SortMode;
+  onSortModeChange: (mode: SortMode) => void;
   now: Date;
   canMoveTasks: boolean;
   /** Being dragged by its header. */
@@ -493,6 +568,8 @@ function BoardColumnView({
         actions={actions}
         // The done column's header can't be dragged: it stays the last column (requirements §8.2).
         isMovable={canManage && !column.isDone}
+        sortMode={sortMode}
+        onSortModeChange={onSortModeChange}
         extra={
           collapse !== undefined && (
             <IconButton aria-label={`Collapse ${column.name}`} onPress={collapse}>
@@ -513,6 +590,12 @@ function BoardColumnView({
           <PlusIcon size={16} aria-hidden />
           New task
         </button>
+      )}
+      {sortMode !== 'manual' && (
+        <p className={styles.sortNote}>
+          <SortIcon size={14} aria-hidden />
+          {sortNotes[sortMode]}
+        </p>
       )}
       <ColumnCards
         column={column}

@@ -245,5 +245,17 @@ public sealed class Browser : IDisposable
     public Task<HttpResponseMessage> DeleteProjectAsync(string project) =>
         Http.DeleteAsync($"/api/v1/projects/{project}", TestContext.Current.CancellationToken);
 
+    public Task<HttpResponseMessage> AddFavoriteAsync(string project) =>
+        Http.PutAsync($"/api/v1/projects/{project}/favorite", null, TestContext.Current.CancellationToken);
+
+    public Task<HttpResponseMessage> RemoveFavoriteAsync(string project) =>
+        Http.DeleteAsync($"/api/v1/projects/{project}/favorite", TestContext.Current.CancellationToken);
+
+    public Task<HttpResponseMessage> RecordProjectOpenedAsync(string project) =>
+        Http.PostAsync($"/api/v1/projects/{project}/opened", null, TestContext.Current.CancellationToken);
+
+    public Task<HttpResponseMessage> SetSortModeAsync(string project, Guid columnId, string mode) =>
+        Http.PutAsJsonAsync($"/api/v1/projects/{project}/columns/{columnId}/sort-mode", new { mode }, TestContext.Current.CancellationToken);
+
     public void Dispose() => Http.Dispose();
 }

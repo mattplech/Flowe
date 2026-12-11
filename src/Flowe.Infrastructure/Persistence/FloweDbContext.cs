@@ -56,6 +56,10 @@ public sealed class FloweDbContext(DbContextOptions<FloweDbContext> options) : D
 
     internal DbSet<ProjectLastChange> ProjectLastChanges => Set<ProjectLastChange>();
 
+    internal DbSet<ProjectUserState> ProjectUserStates => Set<ProjectUserState>();
+
+    internal DbSet<ColumnSortPreference> ColumnSortPreferences => Set<ColumnSortPreference>();
+
     /// <summary>Options for a context on the given connection pool, configured like every other context.</summary>
     internal static DbContextOptions<FloweDbContext> CreateOptions(NpgsqlDataSource dataSource)
     {

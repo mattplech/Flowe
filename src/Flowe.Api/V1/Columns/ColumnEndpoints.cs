@@ -5,7 +5,9 @@ using Flowe.Application.Boards;
 using Flowe.Application.Columns.CreateColumn;
 using Flowe.Application.Columns.DeleteColumn;
 using Flowe.Application.Columns.MoveColumn;
+using Flowe.Application.Columns.SetSortMode;
 using Flowe.Application.Columns.UpdateColumn;
+using Flowe.Application.Common.Contracts;
 using Flowe.Application.Common.Requests;
 using Flowe.Application.Common.Results;
 using Microsoft.AspNetCore.Builder;
@@ -39,6 +41,13 @@ internal static class ColumnEndpoints
             .WithSummary("Moves a column right after another, or right before another, or last before the done column.")
             .WithDescription("A neighbour that is no longer a column of the project is ignored. The done column doesn't move, and no column goes after it.")
             .Produces<BoardColumn>()
+            .ProducesErrors(400, 401, 403, 404, 409, 429, 503);
+
+        group.MapPut("/{columnId:guid}/sort-mode", SetSortModeAsync)
+            .WithName("SetColumnSortMode")
+            .WithSummary("Sets how you see the column's tasks. Personal: other members' columns don't change.")
+            .WithDescription("The board always returns tasks in manual order; the client sorts them, falling back to the manual order on ties.")
+            .Produces(StatusCodes.Status204NoContent)
             .ProducesErrors(400, 401, 403, 404, 409, 429, 503);
 
         group.MapDelete("/{columnId:guid}", DeleteAsync)
@@ -77,6 +86,16 @@ internal static class ColumnEndpoints
         (await handler.HandleAsync(new MoveColumn(project, columnId, body.After, body.Before), cancellationToken))
             .ToHttpResult(http, Results.Ok);
 
+    private static async Task<IResult> SetSortModeAsync(
+        string project,
+        Guid columnId,
+        SortModeBody body,
+        ICommandHandler<SetSortMode, Unit> handler,
+        HttpContext http,
+        CancellationToken cancellationToken) =>
+        (await handler.HandleAsync(new SetSortMode(project, columnId, body.Mode), cancellationToken))
+            .ToHttpResult(http, _ => Results.NoContent());
+
     private static async Task<IResult> DeleteAsync(
         string project,
         Guid columnId,
@@ -91,3 +110,7 @@ internal static class ColumnEndpoints
 /// <param name="After">The column it goes right after.</param>
 /// <param name="Before">The column it goes right before, used when <paramref name="After"/> isn't given or is gone.</param>
 internal sealed record MoveColumnBody(Guid? After, Guid? Before);
+
+/// <summary>A column's sort mode for you (requirements §8.4).</summary>
+/// <param name="Mode">How you see the column's tasks from now on; manual is the order every member shares.</param>
+internal sealed record SortModeBody(SortMode Mode);

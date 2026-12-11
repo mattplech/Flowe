@@ -15,12 +15,17 @@ namespace Flowe.Application.Boards;
 /// <param name="Tasks">Every task on the board, column by column in manual order; full details load when a task is opened.</param>
 /// <param name="Members">The project's members, highest role first, whom tasks' assignees name by ID.</param>
 /// <param name="Permissions">The user's permissions in the project, which decide the controls shown.</param>
+/// <param name="SortModes">
+/// The user's own sort mode of each column they don't see in manual order, by column ID
+/// (requirements §8.4); a column left out is in manual order.
+/// </param>
 public sealed record Board(
     BoardProject Project,
     IReadOnlyList<BoardColumn> Columns,
     IReadOnlyList<TaskSummary> Tasks,
     IReadOnlyList<MemberSummary> Members,
-    IReadOnlyList<PermissionCode> Permissions);
+    IReadOnlyList<PermissionCode> Permissions,
+    IReadOnlyDictionary<Guid, SortMode> SortModes);
 
 /// <summary>The project at the top of its board.</summary>
 /// <param name="Id">The project's internal ID.</param>
@@ -32,6 +37,7 @@ public sealed record Board(
 /// <param name="MemberCount">How many members the project has.</param>
 /// <param name="LastChangedAt">When anything in the project last changed (ADR 0042).</param>
 /// <param name="Version">Increases with every edit of the name or description, for conflict detection (requirements §9.1).</param>
+/// <param name="Favorite">Whether the user marked the project as one of their favorites (requirements §13.8).</param>
 public sealed record BoardProject(
     Guid Id,
     string Key,
@@ -41,7 +47,8 @@ public sealed record BoardProject(
     int TaskCount,
     int MemberCount,
     DateTimeOffset LastChangedAt,
-    int Version);
+    int Version,
+    bool Favorite);
 
 /// <summary>A column of a board (requirements §8.2).</summary>
 /// <param name="Id">The column's internal ID.</param>

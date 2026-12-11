@@ -4,6 +4,7 @@ import { queryOptions, useMutation, useQueryClient } from '@tanstack/react-query
 import { useState } from 'react';
 import { api, unwrap, type components } from '../../shared/api';
 import { compareKeys, keyBetween } from '../../shared/lib';
+import type { SortMode } from './sorting';
 
 export type Board = components['schemas']['Board'];
 export type BoardColumn = components['schemas']['BoardColumn'];
@@ -170,8 +171,9 @@ export interface TaskMove {
 
 /**
  * The board with a task moved as the server will place it, shown until the server answers
- * (requirements §8.5): its ordering key lies between its new neighbours', and moving into or out
- * of the done column sets or clears "Completed at" (requirements §8.2).
+ * (requirements §8.5): its ordering key lies between its new neighbours', or after the column's
+ * last task when it has none, and moving into or out of the done column sets or clears "Completed
+ * at" (requirements §8.2).
  */
 export function withMovedTask(board: Board, move: TaskMove, now: Date): Board {
   const task = board.tasks.find((candidate) => candidate.id === move.taskId);
@@ -183,9 +185,16 @@ export function withMovedTask(board: Board, move: TaskMove, now: Date): Board {
   const keyOf = (id: string | undefined) =>
     board.tasks.find((candidate) => candidate.id === id && candidate.columnId === target.id)
       ?.orderKey ?? null;
+  // Without neighbours, the server puts the task at the bottom (architecture: Ordering algorithm).
+  const last =
+    move.after === undefined && move.before === undefined
+      ? inManualOrder(
+          board.tasks.filter((other) => other.columnId === target.id && other.id !== task.id),
+        ).at(-1)?.id
+      : move.after;
   let orderKey = task.orderKey;
   try {
-    orderKey = keyBetween(keyOf(move.after), keyOf(move.before));
+    orderKey = keyBetween(keyOf(last), keyOf(move.before));
   } catch {
     // Keys the web app can't place between are left to the server's answer.
   }
@@ -271,6 +280,60 @@ export function useMoveTask(projectKey: string) {
       },
     );
   };
+}
+
+/** The user's sort mode of a column; manual unless they chose another (requirements §8.4). */
+export function sortModeOf(board: Board, columnId: string): SortMode {
+  return board.sortModes[columnId] ?? 'manual';
+}
+
+/**
+ * Sets the user's sort mode of a column (requirements §8.4). It applies at once and goes back if
+ * the server refuses, which the caller is told.
+ */
+export function useSetSortMode(projectKey: string) {
+  const cache = useBoardCache(projectKey);
+  const mutation = useMutation({
+    scope: { id: `sort-modes:${projectKey}` },
+    mutationFn: ({ columnId, mode }: { columnId: string; mode: SortMode }) =>
+      unwrap(
+        api.PUT('/api/v1/projects/{project}/columns/{columnId}/sort-mode', {
+          params: { path: { project: projectKey, columnId } },
+          body: { mode },
+        }),
+      ),
+  });
+  const show = (columnId: string, mode: SortMode) => {
+    cache.update((board) => {
+      // The manual order is the default, so a column in it is left out (as the server does).
+      const others = Object.fromEntries(
+        Object.entries(board.sortModes).filter(([id]) => id !== columnId),
+      );
+      return { ...board, sortModes: mode === 'manual' ? others : { ...others, [columnId]: mode } };
+    });
+  };
+  return (columnId: string, mode: SortMode, onRefused: (error: unknown) => void) => {
+    const board = cache.queryClient.getQueryData(cache.queryKey);
+    if (board === undefined) {
+      return;
+    }
+    const previous = sortModeOf(board, columnId);
+    show(columnId, mode);
+    mutation.mutate(
+      { columnId, mode },
+      {
+        onError: (error) => {
+          show(columnId, previous);
+          onRefused(error);
+        },
+      },
+    );
+  };
+}
+
+/** Shows the project starred or not on its board; the projects feature saves it (requirements §13.8). */
+export function withFavorite(board: Board, favorite: boolean): Board {
+  return { ...board, project: { ...board.project, favorite } };
 }
 
 /** Deletes a column for good, until the trash exists (requirements §8.11). */

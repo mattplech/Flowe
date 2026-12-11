@@ -622,6 +622,256 @@
         }
       }
     },
+    "/api/v1/projects/{project}/favorite": {
+      "put": {
+        "tags": [
+          "Projects"
+        ],
+        "summary": "Marks the project as one of your favorites, which come first in the navigation menu.",
+        "operationId": "AddFavorite",
+        "parameters": [
+          {
+            "name": "project",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Projects"
+        ],
+        "summary": "Removes the project from your favorites.",
+        "operationId": "RemoveFavorite",
+        "parameters": [
+          {
+            "name": "project",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/projects/{project}/opened": {
+      "post": {
+        "tags": [
+          "Projects"
+        ],
+        "summary": "Records that you opened the project's board, for the recent projects of the home page.",
+        "operationId": "RecordProjectOpened",
+        "parameters": [
+          {
+            "name": "project",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/projects/{project}/ownership": {
       "post": {
         "tags": [
@@ -1160,6 +1410,120 @@
                 }
               }
             }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/projects/{project}/columns/{columnId}/sort-mode": {
+      "put": {
+        "tags": [
+          "Columns"
+        ],
+        "summary": "Sets how you see the column's tasks. Personal: other members' columns don't change.",
+        "description": "The board always returns tasks in manual order; the client sorts them, falling back to the manual order on ties.",
+        "operationId": "SetColumnSortMode",
+        "parameters": [
+          {
+            "name": "project",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "columnId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SortModeBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
           },
           "400": {
             "description": "Bad Request",
@@ -4309,7 +4673,8 @@
           "columns",
           "tasks",
           "members",
-          "permissions"
+          "permissions",
+          "sortModes"
         ],
         "type": "object",
         "properties": {
@@ -4344,6 +4709,13 @@
               "$ref": "#/components/schemas/PermissionCode"
             },
             "description": "The user's permissions in the project, which decide the controls shown."
+          },
+          "sortModes": {
+            "type": "object",
+            "additionalProperties": {
+              "$ref": "#/components/schemas/SortMode"
+            },
+            "description": "The user's own sort mode of each column they don't see in manual order, by column ID\n(requirements §8.4); a column left out is in manual order."
           }
         },
         "description": "What opening a project's board loads (requirements §8.1, §14.5): the project, its columns in\nboard order, a summary of every task on the board, the members and what the user may do there."
@@ -4410,7 +4782,8 @@
           "taskCount",
           "memberCount",
           "lastChangedAt",
-          "version"
+          "version",
+          "favorite"
         ],
         "type": "object",
         "properties": {
@@ -4454,6 +4827,10 @@
             "type": "integer",
             "description": "Increases with every edit of the name or description, for conflict detection (requirements §9.1).",
             "format": "int32"
+          },
+          "favorite": {
+            "type": "boolean",
+            "description": "Whether the user marked the project as one of their favorites (requirements §13.8)."
           }
         },
         "description": "The project at the top of its board."
@@ -5316,7 +5693,8 @@
           "owner",
           "taskCount",
           "lastChangedAt",
-          "permissions"
+          "permissions",
+          "favorite"
         ],
         "type": "object",
         "properties": {
@@ -5357,9 +5735,21 @@
               "$ref": "#/components/schemas/PermissionCode"
             },
             "description": "The user's permissions in the project, which decide the items of its options menu."
+          },
+          "favorite": {
+            "type": "boolean",
+            "description": "Whether the user marked the project as one of their favorites."
+          },
+          "lastOpenedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "When the user last opened the project's board, if ever; the most recent make up \"Pick up where you left off\".",
+            "format": "date-time"
           }
         },
-        "description": "A project as the home page shows it (requirements §13.8). Project tags, favorites and presence\njoin it with the steps that bring them (architecture: Delivery plan)."
+        "description": "A project as the home page shows it (requirements §13.8). Project tags and presence join it\nwith the steps that bring them (architecture: Delivery plan)."
       },
       "Reauthenticate": {
         "required": [
@@ -5487,6 +5877,32 @@
           }
         },
         "description": "Signs in with a username and password (requirements §6.4). Any failure gives the same generic error."
+      },
+      "SortMode": {
+        "enum": [
+          "manual",
+          "titleAscending",
+          "titleDescending",
+          "newestFirst",
+          "oldestFirst",
+          "recentlyUpdated",
+          "dueDate",
+          "priority"
+        ],
+        "description": "How a user sees one column's tasks (requirements §8.4), as requests and results name it. It\nmirrors Domain's sort modes, which presentation code can't see (ADR 0001)."
+      },
+      "SortModeBody": {
+        "required": [
+          "mode"
+        ],
+        "type": "object",
+        "properties": {
+          "mode": {
+            "description": "How you see the column's tasks from now on; manual is the order every member shares.",
+            "$ref": "#/components/schemas/SortMode"
+          }
+        },
+        "description": "A column's sort mode for you (requirements §8.4)."
       },
       "SystemPermissionCode": {
         "enum": [

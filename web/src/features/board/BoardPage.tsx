@@ -3,7 +3,7 @@
 import type { QueryClient } from '@tanstack/react-query';
 import { useQueryClient, useSuspenseQuery } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
-import { useEffect, useState } from 'react';
+import { useEffect, useEffectEvent, useState } from 'react';
 import { ApiError } from '../../shared/api';
 import { UndoPopups } from '../../shared/ui';
 import { sessionQuery } from '../auth';
@@ -13,6 +13,8 @@ import {
   MembersDialog,
   ProjectDetailsDialog,
   ProjectSettingsDialog,
+  useRecordProjectOpened,
+  useSetFavorite,
 } from '../projects';
 import { CreateTaskDialog, summaryOf, TaskDetailDialog } from '../task-detail';
 import {
@@ -22,7 +24,9 @@ import {
   useDeleteColumn,
   useMoveColumn,
   useMoveTask,
+  useSetSortMode,
   useUpdateColumn,
+  withFavorite,
   withoutTask,
   withTask,
   type BoardColumn,
@@ -47,7 +51,9 @@ export async function loadBoardPage(queryClient: QueryClient, projectKey: string
  * The header's members and "Invite" open the Members dialog, and the options menu offers "Leave
  * project" to every member but the Owner (requirements §7.4). The project's icon and name, and
  * "Project details" in the options menu, open Project details at `?details`; "Project settings"
- * opens the settings at `?settings`, for users who may open them (requirements §7.1). Deleting the
+ * opens the settings at `?settings`, for users who may open them (requirements §7.1). For members,
+ * the star beside the name marks the project as a favorite, and opening the board is recorded for
+ * the home page's recent projects (requirements §13.8). Deleting the
  * project, or leaving it, returns to the home page. Removals the user can still undo,
  * such as unassigning someone, show their popups here and are sent when the board is left (ADR 0041).
  */
@@ -77,6 +83,9 @@ export function BoardPage({
   const [members, setMembers] = useState<{ invite: boolean }>();
   const [leaving, setLeaving] = useState(false);
   const isOwner = board.members.some((member) => member.id === userId && member.role === 'owner');
+  // Favorites and recent projects are a member's. A Super Admin who views a project they aren't
+  // a member of (step 8) gets neither: no star, and no opening recorded.
+  const isMember = board.members.some((member) => member.id === userId);
   const mayOpenSettings = canOpenSettings(board.permissions);
 
   /** Leaves the board for the home page; the board goes from the cache once the page has left it. */
@@ -97,6 +106,19 @@ export function BoardPage({
   const moveColumn = useMoveColumn(key);
   const moveTask = useMoveTask(key);
   const deleteColumn = useDeleteColumn(key);
+  const setSortMode = useSetSortMode(key);
+  const setFavorite = useSetFavorite();
+  const recordOpened = useRecordProjectOpened();
+
+  // Each time the board of a project opens, for "Pick up where you left off" (§13.8).
+  const onOpened = useEffectEvent(() => {
+    if (isMember) {
+      recordOpened(key);
+    }
+  });
+  useEffect(() => {
+    onOpened();
+  }, [key]);
 
   const reload = () => {
     setNotice(undefined);
@@ -152,6 +174,24 @@ export function BoardPage({
         }}
         onOpenDetails={openDetails}
         onOpenSettings={mayOpenSettings ? openSettings : undefined}
+        onFavoriteChange={
+          isMember
+            ? (favorite) => {
+                cache.update((current) => withFavorite(current, favorite));
+                setFavorite(key, favorite, () => {
+                  cache.update((current) => withFavorite(current, !favorite));
+                });
+              }
+            : undefined
+        }
+        onSortModeChange={(column, mode) => {
+          setNotice(undefined);
+          setSortMode(column.id, mode, (error) => {
+            setNotice({
+              message: `“${column.name}” couldn’t be sorted: ${error instanceof ApiError ? error.message : 'Flowe can’t be reached.'}`,
+            });
+          });
+        }}
         onLeave={
           isOwner
             ? undefined

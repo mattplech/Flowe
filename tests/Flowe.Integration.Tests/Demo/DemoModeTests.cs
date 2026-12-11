@@ -55,6 +55,25 @@ public sealed class DemoModeTests(DemoFloweApp app) : IClassFixture<DemoFloweApp
     }
 
     [Fact]
+    public async Task The_Super_Admin_has_favorites_recently_opened_projects_and_a_sorted_column()
+    {
+        using var browser = await SignedInAsync(DemoAccounts.John);
+
+        var projects = (await browser.Http.GetFromJsonAsync<JsonElement>("/api/v1/projects", Cancellation)).EnumerateArray().ToList();
+        var board = await browser.ReadBoardAsync("WEB");
+
+        projects.Where(project => project.GetProperty("favorite").GetBoolean())
+            .Select(project => project.GetProperty("key").GetString())
+            .ShouldBe(["WEB", "LAUNCH"], ignoreOrder: true);
+        projects.OrderByDescending(project => project.GetProperty("lastOpenedAt").GetDateTimeOffset())
+            .Select(project => project.GetProperty("key").GetString())
+            .ShouldBe(["WEB", "APP", "LAUNCH"]);
+        var inProgress = board.GetProperty("columns").EnumerateArray()
+            .Single(column => column.GetProperty("name").GetString() == "In Progress").GetProperty("id").GetGuid();
+        board.GetProperty("sortModes").GetProperty(inProgress.ToString()).GetString().ShouldBe("dueDate");
+    }
+
+    [Fact]
     public async Task A_board_has_its_columns_and_tasks_in_order_with_completed_tasks_in_the_done_column()
     {
         using var browser = await SignedInAsync(DemoAccounts.John);

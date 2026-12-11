@@ -10,6 +10,7 @@ using Flowe.Application.Boards.GetBoard;
 using Flowe.Application.Columns.CreateColumn;
 using Flowe.Application.Columns.DeleteColumn;
 using Flowe.Application.Columns.MoveColumn;
+using Flowe.Application.Columns.SetSortMode;
 using Flowe.Application.Columns.UpdateColumn;
 using Flowe.Application.Common.Actors;
 using Flowe.Application.Common.Authorization;
@@ -38,6 +39,8 @@ using Flowe.Application.Projects.CreateProject;
 using Flowe.Application.Projects.DeleteProject;
 using Flowe.Application.Projects.GetProject;
 using Flowe.Application.Projects.ListOwnProjects;
+using Flowe.Application.Projects.RecordProjectOpened;
+using Flowe.Application.Projects.SetFavorite;
 using Flowe.Application.Projects.TransferOwnership;
 using Flowe.Application.Projects.UpdateProject;
 using Flowe.Application.Registration.CheckInviteLink;
@@ -112,6 +115,10 @@ public sealed class AuthorizationMatrixTests(AuthorizationMatrixApp app) : IClas
         [typeof(GetProject)] = app => Get($"/api/v1/projects/{app.ProjectKey}"),
         [typeof(UpdateProject)] = app => Send(HttpMethod.Patch, $"/api/v1/projects/{app.ProjectKey}", new { color = "teal" }),
         [typeof(GetBoard)] = app => Get($"/api/v1/projects/{app.ProjectKey}/board"),
+        [typeof(SetFavorite)] = app => Send(HttpMethod.Put, $"/api/v1/projects/{app.ProjectKey}/favorite"),
+        [typeof(RecordProjectOpened)] = app => Send(HttpMethod.Post, $"/api/v1/projects/{app.ProjectKey}/opened"),
+        [typeof(SetSortMode)] = app =>
+            Send(HttpMethod.Put, $"/api/v1/projects/{app.ProjectKey}/columns/{app.Columns.First}/sort-mode", new { mode = "dueDate" }),
         [typeof(CreateColumn)] = app => Send(HttpMethod.Post, $"/api/v1/projects/{app.ProjectKey}/columns"),
         [typeof(UpdateColumn)] = async app =>
             await Send(HttpMethod.Patch, $"/api/v1/projects/{app.ProjectKey}/columns/{await NewColumnAsync(app)}", new { name = $"Renamed {Next()}" }),

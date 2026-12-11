@@ -5,8 +5,8 @@ import type { ApiProjectSummary, PermissionCode } from './api';
 import { roleLabels, type OwnInvitation } from './membersApi';
 
 /**
- * What the home page shows of a project (requirements §13.8). Project tags, favorites and the
- * members viewing it come from the API with the steps that bring them; until then they are empty.
+ * What the home page shows of a project (requirements §13.8). Project tags and the members viewing
+ * it come from the API with the steps that bring them; until then they are empty.
  */
 export interface ProjectSummary {
   id: string;
@@ -22,6 +22,8 @@ export interface ProjectSummary {
   favorite: boolean;
   /** When anything in the project last changed, as an ISO 8601 instant. */
   lastEditedAt: string;
+  /** When the signed-in user last opened its board, as an ISO 8601 instant; never, if absent. */
+  lastOpenedAt?: string | undefined;
   /** The members viewing the project right now (requirements §9.4). */
   viewers: readonly AvatarUser[];
   /** The user's permissions in the project, which decide the items of its options menu. */
@@ -37,8 +39,9 @@ export function toProjectSummary(project: ApiProjectSummary): ProjectSummary {
     owner: { id: project.owner.id, displayName: project.owner.displayName },
     taskCount: project.taskCount,
     tags: [],
-    favorite: false,
+    favorite: project.favorite,
     lastEditedAt: project.lastChangedAt,
+    lastOpenedAt: project.lastOpenedAt ?? undefined,
     viewers: [],
     permissions: project.permissions,
   };

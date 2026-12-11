@@ -9,7 +9,7 @@ namespace Flowe.Infrastructure.Persistence.Repositories;
 
 internal sealed class BoardReader(FloweDbContext db, UnitOfWork unitOfWork) : IBoardReader
 {
-    public async Task<Board> GetAsync(Guid projectId, CancellationToken cancellationToken)
+    public async Task<Board> GetAsync(Guid projectId, Guid userId, CancellationToken cancellationToken)
     {
         var project = await (
             from row in db.Projects.AsNoTracking().Where(project => project.Id == projectId)
@@ -23,11 +23,17 @@ internal sealed class BoardReader(FloweDbContext db, UnitOfWork unitOfWork) : IB
                 row.Color,
                 lastChange.ChangedAt,
                 row.Version,
+                Favorite = db.ProjectUserStates.Any(state => state.ProjectId == row.Id && state.UserId == userId && state.Favorite),
             }).SingleAsync(cancellationToken);
         var columns = await db.Columns.AsNoTracking().Where(column => column.ProjectId == projectId).ToListAsync(cancellationToken);
         var tasks = await TaskReader.ListSummariesAsync(db, projectId, project.Key, cancellationToken);
         var counts = tasks.CountBy(task => task.ColumnId).ToDictionary();
         var members = await MemberReader.ListMembersAsync(db, projectId, cancellationToken);
+        var sortModes = await (
+            from preference in db.ColumnSortPreferences.AsNoTracking()
+            join column in db.Columns.AsNoTracking() on preference.ColumnId equals column.Id
+            where column.ProjectId == projectId && preference.UserId == userId
+            select new { preference.ColumnId, preference.Mode }).ToListAsync(cancellationToken);
 
         return new Board(
             new BoardProject(
@@ -39,11 +45,13 @@ internal sealed class BoardReader(FloweDbContext db, UnitOfWork unitOfWork) : IB
                 tasks.Count,
                 members.Count,
                 project.ChangedAt,
-                project.Version),
+                project.Version,
+                project.Favorite),
             [.. columns.OrderBy(column => column.OrderKey).Select(column => ToBoardColumn(column, counts.GetValueOrDefault(column.Id)))],
             tasks,
             members,
-            []);
+            [],
+            sortModes.ToDictionary(sort => sort.ColumnId, sort => sort.Mode.ToContract()));
     }
 
     public async Task<BoardColumn?> FindColumnAsync(Guid projectId, Guid columnId, CancellationToken cancellationToken)

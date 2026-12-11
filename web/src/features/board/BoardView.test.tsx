@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import { render, screen, within } from '@testing-library/react';
+import { act, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Board, BoardColumn, BoardTask, Permission } from './api';
 import { BoardView, type BoardViewProps } from './BoardView';
-import { boardModel } from './dnd/dragStore';
+import { boardModel, useDragState } from './dnd/dragStore';
 
 const now = new Date('2026-12-04T12:00:00Z');
 
@@ -48,6 +48,7 @@ function sampleBoard(permissions: Permission[] = owner): Board {
       memberCount: 7,
       lastChangedAt: '2026-12-04T11:56:00Z',
       version: 1,
+      favorite: false,
     },
     columns: [
       column('1', 'To Do', { color: 'blue' }),
@@ -57,6 +58,7 @@ function sampleBoard(permissions: Permission[] = owner): Board {
     tasks: [],
     members: [],
     permissions,
+    sortModes: {},
   };
 }
 
@@ -87,6 +89,7 @@ function handlers() {
     onMoveColumn: vi.fn(),
     onAddColumn: vi.fn(),
     onDeleteColumn: vi.fn(),
+    onSortModeChange: vi.fn(),
     columnActions: {
       onRename: vi.fn(() => Promise.resolve<string | undefined>(undefined)),
       onRecolor: vi.fn(),
@@ -505,6 +508,134 @@ describe('the board', () => {
       after: undefined,
       before: 'task-WEB-3',
     });
+  });
+
+  it('offers every member the sort menu, with the mode in use checked', async () => {
+    const board = { ...sampleBoard(['view']), sortModes: { '1': 'dueDate' as const } };
+    const { onSortModeChange } = renderBoard({ board });
+
+    await userEvent.click(screen.getByRole('button', { name: 'Sort column To Do' }));
+    const menu = screen.getByRole('menu');
+    const items = within(menu).getAllByRole('menuitemradio');
+    expect(items.map((item) => item.textContent)).toEqual([
+      'Manual',
+      'Title A–Z',
+      'Title Z–A',
+      'Newest first',
+      'Oldest first',
+      'Recently updated',
+      'Due date',
+      'Priority',
+    ]);
+    expect(
+      within(menu).getByRole('menuitemradio', { name: 'Due date' }).getAttribute('aria-checked'),
+    ).toBe('true');
+
+    await userEvent.click(within(menu).getByRole('menuitemradio', { name: 'Priority' }));
+    expect(onSortModeChange).toHaveBeenCalledWith(expect.objectContaining({ id: '1' }), 'priority');
+  });
+
+  it('shows a sorted column’s cards in its sort mode, with a note that says so', () => {
+    const board = { ...sampleBoard(), sortModes: { '1': 'titleAscending' as const } };
+    board.tasks = [
+      task('WEB-1', '1', { orderKey: 'a1', title: 'Banana' }),
+      task('WEB-2', '1', { orderKey: 'a2', title: 'Apple' }),
+      task('WEB-3', '2', { orderKey: 'a1', title: 'Zebra' }),
+      task('WEB-4', '2', { orderKey: 'a2', title: 'Ant' }),
+    ];
+    renderBoard({ board });
+
+    const cardsIn = (column: string) =>
+      within(screen.getByRole('list', { name: `Tasks in ${column}` }))
+        .getAllByRole('button')
+        .map((card) => card.getAttribute('aria-label'));
+    expect(cardsIn('To Do')).toEqual(['WEB-2: Apple', 'WEB-1: Banana']);
+    expect(cardsIn('In Progress')).toEqual(['WEB-3: Zebra', 'WEB-4: Ant']);
+    expect(screen.getByText('Sorted by title, A–Z')).toBeDefined();
+    expect(screen.getAllByText(/^Sorted/)).toHaveLength(1);
+  });
+
+  it('sends a task dropped into a sorted column to the bottom of the manual order, where the sort shows it', () => {
+    const board = { ...sampleBoard(), sortModes: { '2': 'priority' as const } };
+    board.tasks = [
+      task('WEB-1', '1', { orderKey: 'a1', priority: 'high' }),
+      task('WEB-2', '2', { orderKey: 'a1', priority: 'critical' }),
+      task('WEB-3', '2', { orderKey: 'a2', priority: 'low' }),
+    ];
+    const { onMoveTask } = renderBoard({ board });
+
+    expect(boardModel()?.landingIndex('task-WEB-1', '2')).toBe(1);
+    boardModel()?.onMoveTask('task-WEB-1', '2', 1);
+
+    expect(onMoveTask).toHaveBeenCalledWith({ taskId: 'task-WEB-1', columnId: '2' });
+    expect(boardModel()?.columns.get('2')?.isSorted).toBe(true);
+    expect(boardModel()?.columns.get('1')?.isSorted).toBe(false);
+  });
+
+  it('offers to switch a column to manual after its cards were reordered by dragging', async () => {
+    const onSortModeChange = vi.fn();
+    renderBoard({ board: { ...sampleBoard(), sortModes: { '1': 'dueDate' } }, onSortModeChange });
+
+    act(() => {
+      useDragState.setState({ sortNoticeColumnId: '1' });
+    });
+    expect(screen.getByText(/is sorted: Due date\./).closest('[role="status"]')).not.toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: 'Switch to manual' }));
+
+    expect(onSortModeChange).toHaveBeenCalledWith(expect.objectContaining({ id: '1' }), 'manual');
+    expect(screen.queryByRole('button', { name: 'Switch to manual' })).toBeNull();
+  });
+
+  it('stars the project, and shows no star to someone who isn’t a member', async () => {
+    const onFavoriteChange = vi.fn();
+    const { unmount } = render(
+      <BoardView
+        board={sampleBoard()}
+        now={now}
+        {...handlers()}
+        onFavoriteChange={onFavoriteChange}
+      />,
+    );
+    await userEvent.click(screen.getByRole('button', { name: 'Favorite Website relaunch' }));
+    expect(onFavoriteChange).toHaveBeenCalledWith(true);
+    unmount();
+
+    render(<BoardView board={sampleBoard()} now={now} {...handlers()} />);
+    expect(screen.queryByRole('button', { name: 'Favorite Website relaunch' })).toBeNull();
+  });
+
+  it('lets the other cards glide while one is dragged, but never the dragged card itself', () => {
+    const board = sampleBoard();
+    board.tasks = [task('WEB-1', '1', { orderKey: 'a1' }), task('WEB-2', '1', { orderKey: 'a2' })];
+    renderBoard({ board });
+    // By its task ID: the dragged card's slot is hidden from screen readers while it is dragged.
+    const slotOf = (key: string) => document.querySelector(`[data-slot-id="task-${key}"]`);
+    expect(slotOf('WEB-2')?.hasAttribute('data-animated')).toBe(false);
+
+    act(() => {
+      useDragState.setState({
+        drag: {
+          taskId: 'task-WEB-1',
+          sourceColumnId: '1',
+          originIndex: 0,
+          mode: 'pointer',
+          target: { columnId: '1', index: 1 },
+          slotSize: 100,
+          width: 260,
+          height: 92,
+          phase: 'dragging',
+          refusedReorder: false,
+        },
+      });
+    });
+    // The dragged card's slot jumps to its new place when the drop lands, under the overlay.
+    expect(slotOf('WEB-1')?.hasAttribute('data-animated')).toBe(false);
+    expect(slotOf('WEB-2')?.hasAttribute('data-animated')).toBe(true);
+
+    act(() => {
+      useDragState.setState({ drag: null });
+    });
+    expect(slotOf('WEB-2')?.hasAttribute('data-animated')).toBe(false);
   });
 
   it('turns a column dropped by its header into its neighbours, never past the done column', () => {

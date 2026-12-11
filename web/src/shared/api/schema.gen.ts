@@ -104,6 +104,41 @@ export interface paths {
         patch: operations["UpdateProject"];
         trace?: never;
     };
+    "/api/v1/projects/{project}/favorite": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Marks the project as one of your favorites, which come first in the navigation menu. */
+        put: operations["AddFavorite"];
+        post?: never;
+        /** Removes the project from your favorites. */
+        delete: operations["RemoveFavorite"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project}/opened": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Records that you opened the project's board, for the recent projects of the home page. */
+        post: operations["RecordProjectOpened"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/projects/{project}/ownership": {
         parameters: {
             query?: never;
@@ -199,6 +234,26 @@ export interface paths {
          * @description A neighbour that is no longer a column of the project is ignored. The done column doesn't move, and no column goes after it.
          */
         post: operations["MoveColumn"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project}/columns/{columnId}/sort-mode": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Sets how you see the column's tasks. Personal: other members' columns don't change.
+         * @description The board always returns tasks in manual order; the client sorts them, falling back to the manual order on ties.
+         */
+        put: operations["SetColumnSortMode"];
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -772,6 +827,13 @@ export interface components {
             members: components["schemas"]["MemberSummary"][];
             /** @description The user's permissions in the project, which decide the controls shown. */
             permissions: components["schemas"]["PermissionCode"][];
+            /**
+             * @description The user's own sort mode of each column they don't see in manual order, by column ID
+             *     (requirements §8.4); a column left out is in manual order.
+             */
+            sortModes: {
+                [key: string]: components["schemas"]["SortMode"];
+            };
         };
         /** @description A column of a board (requirements §8.2). */
         BoardColumn: {
@@ -839,6 +901,8 @@ export interface components {
              * @description Increases with every edit of the name or description, for conflict detection (requirements §9.1).
              */
             version: number;
+            /** @description Whether the user marked the project as one of their favorites (requirements §13.8). */
+            favorite: boolean;
         };
         /**
          * @description Whether an invite link can still be used, asked when the registration page opens (architecture:
@@ -1211,8 +1275,8 @@ export interface components {
             available: boolean;
         };
         /**
-         * @description A project as the home page shows it (requirements §13.8). Project tags, favorites and presence
-         *     join it with the steps that bring them (architecture: Delivery plan).
+         * @description A project as the home page shows it (requirements §13.8). Project tags and presence join it
+         *     with the steps that bring them (architecture: Delivery plan).
          */
         ProjectSummary: {
             /**
@@ -1240,6 +1304,13 @@ export interface components {
             lastChangedAt: string;
             /** @description The user's permissions in the project, which decide the items of its options menu. */
             permissions: components["schemas"]["PermissionCode"][];
+            /** @description Whether the user marked the project as one of their favorites. */
+            favorite: boolean;
+            /**
+             * Format: date-time
+             * @description When the user last opened the project's board, if ever; the most recent make up "Pick up where you left off".
+             */
+            lastOpenedAt?: null | string;
         };
         /**
          * @description Confirms the signed-in user's identity again, before a sensitive action (requirements §6.4).
@@ -1284,6 +1355,17 @@ export interface components {
         SignIn: {
             username: string;
             password: string;
+        };
+        /**
+         * @description How a user sees one column's tasks (requirements §8.4), as requests and results name it. It
+         *     mirrors Domain's sort modes, which presentation code can't see (ADR 0001).
+         * @enum {unknown}
+         */
+        SortMode: "manual" | "titleAscending" | "titleDescending" | "newestFirst" | "oldestFirst" | "recentlyUpdated" | "dueDate" | "priority";
+        /** @description A column's sort mode for you (requirements §8.4). */
+        SortModeBody: {
+            /** @description How you see the column's tasks from now on; manual is the order every member shares. */
+            mode: components["schemas"]["SortMode"];
         };
         /**
          * @description A system permission (requirements §6.7), as results name it. It mirrors Domain's catalog, which
@@ -2042,6 +2124,228 @@ export interface operations {
             };
         };
     };
+    AddFavorite: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+        };
+    };
+    RemoveFavorite: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+        };
+    };
+    RecordProjectOpened: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+        };
+    };
     TransferOwnership: {
         parameters: {
             query?: never;
@@ -2461,6 +2765,94 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["BoardColumn"];
                 };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+        };
+    };
+    SetColumnSortMode: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project: string;
+                columnId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SortModeBody"];
+            };
+        };
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Bad Request */
             400: {
