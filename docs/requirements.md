@@ -739,10 +739,11 @@ Rank: Owner > Admin > Member > Viewer.
 
 **Trash view**
 
+- A page of its own at `/p/{key}/trash`, an alternative view of the board, opened by the Trash button in the board header (§8.1). Its header has "Back to board" and, with PurgeTrash, "Empty trash".
 - Looks like the normal board but shows only deleted items, read-only: no dragging. Restoring and permanent deletion are done with buttons or a menu on each item.
 - Shows only columns that are deleted or contain deleted tasks, in board order. Every task is shown in its own column. A column that isn't deleted appears normally, without a tint, as the container for its deleted tasks.
-- Deleted columns: dashed red outline and a red header with a "Deleted" label.
-- Deleted tasks: a light red fill.
+- Deleted columns: a light red fill, a dashed red outline and a "Deleted" label in the header.
+- Deleted tasks: the normal card, without a tint. Everything on the page is in the trash, and the card's "Deleted" label marks it.
 - All trash items have a subdued look, achieved with colors that still meet WCAG AA contrast, not with transparency.
 - Color is never the only signal: every deleted item shows a "Deleted" label or icon with who deleted it, when, and how many days remain until permanent deletion. Tasks deleted on their own show their own deletion info; tasks deleted together with their column show the column's.
 - **Deleted tags** appear in a row at the top of the trash view (only with ManageTags): struck-through chips showing who deleted them, when and how many tasks used them, with buttons to restore or permanently delete. Deleted tasks that carry a deleted tag show that chip struck through.
@@ -835,6 +836,7 @@ Until the trash exists (§8.8), deleting a task, column or tag is permanent and 
 - Records every change in a project: actor (§5.3), time, action, target, and old and new values for field changes.
 - **Descriptions are the exception:** for a change to a task's or project's description, the log records only that the description changed, not its old and new text. Descriptions can be long, and keeping every version would make the log large and keep deleted text around until retention removes it.
 - Readable with ViewActivityLog (Owner, Admin): per project with filters (user, action type, date range), and per task as the task's history.
+- The project's log opens over the board at `/p/{key}?activity`, from the Activity button in the board header (§8.1).
 - Entries are removed when their retention period ends (§10.3), and together with their project.
 - Recording works from the first milestone that changes project data (§5.4).
 
