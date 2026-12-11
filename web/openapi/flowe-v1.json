@@ -4346,6 +4346,335 @@
         }
       }
     },
+    "/api/v1/projects/{project}/activity": {
+      "get": {
+        "tags": [
+          "Activity"
+        ],
+        "summary": "The project's activity log, newest first; needs ViewActivityLog.",
+        "description": "Filters: `user`, the ID of the user who made the changes; `group`, a group of actions: `tasks`, `columns`, `members`, `project`, `tags`; `from` and `to`, days such as 2026-12-01 in your time zone, both included. Returns `{ items, nextCursor }`: pass `nextCursor` as `cursor` for the next, older page; it is left out after the last page. `limit` is 50 when left out, at most 200. Rate-limited per user: 60 log queries a minute by default.",
+        "operationId": "ListActivity",
+        "parameters": [
+          {
+            "name": "project",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "user",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "group",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ActivityPage"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/tasks/{task}/history": {
+      "get": {
+        "tags": [
+          "Activity"
+        ],
+        "summary": "The task's history, newest first, with the number of its entries; needs ViewActivityLog.",
+        "description": "Returns `{ items, nextCursor }`: pass `nextCursor` as `cursor` for the next, older page; it is left out after the last page. `limit` is 50 when left out, at most 200. Rate-limited per user: 60 log queries a minute by default.",
+        "operationId": "GetTaskHistory",
+        "parameters": [
+          {
+            "name": "task",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TaskHistoryPage"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/files/{id}": {
+      "get": {
+        "tags": [
+          "Files"
+        ],
+        "summary": "A file's content, such as an avatar, which any signed-in user may see.",
+        "description": "A file's content never changes; a new avatar is a new file. Avatars may therefore be cached for good.",
+        "operationId": "GetFile",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "image/webp": {
+                "schema": {
+                  "type": "string",
+                  "format": "byte"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/auth/sign-in": {
       "post": {
         "tags": [
@@ -5337,94 +5666,19 @@
           }
         }
       }
-    },
-    "/api/v1/files/{id}": {
-      "get": {
-        "tags": [
-          "Files"
-        ],
-        "summary": "A file's content, such as an avatar, which any signed-in user may see.",
-        "description": "A file's content never changes; a new avatar is a new file. Avatars may therefore be cached for good.",
-        "operationId": "GetFile",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "image/webp": {
-                "schema": {
-                  "type": "string",
-                  "format": "byte"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Unauthorized",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiProblem"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Forbidden",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiProblem"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Not Found",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiProblem"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "Conflict",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiProblem"
-                }
-              }
-            }
-          },
-          "429": {
-            "description": "Too Many Requests",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiProblem"
-                }
-              }
-            }
-          }
-        }
-      }
     }
   },
   "components": {
     "schemas": {
+      "AccessChannel": {
+        "enum": [
+          "browser",
+          "restApi",
+          "mcp",
+          "system"
+        ],
+        "description": "How a request reached Flowe, decided only by its credential (requirements §6.10, ADR 0004).\nAccessChannel.System belongs to the System actor, which no credential can produce."
+      },
       "ActiveInvite": {
         "required": [
           "id",
@@ -5451,6 +5705,239 @@
           }
         },
         "description": "An invite link that can still be used, and so revoked."
+      },
+      "ActivityActor": {
+        "required": [
+          "user",
+          "channel"
+        ],
+        "type": "object",
+        "properties": {
+          "user": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "The user; none only for the System actor.",
+                "$ref": "#/components/schemas/Person"
+              }
+            ]
+          },
+          "channel": {
+            "description": "How the change reached Flowe.",
+            "$ref": "#/components/schemas/AccessChannel"
+          },
+          "clientName": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The token's or connected app's name, for changes not made in the browser."
+          }
+        },
+        "description": "Who made a change, shown as \"John (via Claude)\" (requirements §5.3)."
+      },
+      "ActivityChange": {
+        "required": [
+          "field",
+          "valuesOmitted",
+          "oldUser",
+          "newUser"
+        ],
+        "type": "object",
+        "properties": {
+          "field": {
+            "type": "string",
+            "description": "The field, such as `title`, `column` or `assignees`."
+          },
+          "oldValue": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The value before, as text; none when it was empty or wasn't recorded."
+          },
+          "newValue": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The value after, as text; none when it became empty or wasn't recorded."
+          },
+          "valuesOmitted": {
+            "type": "boolean",
+            "description": "True when the values are left out on purpose, as for descriptions (requirements §10.1)."
+          },
+          "oldUser": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "For fields whose values are people, such as assignees: the person the old value names.",
+                "$ref": "#/components/schemas/Person"
+              }
+            ]
+          },
+          "newUser": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "The person the new value names.",
+                "$ref": "#/components/schemas/Person"
+              }
+            ]
+          }
+        },
+        "description": "A changed field."
+      },
+      "ActivityEntry": {
+        "required": [
+          "id",
+          "occurredAt",
+          "actor",
+          "action",
+          "target",
+          "task",
+          "changes"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The entry's ID.",
+            "format": "uuid"
+          },
+          "occurredAt": {
+            "type": "string",
+            "description": "When it happened.",
+            "format": "date-time"
+          },
+          "actor": {
+            "description": "Who did it, and through which channel.",
+            "$ref": "#/components/schemas/ActivityActor"
+          },
+          "action": {
+            "type": "string",
+            "description": "What happened, as a stable code such as `task.moved`; new codes may be added."
+          },
+          "target": {
+            "description": "What it happened to.",
+            "$ref": "#/components/schemas/ActivityEntryTarget"
+          },
+          "task": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "The task whose history the entry belongs to, if any.",
+                "$ref": "#/components/schemas/ActivityEntryTask"
+              }
+            ]
+          },
+          "changes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ActivityChange"
+            },
+            "description": "The changed fields with their old and new values."
+          }
+        },
+        "description": "One entry of a project's activity log or of a task's history (requirements §10.1), as the API\nreturns it. People are shown by their current names; everything else is as it was when it happened."
+      },
+      "ActivityEntryTarget": {
+        "required": [
+          "type",
+          "id",
+          "label",
+          "user"
+        ],
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string",
+            "description": "A stable code: `project`, `column`, `task`, `tag`, `project_tag` or `member`; new codes may be added."
+          },
+          "id": {
+            "type": "string",
+            "description": "The target's ID.",
+            "format": "uuid"
+          },
+          "label": {
+            "type": "string",
+            "description": "Its name when it happened, such as a column's name; a task's key; a member's username."
+          },
+          "user": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "For members and invited users, the person, with their current name.",
+                "$ref": "#/components/schemas/Person"
+              }
+            ]
+          }
+        },
+        "description": "What an entry is about."
+      },
+      "ActivityEntryTask": {
+        "required": [
+          "id",
+          "key",
+          "exists"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The task's ID.",
+            "format": "uuid"
+          },
+          "key": {
+            "type": "string",
+            "description": "Its task key."
+          },
+          "title": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Its title when it happened; none for entries written before titles were recorded."
+          },
+          "exists": {
+            "type": "boolean",
+            "description": "Whether it can be opened: false once it has been deleted."
+          }
+        },
+        "description": "The task an entry belongs to."
+      },
+      "ActivityPage": {
+        "required": [
+          "items"
+        ],
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ActivityEntry"
+            },
+            "description": "The entries."
+          },
+          "nextCursor": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Where the next, older page starts; none after the last page."
+          }
+        },
+        "description": "A page of a project's activity log, newest first."
       },
       "ApiProblem": {
         "required": [
@@ -7291,6 +7778,35 @@
         },
         "description": "A task with everything the task detail dialog shows (requirements §8.3)."
       },
+      "TaskHistoryPage": {
+        "required": [
+          "items",
+          "totalCount"
+        ],
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ActivityEntry"
+            },
+            "description": "The entries."
+          },
+          "nextCursor": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Where the next, older page starts; none after the last page."
+          },
+          "totalCount": {
+            "type": "integer",
+            "description": "How many entries the history holds in all, which its heading shows (requirements §8.3).",
+            "format": "int32"
+          }
+        },
+        "description": "A page of a task's history, newest first."
+      },
       "TaskMoveTarget": {
         "required": [
           "columnId"
@@ -7572,6 +8088,12 @@
       "name": "Members"
     },
     {
+      "name": "Activity"
+    },
+    {
+      "name": "Files"
+    },
+    {
       "name": "Session"
     },
     {
@@ -7582,9 +8104,6 @@
     },
     {
       "name": "Profile"
-    },
-    {
-      "name": "Files"
     }
   ]
 }

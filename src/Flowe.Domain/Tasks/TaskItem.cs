@@ -132,7 +132,7 @@ public sealed class TaskItem : AggregateRoot
             _assigneesLoaded = true,
             _tagsLoaded = true,
         };
-        task.Raise(new TaskCreated(projectId, id, key.Value, fields.Title.Value, column.Id));
+        task.Raise(new TaskCreated(projectId, id, key.Value, fields.Title.Value, column.Id, column.Name));
         return task;
     }
 
@@ -188,7 +188,7 @@ public sealed class TaskItem : AggregateRoot
         Version++;
         Revision++;
         UpdatedAt = now;
-        Raise(new TaskUpdated(ProjectId, Id, key.Value, changed));
+        Raise(new TaskUpdated(ProjectId, Id, key.Value, Title.Value, changed));
         return DomainResult.Success;
     }
 
@@ -226,7 +226,7 @@ public sealed class TaskItem : AggregateRoot
 
         OrderKey = orderKey;
         Revision++;
-        Raise(new TaskMoved(ProjectId, Id, key.Value, from.Id, from.Name, to.Id, to.Name));
+        Raise(new TaskMoved(ProjectId, Id, key.Value, Title.Value, from.Id, from.Name, to.Id, to.Name));
     }
 
     /// <summary>
@@ -282,7 +282,7 @@ public sealed class TaskItem : AggregateRoot
         _assignees.Add(new TaskAssignee(Id, userId, now));
         UpdatedAt = now;
         Revision++;
-        Raise(new TaskAssigneeAdded(ProjectId, Id, key.Value, userId));
+        Raise(new TaskAssigneeAdded(ProjectId, Id, key.Value, Title.Value, userId));
         return DomainResult.Success;
     }
 
@@ -298,7 +298,7 @@ public sealed class TaskItem : AggregateRoot
         _assignees.Remove(assignee);
         UpdatedAt = now;
         Revision++;
-        Raise(new TaskAssigneeRemoved(ProjectId, Id, key.Value, userId));
+        Raise(new TaskAssigneeRemoved(ProjectId, Id, key.Value, Title.Value, userId));
     }
 
     /// <summary>The repository loaded the tags with the task, those in the trash included, so they can be changed.</summary>
@@ -332,7 +332,7 @@ public sealed class TaskItem : AggregateRoot
         _tags.Add(new TaskTag(Id, tag.Id, now));
         UpdatedAt = now;
         Revision++;
-        Raise(new TaskTagAdded(ProjectId, Id, key.Value, tag.Id, tag.Name.Value));
+        Raise(new TaskTagAdded(ProjectId, Id, key.Value, Title.Value, tag.Id, tag.Name.Value));
         return DomainResult.Success;
     }
 
@@ -355,7 +355,7 @@ public sealed class TaskItem : AggregateRoot
         _tags.Remove(tag);
         UpdatedAt = now;
         Revision++;
-        Raise(new TaskTagRemoved(ProjectId, Id, key.Value, tagId, tagName));
+        Raise(new TaskTagRemoved(ProjectId, Id, key.Value, Title.Value, tagId, tagName));
     }
 
     /// <summary>Deletes the task for good, until the trash exists (requirements §8.11).</summary>

@@ -19,6 +19,7 @@ export const Route = createFileRoute('/_app/p/$key')({
         taskKey={search.task}
         details={search.details !== undefined}
         settings={search.settings !== undefined}
+        activity={search.activity !== undefined}
       />
     );
   },

@@ -22,7 +22,7 @@ public sealed class TaskItemTests
         task.UpdatedAt.ShouldBe(TestData.Now);
         task.CompletedAt.ShouldBeNull();
         task.DeletedAt.ShouldBeNull();
-        task.PullEvents().ShouldHaveSingleItem().ShouldBe(new TaskCreated(ProjectId, task.Id, "WEB-42", "Pricing page copy", task.ColumnId));
+        task.PullEvents().ShouldHaveSingleItem().ShouldBe(new TaskCreated(ProjectId, task.Id, "WEB-42", "Pricing page copy", task.ColumnId, "To Do"));
     }
 
     [Fact]
@@ -52,7 +52,7 @@ public sealed class TaskItemTests
 
         (task.Title.Value, task.Priority, task.DueAt).ShouldBe(("Pricing copy", TaskPriority.High, (DateTimeOffset?)due));
         (task.Version, task.Revision, task.UpdatedAt).ShouldBe((2, 2L, Later));
-        task.PullEvents().ShouldHaveSingleItem().ShouldBe(new TaskUpdated(ProjectId, task.Id, "WEB-42",
+        task.PullEvents().ShouldHaveSingleItem().ShouldBe(new TaskUpdated(ProjectId, task.Id, "WEB-42", "Pricing copy",
         [
             new TaskFieldChange("title", "Pricing page copy", "Pricing copy"),
             new TaskFieldChange("priority", "normal", "high"),
@@ -133,7 +133,7 @@ public sealed class TaskItemTests
         (task.Version, task.Revision).ShouldBe((1, 2L));
         task.CompletedAt.ShouldBeNull();
         task.PullEvents().ShouldHaveSingleItem()
-            .ShouldBe(new TaskMoved(ProjectId, task.Id, "WEB-42", from.Id, "To Do", to.Id, "In Progress"));
+            .ShouldBe(new TaskMoved(ProjectId, task.Id, "WEB-42", "Pricing page copy", from.Id, "To Do", to.Id, "In Progress"));
     }
 
     [Fact]

@@ -80,7 +80,16 @@ export function HomePage() {
         }}
         onLeaveProject={setLeaving}
         onOpenProject={(project, dialog) => {
-          setOpen({ project, dialog });
+          if (dialog === 'activity') {
+            // The log opens over the board (requirements §10.1).
+            void navigate({
+              to: '/p/$key',
+              params: { key: project.key },
+              search: { activity: '' },
+            });
+          } else {
+            setOpen({ project, dialog });
+          }
         }}
       />
       {open?.dialog === 'details' && (

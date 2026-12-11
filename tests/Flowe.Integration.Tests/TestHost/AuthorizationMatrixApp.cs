@@ -45,6 +45,7 @@ public sealed class AuthorizationMatrixApp(PostgresServer postgres) : FloweApp(p
         ["FLOWE_RATE_LIMIT_PROJECT_KEY_CHECKS_PER_DAY"] = "100000",
         ["FLOWE_RATE_LIMIT_CREDENTIAL_CREATIONS_PER_HOUR"] = "100000",
         ["FLOWE_RATE_LIMIT_SEARCHES_PER_MINUTE"] = "100000",
+        ["FLOWE_RATE_LIMIT_LOG_QUERIES_PER_MINUTE"] = "100000",
         ["FLOWE_MAX_OWNED_PROJECTS_PER_USER"] = "0",
     };
 

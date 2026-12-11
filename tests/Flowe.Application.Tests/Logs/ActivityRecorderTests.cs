@@ -30,7 +30,7 @@ public sealed class ActivityRecorderTests
         var projectId = Guid.NewGuid();
         var taskId = Guid.NewGuid();
 
-        _recorder.Record(projectId, "task.moved", new ActivityTarget("task", taskId, "WEB-42"), taskId);
+        _recorder.Record(projectId, "task.moved", new ActivityTarget("task", taskId, "WEB-42"), new ActivityTask(taskId, "Pricing page"));
 
         _entry.ShouldNotBeNull();
         _entry.OccurredAt.ShouldBe(TestData.Now);
@@ -38,7 +38,7 @@ public sealed class ActivityRecorderTests
         _entry.ActorUserId.ShouldBe(actor.UserId);
         _entry.ActorChannel.ShouldBe(AccessChannel.Mcp);
         _entry.ActorClientName.ShouldBe("Claude");
-        _entry.TaskId.ShouldBe(taskId);
+        (_entry.TaskId, _entry.TaskTitle).ShouldBe((taskId, "Pricing page"));
         _entry.TargetLabel.ShouldBe("WEB-42");
         _entry.Changes.ShouldBeNull();
     }
@@ -56,6 +56,37 @@ public sealed class ActivityRecorderTests
 
         _entry!.Changes.ShouldBe(
             """[{"field":"title","oldValue":"Old","newValue":"New","valuesOmitted":false},{"field":"description","oldValue":null,"newValue":null,"valuesOmitted":true}]""");
+    }
+
+    [Fact]
+    public void Records_the_users_that_values_name_so_the_log_shows_their_current_names()
+    {
+        _actorContext.Set(TestData.BrowserActor(TestData.SuperAdmin()));
+        var userId = Guid.Parse("0193b7a0-0000-7000-8000-000000000001");
+
+        _recorder.Record(
+            Guid.NewGuid(),
+            "task.assignee_added",
+            new ActivityTarget("task", Guid.NewGuid(), "WEB-42"),
+            changes: [new FieldChange("assignees", null, "mira") { NewUserId = userId }]);
+
+        _entry!.Changes.ShouldBe(
+            """[{"field":"assignees","oldValue":null,"newValue":"mira","newUserId":"0193b7a0-0000-7000-8000-000000000001","valuesOmitted":false}]""");
+    }
+
+    [Fact]
+    public void Long_task_titles_are_cut_to_the_snapshot_length()
+    {
+        _actorContext.Set(TestData.BrowserActor(TestData.SuperAdmin()));
+        var taskId = Guid.NewGuid();
+
+        _recorder.Record(
+            Guid.NewGuid(),
+            "task.created",
+            new ActivityTarget("task", taskId, "WEB-42"),
+            new ActivityTask(taskId, new string('a', ActivityLogEntry.TargetLabelMaxLength + 5)));
+
+        _entry!.TaskTitle!.Length.ShouldBe(ActivityLogEntry.TargetLabelMaxLength);
     }
 
     [Fact]

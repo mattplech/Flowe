@@ -33,6 +33,12 @@ public sealed class ActivityLogEntry
     /// <summary>The task whose history the entry belongs to, if any.</summary>
     public Guid? TaskId { get; init; }
 
+    /// <summary>
+    /// A snapshot of the task's title when it happened, so the entry still names the task after it
+    /// is renamed or deleted. Entries written before titles were recorded have none.
+    /// </summary>
+    public string? TaskTitle { get; init; }
+
     public required string TargetType { get; init; }
 
     public required Guid TargetId { get; init; }

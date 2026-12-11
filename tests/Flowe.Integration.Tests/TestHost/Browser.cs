@@ -233,6 +233,12 @@ public sealed class Browser : IDisposable
     public Task<HttpResponseMessage> RemoveAssigneeAsync(string task, Guid userId) =>
         Http.DeleteAsync($"/api/v1/tasks/{task}/assignees/{userId}", TestContext.Current.CancellationToken);
 
+    public Task<HttpResponseMessage> ListActivityAsync(string project, string query = "") =>
+        Http.GetAsync($"/api/v1/projects/{project}/activity{query}", TestContext.Current.CancellationToken);
+
+    public Task<HttpResponseMessage> GetTaskHistoryAsync(string task, string query = "") =>
+        Http.GetAsync($"/api/v1/tasks/{task}/history{query}", TestContext.Current.CancellationToken);
+
     public Task<HttpResponseMessage> GetProjectAsync(string project) =>
         Http.GetAsync($"/api/v1/projects/{project}", TestContext.Current.CancellationToken);
 

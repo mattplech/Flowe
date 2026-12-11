@@ -422,6 +422,11 @@
     order: 3;
   }
 
+  /* The history ends the sheet, below the description, as on desktops. */
+  .historyArea {
+    order: 4;
+  }
+
   .metadata,
   .divider + .metadata {
     gap: var(--space-3);

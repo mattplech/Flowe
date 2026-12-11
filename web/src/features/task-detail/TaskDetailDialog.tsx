@@ -46,6 +46,7 @@ import {
   type TaskDetail,
   type TaskTag,
 } from './api';
+import { TaskHistory } from '../activity';
 import { AssigneesField } from './AssigneesField';
 import { ColumnLabel, type TaskColumn } from './ColumnLabel';
 import { taskConflictChanges } from './conflicts';
@@ -72,6 +73,8 @@ export interface TaskDetailDialogProps {
   /** ManageTags: the tag picker also creates tags (requirements §8.6). */
   canManageTags: boolean;
   canDelete: boolean;
+  /** ViewActivityLog: the dialog shows the task's history (requirements §8.3, §10.1). */
+  canViewHistory?: boolean | undefined;
   now: Date;
   /** Closes the dialog by removing the task from the address, which asks first while there are unsaved changes. */
   onClose: () => void;
@@ -140,6 +143,7 @@ function LoadedTaskDialog({
   canEdit,
   canManageTags,
   canDelete,
+  canViewHistory = false,
   now,
   onClose,
   onChanged,
@@ -535,6 +539,11 @@ function LoadedTaskDialog({
                   />
                 )}
               </section>
+              {canViewHistory && (
+                <div className={clsx(styles.historyArea)}>
+                  <TaskHistory taskKey={task.key} changedAt={task.updatedAt} now={now} />
+                </div>
+              )}
             </div>
             <aside className={clsx(styles.properties)} aria-label="Properties">
               <dl className={clsx(styles.metadata)}>

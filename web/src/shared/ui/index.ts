@@ -8,6 +8,7 @@ export { Button, type ButtonProps } from './Button';
 export { ConflictColor, ConflictNotice, type ConflictChange } from './ConflictNotice';
 export { ColorPicker } from './ColorPicker';
 export { ComboBoxField, type ComboBoxOption } from './ComboBoxField';
+export { DateField } from './DateField';
 export { DateTimeField, type DateTimeFieldProps } from './DateTimeField';
 export { Dialog, DialogButtons, DialogStatus, type DialogProps } from './Dialog';
 export { DueDate } from './DueDate';

@@ -17,6 +17,8 @@ using Flowe.Application.Files.GetFile;
 using Flowe.Application.Invites.CreateInviteLink;
 using Flowe.Application.Invites.ListInvites;
 using Flowe.Application.Invites.RevokeInviteLink;
+using Flowe.Application.Logs.GetTaskHistory;
+using Flowe.Application.Logs.ListActivity;
 using Flowe.Application.Members.AcceptInvitation;
 using Flowe.Application.Members.ChangeInvitationRole;
 using Flowe.Application.Members.ChangeMemberRole;
@@ -121,6 +123,8 @@ internal static class OperationDeclarations
         new(typeof(ListMembers), AuthorizationKind.Project, OperationCategory.ProjectWork, IsCommand: false, DuringSetup: false, Permission: ProjectPermission.View),
         new(typeof(ListProjectInvitations), AuthorizationKind.Project, OperationCategory.ProjectWork, IsCommand: false, DuringSetup: false, Permission: ProjectPermission.ManageMembers),
         new(typeof(ListOwnInvitations), AuthorizationKind.User, OperationCategory.ProjectWork, IsCommand: false, DuringSetup: false, Permission: null),
+        new(typeof(ListActivity), AuthorizationKind.Project, OperationCategory.ProjectWork, IsCommand: false, DuringSetup: false, Permission: ProjectPermission.ViewActivityLog),
+        new(typeof(GetTaskHistory), AuthorizationKind.Project, OperationCategory.ProjectWork, IsCommand: false, DuringSetup: false, Permission: ProjectPermission.ViewActivityLog),
 
         // Membership: browser only (requirements §6.10). Searching for users to invite is part of inviting.
         new(typeof(SearchInvitees), AuthorizationKind.Project, OperationCategory.Membership, IsCommand: false, DuringSetup: false, Permission: ProjectPermission.ManageMembers),

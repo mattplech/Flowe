@@ -18,7 +18,7 @@ public sealed class ActivityRecorder(IActorContext actorContext, IActivityLog ac
         Guid projectId,
         string action,
         ActivityTarget target,
-        Guid? taskId = null,
+        ActivityTask? task = null,
         IReadOnlyList<FieldChange>? changes = null)
     {
         var actor = actorContext.Actor
@@ -34,13 +34,14 @@ public sealed class ActivityRecorder(IActorContext actorContext, IActivityLog ac
             ActorChannel = actor.Channel,
             ActorClientName = actor.ClientName,
             Action = action,
-            TaskId = taskId,
+            TaskId = task?.Id,
+            TaskTitle = task is null ? null : Truncate(task.Title, ActivityLogEntry.TargetLabelMaxLength),
             TargetType = target.Type,
             TargetId = target.Id,
-            TargetLabel = target.Label.Length > ActivityLogEntry.TargetLabelMaxLength
-                ? target.Label[..ActivityLogEntry.TargetLabelMaxLength]
-                : target.Label,
+            TargetLabel = Truncate(target.Label, ActivityLogEntry.TargetLabelMaxLength),
             Changes = changes is { Count: > 0 } ? JsonSerializer.Serialize(changes, ChangeFormat) : null,
         });
     }
+
+    private static string Truncate(string value, int maxLength) => value.Length > maxLength ? value[..maxLength] : value;
 }

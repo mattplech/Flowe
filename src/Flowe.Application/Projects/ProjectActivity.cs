@@ -40,7 +40,7 @@ internal sealed class ProjectActivity(ActivityRecorder recorder, IUserRepository
 
         if (domainEvent.DescriptionChanged)
         {
-            changes.Add(new FieldChange("description", null, null));
+            changes.Add(FieldChange.WithoutValues("description"));
         }
 
         if (domainEvent is { OldColor: { } oldColor, NewColor: { } newColor })
@@ -68,7 +68,11 @@ internal sealed class ProjectActivity(ActivityRecorder recorder, IUserRepository
                 new FieldChange(
                     "owner",
                     await UsernameAsync(domainEvent.PreviousOwnerId, cancellationToken),
-                    await UsernameAsync(domainEvent.NewOwnerId, cancellationToken)),
+                    await UsernameAsync(domainEvent.NewOwnerId, cancellationToken))
+                {
+                    OldUserId = domainEvent.PreviousOwnerId,
+                    NewUserId = domainEvent.NewOwnerId,
+                },
             ]);
     }
 

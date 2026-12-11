@@ -86,6 +86,7 @@ public static class InfrastructureServiceCollectionExtensions
         services.AddScoped<IAuditLog, AuditLog>();
         services.AddScoped<ActivityLog>();
         services.AddScoped<IActivityLog>(serviceProvider => serviceProvider.GetRequiredService<ActivityLog>());
+        services.AddScoped<IActivityLogReader, ActivityLogReader>();
         services.AddScoped<IProjectRepository, ProjectRepository>();
         services.AddScoped<IProjectReader, ProjectReader>();
         services.AddScoped<IProjectAccessReader, ProjectAccessReader>();

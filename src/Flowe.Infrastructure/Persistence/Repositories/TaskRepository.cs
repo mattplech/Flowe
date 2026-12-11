@@ -172,7 +172,7 @@ internal sealed class TaskRepository(FloweDbContext db, UnitOfWork unitOfWork) :
         return found;
     }
 
-    public async Task<IReadOnlyList<(Guid TaskId, long Number)>> UnassignEverywhereAsync(
+    public async Task<IReadOnlyList<(Guid TaskId, long Number, string Title)>> UnassignEverywhereAsync(
         Guid projectId,
         Guid userId,
         DateTimeOffset now,
@@ -202,8 +202,8 @@ internal sealed class TaskRepository(FloweDbContext db, UnitOfWork unitOfWork) :
                 .SetProperty(row => row.UpdatedAt, now)
                 .SetProperty(row => row.Revision, row => row.Revision + 1),
             cancellationToken);
-        var numbers = await changed.OrderBy(row => row.Number).Select(row => new { row.Id, row.Number }).ToListAsync(cancellationToken);
-        return [.. numbers.Select(row => (row.Id, row.Number))];
+        var numbers = await changed.OrderBy(row => row.Number).Select(row => new { row.Id, row.Number, row.Title }).ToListAsync(cancellationToken);
+        return [.. numbers.Select(row => (row.Id, row.Number, row.Title.Value))];
     }
 
     public void Add(TaskItem task) => db.Tasks.Add(task);

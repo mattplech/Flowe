@@ -25,7 +25,7 @@ public sealed class TaskTagTests
 
         task.Tags.ShouldHaveSingleItem().TagId.ShouldBe(tag.Id);
         (task.UpdatedAt, task.Revision, task.Version).ShouldBe((Later, 2L, 1));
-        task.PullEvents().ShouldHaveSingleItem().ShouldBe(new TaskTagAdded(ProjectId, task.Id, "WEB-7", tag.Id, "Design"));
+        task.PullEvents().ShouldHaveSingleItem().ShouldBe(new TaskTagAdded(ProjectId, task.Id, "WEB-7", "Pricing page copy", tag.Id, "Design"));
     }
 
     [Fact]
@@ -78,7 +78,7 @@ public sealed class TaskTagTests
 
         task.Tags.ShouldBeEmpty();
         task.UpdatedAt.ShouldBe(Later.AddHours(1));
-        task.PullEvents().ShouldHaveSingleItem().ShouldBe(new TaskTagRemoved(ProjectId, task.Id, "WEB-7", tag.Id, "Design"));
+        task.PullEvents().ShouldHaveSingleItem().ShouldBe(new TaskTagRemoved(ProjectId, task.Id, "WEB-7", "Pricing page copy", tag.Id, "Design"));
     }
 
     [Fact]

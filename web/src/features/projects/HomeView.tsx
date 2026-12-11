@@ -50,7 +50,8 @@ export interface HomeViewProps {
   /** "Leave project" in the options menu of projects the user doesn't own (requirements §7.4). */
   onLeaveProject?: ((project: ProjectSummary) => void) | undefined;
   /** Project details and Project settings in the options menu (requirements §7.1). */
-  onOpenProject?: ((project: ProjectSummary, dialog: 'details' | 'settings') => void) | undefined;
+  onOpenProject?:
+    ((project: ProjectSummary, dialog: 'details' | 'settings' | 'activity') => void) | undefined;
 }
 
 /**
@@ -208,7 +209,7 @@ function AllProjects({
 function openHandler(
   onOpenProject: HomeViewProps['onOpenProject'],
   project: ProjectSummary,
-): ((dialog: 'details' | 'settings') => void) | undefined {
+): ((dialog: 'details' | 'settings' | 'activity') => void) | undefined {
   return onOpenProject === undefined
     ? undefined
     : (dialog) => {

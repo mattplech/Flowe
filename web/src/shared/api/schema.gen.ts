@@ -627,6 +627,66 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/projects/{project}/activity": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The project's activity log, newest first; needs ViewActivityLog.
+         * @description Filters: `user`, the ID of the user who made the changes; `group`, a group of actions: `tasks`, `columns`, `members`, `project`, `tags`; `from` and `to`, days such as 2026-12-01 in your time zone, both included. Returns `{ items, nextCursor }`: pass `nextCursor` as `cursor` for the next, older page; it is left out after the last page. `limit` is 50 when left out, at most 200. Rate-limited per user: 60 log queries a minute by default.
+         */
+        get: operations["ListActivity"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/tasks/{task}/history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The task's history, newest first, with the number of its entries; needs ViewActivityLog.
+         * @description Returns `{ items, nextCursor }`: pass `nextCursor` as `cursor` for the next, older page; it is left out after the last page. `limit` is 50 when left out, at most 200. Rate-limited per user: 60 log queries a minute by default.
+         */
+        get: operations["GetTaskHistory"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/files/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * A file's content, such as an avatar, which any signed-in user may see.
+         * @description A file's content never changes; a new avatar is a new file. Avatars may therefore be cached for good.
+         */
+        get: operations["GetFile"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/auth/sign-in": {
         parameters: {
             query?: never;
@@ -818,30 +878,16 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/files/{id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * A file's content, such as an avatar, which any signed-in user may see.
-         * @description A file's content never changes; a new avatar is a new file. Avatars may therefore be cached for good.
-         */
-        get: operations["GetFile"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /**
+         * @description How a request reached Flowe, decided only by its credential (requirements §6.10, ADR 0004).
+         *     AccessChannel.System belongs to the System actor, which no credential can produce.
+         * @enum {unknown}
+         */
+        AccessChannel: "browser" | "restApi" | "mcp" | "system";
         /** @description An invite link that can still be used, and so revoked. */
         ActiveInvite: {
             /** Format: uuid */
@@ -851,6 +897,86 @@ export interface components {
             createdAt: string;
             /** Format: date-time */
             expiresAt: string;
+        };
+        /** @description Who made a change, shown as "John (via Claude)" (requirements §5.3). */
+        ActivityActor: {
+            user: null | components["schemas"]["Person"];
+            /** @description How the change reached Flowe. */
+            channel: components["schemas"]["AccessChannel"];
+            /** @description The token's or connected app's name, for changes not made in the browser. */
+            clientName?: null | string;
+        };
+        /** @description A changed field. */
+        ActivityChange: {
+            /** @description The field, such as `title`, `column` or `assignees`. */
+            field: string;
+            /** @description The value before, as text; none when it was empty or wasn't recorded. */
+            oldValue?: null | string;
+            /** @description The value after, as text; none when it became empty or wasn't recorded. */
+            newValue?: null | string;
+            /** @description True when the values are left out on purpose, as for descriptions (requirements §10.1). */
+            valuesOmitted: boolean;
+            oldUser: null | components["schemas"]["Person"];
+            newUser: null | components["schemas"]["Person"];
+        };
+        /**
+         * @description One entry of a project's activity log or of a task's history (requirements §10.1), as the API
+         *     returns it. People are shown by their current names; everything else is as it was when it happened.
+         */
+        ActivityEntry: {
+            /**
+             * Format: uuid
+             * @description The entry's ID.
+             */
+            id: string;
+            /**
+             * Format: date-time
+             * @description When it happened.
+             */
+            occurredAt: string;
+            /** @description Who did it, and through which channel. */
+            actor: components["schemas"]["ActivityActor"];
+            /** @description What happened, as a stable code such as `task.moved`; new codes may be added. */
+            action: string;
+            /** @description What it happened to. */
+            target: components["schemas"]["ActivityEntryTarget"];
+            task: null | components["schemas"]["ActivityEntryTask"];
+            /** @description The changed fields with their old and new values. */
+            changes: components["schemas"]["ActivityChange"][];
+        };
+        /** @description What an entry is about. */
+        ActivityEntryTarget: {
+            /** @description A stable code: `project`, `column`, `task`, `tag`, `project_tag` or `member`; new codes may be added. */
+            type: string;
+            /**
+             * Format: uuid
+             * @description The target's ID.
+             */
+            id: string;
+            /** @description Its name when it happened, such as a column's name; a task's key; a member's username. */
+            label: string;
+            user: null | components["schemas"]["Person"];
+        };
+        /** @description The task an entry belongs to. */
+        ActivityEntryTask: {
+            /**
+             * Format: uuid
+             * @description The task's ID.
+             */
+            id: string;
+            /** @description Its task key. */
+            key: string;
+            /** @description Its title when it happened; none for entries written before titles were recorded. */
+            title?: null | string;
+            /** @description Whether it can be opened: false once it has been deleted. */
+            exists: boolean;
+        };
+        /** @description A page of a project's activity log, newest first. */
+        ActivityPage: {
+            /** @description The entries. */
+            items: components["schemas"]["ActivityEntry"][];
+            /** @description Where the next, older page starts; none after the last page. */
+            nextCursor?: null | string;
         };
         /**
          * @description Every error response: Problem Details (RFC 9457) with Flowe's stable error code, every invalid
@@ -1672,6 +1798,18 @@ export interface components {
              * @description Increases with every change, moves included.
              */
             revision: number;
+        };
+        /** @description A page of a task's history, newest first. */
+        TaskHistoryPage: {
+            /** @description The entries. */
+            items: components["schemas"]["ActivityEntry"][];
+            /** @description Where the next, older page starts; none after the last page. */
+            nextCursor?: null | string;
+            /**
+             * Format: int32
+             * @description How many entries the history holds in all, which its heading shows (requirements §8.3).
+             */
+            totalCount: number;
         };
         /** @description Where a task goes: a column, and the tasks it goes between (architecture: Ordering algorithm). */
         TaskMoveTarget: {
@@ -5303,6 +5441,235 @@ export interface operations {
             };
         };
     };
+    ListActivity: {
+        parameters: {
+            query?: {
+                user?: string;
+                group?: string;
+                from?: string;
+                to?: string;
+                cursor?: string;
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                project: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ActivityPage"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+        };
+    };
+    GetTaskHistory: {
+        parameters: {
+            query?: {
+                cursor?: string;
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                task: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TaskHistoryPage"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+        };
+    };
+    GetFile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/webp": string;
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+        };
+    };
     SignIn: {
         parameters: {
             query?: never;
@@ -6172,73 +6539,6 @@ export interface operations {
             };
             /** @description Service Unavailable */
             503: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ApiProblem"];
-                };
-            };
-        };
-    };
-    GetFile: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "image/webp": string;
-                };
-            };
-            /** @description Unauthorized */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ApiProblem"];
-                };
-            };
-            /** @description Forbidden */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ApiProblem"];
-                };
-            };
-            /** @description Not Found */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ApiProblem"];
-                };
-            };
-            /** @description Conflict */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ApiProblem"];
-                };
-            };
-            /** @description Too Many Requests */
-            429: {
                 headers: {
                     [name: string]: unknown;
                 };

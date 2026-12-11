@@ -6,6 +6,7 @@ using Flowe.Api.Authentication;
 using Flowe.Api.Http;
 using Flowe.Api.OpenApi;
 using Flowe.Api.Transport;
+using Flowe.Api.V1.Activity;
 using Flowe.Api.V1.Admin;
 using Flowe.Api.V1.Boards;
 using Flowe.Api.V1.Columns;
@@ -124,6 +125,7 @@ public static class ApiServiceCollectionExtensions
         version1.MapTagEndpoints();
         version1.MapTaskEndpoints();
         version1.MapMemberEndpoints();
+        version1.MapActivityEndpoints();
         version1.MapSessionEndpoints();
         version1.MapRegistrationEndpoints();
         version1.MapInviteEndpoints();

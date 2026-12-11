@@ -25,6 +25,7 @@ internal sealed class ActivityLogEntryConfiguration : IEntityTypeConfiguration<A
         builder.Property(entry => entry.Action).HasMaxLength(ActivityLogEntry.ActionMaxLength);
         builder.Property(entry => entry.TargetType).HasMaxLength(ActivityLogEntry.TargetTypeMaxLength);
         builder.Property(entry => entry.TargetLabel).HasMaxLength(ActivityLogEntry.TargetLabelMaxLength);
+        builder.Property(entry => entry.TaskTitle).HasMaxLength(ActivityLogEntry.TargetLabelMaxLength);
         builder.Property(entry => entry.Changes).HasColumnType("jsonb");
 
         builder.HasOne<Project>().WithMany().HasForeignKey(entry => entry.ProjectId).OnDelete(DeleteBehavior.Cascade);

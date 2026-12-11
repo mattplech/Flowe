@@ -29,8 +29,8 @@ export function ProjectCard({
   now: Date;
   /** Without it, the star is disabled. */
   onFavoriteChange?: ((favorite: boolean) => void) | undefined;
-  /** Opens Project details or the project settings (requirements §7.1). */
-  onOpen?: ((dialog: 'details' | 'settings') => void) | undefined;
+  /** Opens Project details or the project settings (requirements §7.1), or the board's activity log (requirements §10.1). */
+  onOpen?: ((dialog: 'details' | 'settings' | 'activity') => void) | undefined;
   /** "Leave project", offered unless the user owns the project (requirements §7.4). */
   onLeave?: (() => void) | undefined;
 }) {
@@ -44,6 +44,13 @@ export function ProjectCard({
           ? undefined
           : () => {
               onOpen('details');
+            }
+      }
+      onActivity={
+        onOpen === undefined || !project.permissions.includes('viewActivityLog')
+          ? undefined
+          : () => {
+              onOpen('activity');
             }
       }
       onSettings={

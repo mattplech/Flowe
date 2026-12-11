@@ -39,7 +39,7 @@ internal static class Membership
             unitOfWork.Record(new MemberUnassigned(
                 project.Id,
                 userId,
-                [.. unassigned.Select(task => new UnassignedTask(task.TaskId, TaskKey.Of(project.Key, task.Number).Value))]));
+                [.. unassigned.Select(task => new UnassignedTask(task.TaskId, TaskKey.Of(project.Key, task.Number).Value, task.Title))]));
         }
     }
 }

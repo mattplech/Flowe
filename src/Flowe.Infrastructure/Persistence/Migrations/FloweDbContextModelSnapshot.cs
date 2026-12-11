@@ -83,6 +83,11 @@ namespace Flowe.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("task_id");
 
+                    b.Property<string>("TaskTitle")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("task_title");
+
                     b.HasKey("Id")
                         .HasName("pk_activity_log");
 

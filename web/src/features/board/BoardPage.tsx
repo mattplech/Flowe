@@ -16,6 +16,7 @@ import {
   useRecordProjectOpened,
   useSetFavorite,
 } from '../projects';
+import { ActivityDialog } from '../activity';
 import { CreateTaskDialog, summaryOf, TaskDetailDialog } from '../task-detail';
 import {
   boardQuery,
@@ -53,7 +54,9 @@ export async function loadBoardPage(queryClient: QueryClient, projectKey: string
  * The header's members and "Invite" open the Members dialog, and the options menu offers "Leave
  * project" to every member but the Owner (requirements §7.4). The project's icon and name, and
  * "Project details" in the options menu, open Project details at `?details`; "Project settings"
- * opens the settings at `?settings`, for users who may open them (requirements §7.1). For members,
+ * opens the settings at `?settings`, for users who may open them (requirements §7.1). "Activity"
+ * opens the project's activity log at `?activity`, for users with ViewActivityLog (requirements
+ * §10.1); a task key in it opens the task, and Back returns to the log. For members,
  * the star beside the name marks the project as a favorite, and opening the board is recorded for
  * the home page's recent projects (requirements §13.8). Deleting the
  * project, or leaving it, returns to the home page. Removals the user can still undo,
@@ -64,6 +67,7 @@ export function BoardPage({
   taskKey,
   details = false,
   settings = false,
+  activity = false,
 }: {
   projectKey: string;
   taskKey?: string | undefined;
@@ -71,6 +75,8 @@ export function BoardPage({
   details?: boolean;
   /** The project settings are open, at `?settings`; only for users who may open them. */
   settings?: boolean;
+  /** The activity log is open, at `?activity`; only for users who may read it. */
+  activity?: boolean;
 }) {
   const queryClient = useQueryClient();
   const navigate = useNavigate({ from: '/p/$key' });
@@ -89,6 +95,7 @@ export function BoardPage({
   // a member of (step 8) gets neither: no star, and no opening recorded.
   const isMember = board.members.some((member) => member.id === userId);
   const mayOpenSettings = canOpenSettings(board.permissions);
+  const mayReadActivity = board.permissions.includes('viewActivityLog');
 
   /** Leaves the board for the home page; the board goes from the cache once the page has left it. */
   const leaveBoard = () => {
@@ -101,6 +108,9 @@ export function BoardPage({
   };
   const openSettings = () => {
     void navigate({ search: { settings: '' } });
+  };
+  const openActivity = () => {
+    void navigate({ search: { activity: '' } });
   };
 
   const addColumn = useAddColumn(key);
@@ -185,7 +195,7 @@ export function BoardPage({
     );
   };
 
-  /** Closes whatever the address opened over the board: a task, Project details or the settings. */
+  /** Closes whatever the address opened over the board: a task, Project details, the settings or the log. */
   const closeDialog = () => {
     void navigate({ search: {} });
   };
@@ -200,6 +210,7 @@ export function BoardPage({
         }}
         onOpenDetails={openDetails}
         onOpenSettings={mayOpenSettings ? openSettings : undefined}
+        onOpenActivity={mayReadActivity ? openActivity : undefined}
         onFavoriteChange={
           isMember
             ? (favorite) => {
@@ -352,6 +363,14 @@ export function BoardPage({
           }}
         />
       )}
+      {activity && mayReadActivity && (
+        <ActivityDialog
+          project={board.project}
+          members={board.members}
+          now={now}
+          onClose={closeDialog}
+        />
+      )}
       <UndoPopups />
       {creatingIn !== undefined && (
         <CreateTaskDialog
@@ -383,6 +402,7 @@ export function BoardPage({
           canEdit={board.permissions.includes('updateTask')}
           canManageTags={board.permissions.includes('manageTags')}
           canDelete={board.permissions.includes('deleteTask')}
+          canViewHistory={mayReadActivity}
           now={now}
           onClose={closeDialog}
           onChanged={(task) => {

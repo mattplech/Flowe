@@ -19,6 +19,8 @@ using Flowe.Application.Files.GetFile;
 using Flowe.Application.Invites.CreateInviteLink;
 using Flowe.Application.Invites.ListInvites;
 using Flowe.Application.Invites.RevokeInviteLink;
+using Flowe.Application.Logs.GetTaskHistory;
+using Flowe.Application.Logs.ListActivity;
 using Flowe.Application.Members.AcceptInvitation;
 using Flowe.Application.Members.ChangeInvitationRole;
 using Flowe.Application.Members.ChangeMemberRole;
@@ -178,6 +180,8 @@ public sealed class AuthorizationMatrixTests(AuthorizationMatrixApp app) : IClas
         [typeof(ListMembers)] = app => Get($"/api/v1/projects/{app.ProjectKey}/members"),
         [typeof(ListProjectInvitations)] = app => Get($"/api/v1/projects/{app.ProjectKey}/invitations"),
         [typeof(ListOwnInvitations)] = _ => Get("/api/v1/me/invitations"),
+        [typeof(ListActivity)] = app => Get($"/api/v1/projects/{app.ProjectKey}/activity?group=tasks"),
+        [typeof(GetTaskHistory)] = async app => await Get($"/api/v1/tasks/{await NewTaskAsync(app)}/history"),
         [typeof(SearchInvitees)] = app => Get($"/api/v1/projects/{app.ProjectKey}/invitees?text=case"),
         [typeof(InviteMember)] = async app =>
             await Send(HttpMethod.Post, $"/api/v1/projects/{app.ProjectKey}/invitations", new { userId = await app.NewUserAsync() }),

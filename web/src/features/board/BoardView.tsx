@@ -86,6 +86,8 @@ export interface BoardViewProps {
   onOpenDetails?: (() => void) | undefined;
   /** "Project settings" in the options menu, for users who may open them. */
   onOpenSettings?: (() => void) | undefined;
+  /** "Activity" in the options menu, for users who may read the activity log (requirements §10.1). */
+  onOpenActivity?: (() => void) | undefined;
   /**
    * The star beside the project's name (requirements §13.8). Without it there is no star: favorites
    * are a member's, so someone who views the project without being a member has none.
@@ -138,6 +140,7 @@ export function BoardView({
   onLeave,
   onOpenDetails,
   onOpenSettings,
+  onOpenActivity,
   onFavoriteChange,
   onSortModeChange,
   notice,
@@ -292,6 +295,7 @@ export function BoardView({
               onLeave={onLeave}
               onOpenDetails={onOpenDetails}
               onOpenSettings={onOpenSettings}
+              onOpenActivity={onOpenActivity}
               onFavoriteChange={onFavoriteChange}
             />
             {notice?.conflict !== undefined ? (
@@ -458,6 +462,7 @@ function BoardHeader({
   onLeave,
   onOpenDetails,
   onOpenSettings,
+  onOpenActivity,
   onFavoriteChange,
 }: {
   board: Board;
@@ -466,6 +471,7 @@ function BoardHeader({
   onLeave?: (() => void) | undefined;
   onOpenDetails?: (() => void) | undefined;
   onOpenSettings?: (() => void) | undefined;
+  onOpenActivity?: (() => void) | undefined;
   onFavoriteChange?: ((favorite: boolean) => void) | undefined;
 }) {
   const { project } = board;
@@ -534,6 +540,7 @@ function BoardHeader({
         <ProjectOptionsMenu
           projectName={project.name}
           onDetails={onOpenDetails}
+          onActivity={onOpenActivity}
           onSettings={onOpenSettings}
           onLeave={onLeave}
         />

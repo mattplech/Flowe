@@ -53,8 +53,8 @@ public interface ITaskRepository
     /// Removes every assignment of the user in the project in one statement, and marks the tasks
     /// changed (architecture: Hot paths and bulk changes). The project's row is locked already.
     /// </summary>
-    /// <returns>The tasks the user was unassigned from, with their numbers.</returns>
-    Task<IReadOnlyList<(Guid TaskId, long Number)>> UnassignEverywhereAsync(
+    /// <returns>The tasks the user was unassigned from, with their numbers and titles.</returns>
+    Task<IReadOnlyList<(Guid TaskId, long Number, string Title)>> UnassignEverywhereAsync(
         Guid projectId,
         Guid userId,
         DateTimeOffset now,
