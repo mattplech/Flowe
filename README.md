@@ -16,7 +16,7 @@
 
 </div>
 
-Flowe is a self-hosted kanban app for team task management. A project holds columns, and columns hold tasks. Flowe runs on one server as a single container next to PostgreSQL.
+Flowe is a self-hosted kanban app for team task management.
 
 > **Status: in development.** Projects, boards and tasks work, and the rest arrives in the increments of the [delivery plan](docs/architecture.md#31-delivery-plan). There is no release yet.
 
