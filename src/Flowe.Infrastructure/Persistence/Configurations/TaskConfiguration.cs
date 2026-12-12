@@ -38,16 +38,22 @@ internal sealed class TaskConfiguration : IEntityTypeConfiguration<TaskItem>
         builder.HasOne<Project>().WithMany().HasForeignKey(task => task.ProjectId).OnDelete(DeleteBehavior.Cascade);
         builder.HasOne<Column>().WithMany().HasForeignKey(task => task.ColumnId).OnDelete(DeleteBehavior.Cascade);
         builder.HasOne<User>().WithMany().HasForeignKey(task => task.CreatedBy).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<User>().WithMany().HasForeignKey(task => task.DeletedBy).OnDelete(DeleteBehavior.Restrict);
+
+        // The hourly purge finds what went to the trash long enough ago (architecture: Background jobs).
+        builder.HasIndex(task => task.DeletedAt).HasFilter("deleted_at IS NOT NULL");
 
         // Over every row, trash and archive included, so their places and numbers stay reserved.
         builder.HasIndex(task => new { task.ColumnId, task.OrderKey }).IsUnique();
         builder.HasIndex(task => new { task.ProjectId, task.Number }).IsUnique();
 
-        builder.HasQueryFilter(SoftDelete.Filter, task => task.DeletedAt == null);
+        // The soft-delete filter of tasks also looks at their column, so it is set up in FloweDbContext.
 
         // A list of its own, loaded only when a use case needs it (architecture: Hot paths and bulk changes).
         builder.HasMany(task => task.Assignees).WithOne().HasForeignKey(assignee => assignee.TaskId).OnDelete(DeleteBehavior.Cascade);
         builder.Navigation(task => task.Assignees).UsePropertyAccessMode(PropertyAccessMode.Field);
+        builder.HasMany(task => task.Tags).WithOne().HasForeignKey(row => row.TaskId).OnDelete(DeleteBehavior.Cascade);
+        builder.Navigation(task => task.Tags).UsePropertyAccessMode(PropertyAccessMode.Field);
     }
 }
 

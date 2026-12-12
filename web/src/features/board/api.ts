@@ -4,6 +4,7 @@ import { queryOptions, useMutation, useQueryClient } from '@tanstack/react-query
 import { useState } from 'react';
 import { api, unwrap, type components } from '../../shared/api';
 import { compareKeys, keyBetween } from '../../shared/lib';
+import type { SortMode } from './sorting';
 
 export type Board = components['schemas']['Board'];
 export type BoardColumn = components['schemas']['BoardColumn'];
@@ -11,6 +12,7 @@ export type ColumnChanges = components['schemas']['ColumnChanges'];
 export type Permission = components['schemas']['PermissionCode'];
 export type BoardTask = components['schemas']['TaskSummary'];
 export type BoardMember = components['schemas']['MemberSummary'];
+export type BoardTag = components['schemas']['TagSummary'];
 
 /** Project keys are uppercase (requirements §7.1), so `/p/web` and `/p/WEB` share one cache entry. */
 export function boardQuery(projectKey: string) {
@@ -63,6 +65,13 @@ function withTasks(board: Board, tasks: BoardTask[]): Board {
     ),
     tasks,
   };
+}
+
+/** Puts a tag the server returned into the cached board, replacing the one it had or last. */
+export function withTag(board: Board, tag: BoardTag): Board {
+  return board.tags.some((other) => other.id === tag.id)
+    ? { ...board, tags: board.tags.map((other) => (other.id === tag.id ? tag : other)) }
+    : { ...board, tags: [...board.tags, tag] };
 }
 
 /** Puts a column the server returned into the cached board, in its place. */
@@ -170,8 +179,9 @@ export interface TaskMove {
 
 /**
  * The board with a task moved as the server will place it, shown until the server answers
- * (requirements §8.5): its ordering key lies between its new neighbours', and moving into or out
- * of the done column sets or clears "Completed at" (requirements §8.2).
+ * (requirements §8.5): its ordering key lies between its new neighbours', or after the column's
+ * last task when it has none, and moving into or out of the done column sets or clears "Completed
+ * at" (requirements §8.2).
  */
 export function withMovedTask(board: Board, move: TaskMove, now: Date): Board {
   const task = board.tasks.find((candidate) => candidate.id === move.taskId);
@@ -183,9 +193,16 @@ export function withMovedTask(board: Board, move: TaskMove, now: Date): Board {
   const keyOf = (id: string | undefined) =>
     board.tasks.find((candidate) => candidate.id === id && candidate.columnId === target.id)
       ?.orderKey ?? null;
+  // Without neighbours, the server puts the task at the bottom (architecture: Ordering algorithm).
+  const last =
+    move.after === undefined && move.before === undefined
+      ? inManualOrder(
+          board.tasks.filter((other) => other.columnId === target.id && other.id !== task.id),
+        ).at(-1)?.id
+      : move.after;
   let orderKey = task.orderKey;
   try {
-    orderKey = keyBetween(keyOf(move.after), keyOf(move.before));
+    orderKey = keyBetween(keyOf(last), keyOf(move.before));
   } catch {
     // Keys the web app can't place between are left to the server's answer.
   }
@@ -273,7 +290,64 @@ export function useMoveTask(projectKey: string) {
   };
 }
 
-/** Deletes a column for good, until the trash exists (requirements §8.11). */
+/** The user's sort mode of a column; manual unless they chose another (requirements §8.4). */
+export function sortModeOf(board: Board, columnId: string): SortMode {
+  return board.sortModes[columnId] ?? 'manual';
+}
+
+/**
+ * Sets the user's sort mode of a column (requirements §8.4). It applies at once and goes back if
+ * the server refuses, which the caller is told.
+ */
+export function useSetSortMode(projectKey: string) {
+  const cache = useBoardCache(projectKey);
+  const mutation = useMutation({
+    scope: { id: `sort-modes:${projectKey}` },
+    mutationFn: ({ columnId, mode }: { columnId: string; mode: SortMode }) =>
+      unwrap(
+        api.PUT('/api/v1/projects/{project}/columns/{columnId}/sort-mode', {
+          params: { path: { project: projectKey, columnId } },
+          body: { mode },
+        }),
+      ),
+  });
+  const show = (columnId: string, mode: SortMode) => {
+    cache.update((board) => {
+      // The manual order is the default, so a column in it is left out (as the server does).
+      const others = Object.fromEntries(
+        Object.entries(board.sortModes).filter(([id]) => id !== columnId),
+      );
+      return { ...board, sortModes: mode === 'manual' ? others : { ...others, [columnId]: mode } };
+    });
+  };
+  return (columnId: string, mode: SortMode, onRefused: (error: unknown) => void) => {
+    const board = cache.queryClient.getQueryData(cache.queryKey);
+    if (board === undefined) {
+      return;
+    }
+    const previous = sortModeOf(board, columnId);
+    show(columnId, mode);
+    mutation.mutate(
+      { columnId, mode },
+      {
+        onError: (error) => {
+          show(columnId, previous);
+          onRefused(error);
+        },
+      },
+    );
+  };
+}
+
+/** Shows the project starred or not on its board; the projects feature saves it (requirements §13.8). */
+export function withFavorite(board: Board, favorite: boolean): Board {
+  return { ...board, project: { ...board.project, favorite } };
+}
+
+/**
+ * Moves a column with its tasks to the trash (requirements §8.2, §8.8): both leave the board, and
+ * the "Undo" popup the caller shows restores them.
+ */
 export function useDeleteColumn(projectKey: string) {
   const cache = useBoardCache(projectKey);
   return useMutation({
@@ -284,7 +358,7 @@ export function useDeleteColumn(projectKey: string) {
         }),
       ),
     onSuccess: (_result, columnId) => {
-      // The column's tasks are deleted with it (requirements §8.2).
+      // The column's tasks go to the trash with it (requirements §8.2).
       cache.update((board) => ({
         ...withTasks(
           board,
@@ -313,4 +387,35 @@ export function moved<T extends { id: string }>(
   const target =
     afterIndex >= 0 ? afterIndex + 1 : beforeIndex >= 0 ? beforeIndex : others.length - 1;
   return [...others.slice(0, target), column, ...others.slice(target)];
+}
+
+/** Takes a column out of the trash with the tasks deleted together with it, as "Undo" and the trash view do (requirements §8.8). */
+export function restoreColumn(projectKey: string, columnId: string) {
+  return unwrap(
+    api.POST('/api/v1/projects/{project}/columns/{columnId}/restore', {
+      params: { path: { project: projectKey, columnId } },
+    }),
+  );
+}
+
+/**
+ * Takes a task out of the trash (requirements §8.8): to its own place, or to the bottom of another
+ * column on the board, whose ID `columnId` gives.
+ */
+export function restoreTask(taskKey: string, columnId?: string) {
+  return unwrap(
+    api.POST('/api/v1/tasks/{task}/restore', {
+      params: { path: { task: taskKey } },
+      body: { columnId: columnId ?? null },
+    }),
+  );
+}
+
+/** Takes a tag out of the trash, with its places on tasks (requirements §8.6). */
+export function restoreTag(projectKey: string, tagId: string) {
+  return unwrap(
+    api.POST('/api/v1/projects/{project}/tags/{tagId}/restore', {
+      params: { path: { project: projectKey, tagId } },
+    }),
+  );
 }

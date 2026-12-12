@@ -19,7 +19,8 @@ import {
   Label,
   Popover,
 } from 'react-aria-components';
-import { useRegionalSettings, type DateFormat, type FirstDayOfWeek } from '../lib';
+import { useRegionalSettings } from '../lib';
+import { segmentLocales, weekdays } from './dateLocales';
 import styles from './DateTimeField.module.css';
 import { IconButton } from './IconButton';
 import { CalendarIcon, ChevronLeftIcon, ChevronRightIcon, CloseIcon } from './icons';
@@ -142,17 +143,3 @@ export function DateTimeField({ label, name, value, onChange }: DateTimeFieldPro
     </I18nProvider>
   );
 }
-
-/** English locales whose order of day, month and year matches each date format. */
-const segmentLocales: Record<DateFormat, string> = {
-  monthNameDayYear: 'en-US',
-  dayMonthNameYear: 'en-GB',
-  dayMonthYearDotted: 'en-GB',
-  monthDayYearSlashed: 'en-US',
-  iso: 'en-CA',
-};
-
-const weekdays: Record<FirstDayOfWeek, 'mon' | 'sun'> = {
-  monday: 'mon',
-  sunday: 'sun',
-};

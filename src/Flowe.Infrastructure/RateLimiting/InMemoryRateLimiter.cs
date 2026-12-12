@@ -61,6 +61,7 @@ internal sealed class InMemoryRateLimiter(IOptions<RateLimitOptions> options, Ti
             (options.Value.CredentialCreationsPerHour, options.Value.CredentialCreationsPerHour / 3_600.0),
         RateLimitClass.Uploads => (options.Value.UploadsPerMinute, options.Value.UploadsPerMinute / 60.0),
         RateLimitClass.Searches => (options.Value.SearchesPerMinute, options.Value.SearchesPerMinute / 60.0),
+        RateLimitClass.LogQueries => (options.Value.LogQueriesPerMinute, options.Value.LogQueriesPerMinute / 60.0),
         _ => throw new ArgumentOutOfRangeException(nameof(limit), limit, "Not a rate limit."),
     };
 

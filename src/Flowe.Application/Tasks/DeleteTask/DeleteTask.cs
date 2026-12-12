@@ -6,8 +6,7 @@ using Flowe.Application.Common.Results;
 namespace Flowe.Application.Tasks.DeleteTask;
 
 /// <summary>
-/// Deletes a task. Until the trash exists, deleting is permanent and available in the browser only
-/// (requirements §8.11).
+/// Moves a task to the project's trash, from which it can be restored for 30 days (requirements §8.8).
 /// </summary>
 /// <param name="TaskKeyOrId">The task, by task key or internal ID.</param>
 public sealed record DeleteTask(string TaskKeyOrId) : ICommand<Unit>, IProjectRequest

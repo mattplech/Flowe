@@ -2,6 +2,7 @@
 
 - **Status:** Accepted (2026-11-23)
 - **Date:** 2026-11-23
+- **Revised:** 2026-12-11 (correction: the instructions for operators moved from the README to [docs/self-hosting.md](../self-hosting.md); changing the owner password is described there)
 - **Related:** requirements §2.3, §4.2, §14.3 · architecture: [Persistence](../architecture.md#8-persistence), [Security](../architecture.md#22-security), [Deployment and operations](../architecture.md#28-deployment-and-operations) · ADR 0005, ADR 0026
 
 ## Context
@@ -26,7 +27,7 @@ Those passwords are published in the repository. While the database can be reach
 
 ## Consequences
 
-- An installation used by others can't run on the published owner password. Changing it after the database volume exists means changing it in PostgreSQL too; the README explains how.
+- An installation used by others can't run on the published owner password. Changing it after the database volume exists means changing it in PostgreSQL too; [docs/self-hosting.md](../self-hosting.md) explains how.
 - An installation that keeps the default password *and* the default public URL while exposing the app passes the check. That configuration is already broken: links point to `localhost`, and once host filtering is in place (architecture: Security), requests for any other host name are refused, so making the site work at all means setting the public URL, which makes the check apply.
 - The superuser rule is added only when a database volume is initialized. Volumes created before it keep accepting the superuser over TCP until the rule is added by hand or the volume is recreated.
 - Integration tests run their superuser statements inside the container, exactly as operators do, and a test checks that the superuser is refused over TCP.

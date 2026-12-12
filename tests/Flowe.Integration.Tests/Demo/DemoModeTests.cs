@@ -55,6 +55,25 @@ public sealed class DemoModeTests(DemoFloweApp app) : IClassFixture<DemoFloweApp
     }
 
     [Fact]
+    public async Task The_Super_Admin_has_favorites_recently_opened_projects_and_a_sorted_column()
+    {
+        using var browser = await SignedInAsync(DemoAccounts.John);
+
+        var projects = (await browser.Http.GetFromJsonAsync<JsonElement>("/api/v1/projects", Cancellation)).EnumerateArray().ToList();
+        var board = await browser.ReadBoardAsync("WEB");
+
+        projects.Where(project => project.GetProperty("favorite").GetBoolean())
+            .Select(project => project.GetProperty("key").GetString())
+            .ShouldBe(["WEB", "LAUNCH"], ignoreOrder: true);
+        projects.OrderByDescending(project => project.GetProperty("lastOpenedAt").GetDateTimeOffset())
+            .Select(project => project.GetProperty("key").GetString())
+            .ShouldBe(["WEB", "APP", "LAUNCH"]);
+        var inProgress = board.GetProperty("columns").EnumerateArray()
+            .Single(column => column.GetProperty("name").GetString() == "In Progress").GetProperty("id").GetGuid();
+        board.GetProperty("sortModes").GetProperty(inProgress.ToString()).GetString().ShouldBe("dueDate");
+    }
+
+    [Fact]
     public async Task A_board_has_its_columns_and_tasks_in_order_with_completed_tasks_in_the_done_column()
     {
         using var browser = await SignedInAsync(DemoAccounts.John);
@@ -72,6 +91,48 @@ public sealed class DemoModeTests(DemoFloweApp app) : IClassFixture<DemoFloweApp
         tasks.Where(task => task.GetProperty("columnId").GetGuid() == doneColumn)
             .ShouldAllBe(task => task.GetProperty("completedAt").ValueKind == JsonValueKind.String);
         board.GetProperty("members").GetArrayLength().ShouldBe(5);
+    }
+
+    [Fact]
+    public async Task Projects_have_project_tags_and_tasks_have_tags()
+    {
+        using var browser = await SignedInAsync(DemoAccounts.John);
+
+        var projects = (await browser.Http.GetFromJsonAsync<JsonElement>("/api/v1/projects", Cancellation)).EnumerateArray().ToList();
+        var board = await browser.ReadBoardAsync("WEB");
+
+        projects.Single(project => project.GetProperty("key").GetString() == "WEB").GetProperty("tags").EnumerateArray()
+            .Select(tag => tag.GetProperty("name").GetString()).ShouldBe(["Design", "Q1"]);
+        board.GetProperty("tags").GetArrayLength().ShouldBe(5);
+        var header = board.GetProperty("tasks").EnumerateArray()
+            .Single(task => task.GetProperty("title").GetString() == "Build the new navigation header");
+        header.GetProperty("tags").GetArrayLength().ShouldBe(2);
+    }
+
+    [Fact]
+    public async Task The_trash_holds_what_the_demo_users_deleted_as_each_may_see_it()
+    {
+        using var john = await SignedInAsync(DemoAccounts.John);
+        using var priya = await SignedInAsync(DemoAccounts.Priya);
+
+        var owners = await john.Http.GetFromJsonAsync<JsonElement>("/api/v1/projects/WEB/trash", Cancellation);
+        var members = await priya.Http.GetFromJsonAsync<JsonElement>("/api/v1/projects/WEB/trash", Cancellation);
+
+        owners.GetProperty("columns").EnumerateArray().Select(column => column.GetProperty("name").GetString())
+            .ShouldBe(["To Do", "In Progress", "Design review", "Done"]);
+        var designReview = owners.GetProperty("columns")[2].GetProperty("tasks").EnumerateArray().ToList();
+        designReview.Count.ShouldBe(3);
+        designReview.Count(task => !task.GetProperty("deletedWithColumn").GetBoolean()).ShouldBe(1);
+        owners.GetProperty("tags").EnumerateArray().Select(tag => tag.GetProperty("name").GetString()).ShouldBe(["Legacy", "Experiments"]);
+        members.GetProperty("columns").EnumerateArray().Select(column => column.GetProperty("name").GetString())
+            .ShouldBe(["To Do", "In Progress", "Done"]);
+
+        // The other projects have trash too: a task and a tag, and a column with its tasks.
+        var app = await john.Http.GetFromJsonAsync<JsonElement>("/api/v1/projects/APP/trash", Cancellation);
+        app.GetProperty("columns").GetArrayLength().ShouldBe(1);
+        app.GetProperty("tags").EnumerateArray().Select(tag => tag.GetProperty("name").GetString()).ShouldBe(["Beta"]);
+        var launch = await priya.Http.GetFromJsonAsync<JsonElement>("/api/v1/projects/LAUNCH/trash", Cancellation);
+        launch.GetProperty("columns").EnumerateArray().Single().GetProperty("tasks").GetArrayLength().ShouldBe(2);
     }
 
     [Fact]

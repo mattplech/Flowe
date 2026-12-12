@@ -1,0 +1,227 @@
+/* SPDX-License-Identifier: AGPL-3.0-or-later */
+
+/*
+ * The trash view (requirements §8.8): the board's page and columns, with the trash's own header,
+ * the row of deleted tags and the tinted columns in the trash. Every color of it meets WCAG AA
+ * contrast; nothing is faded with transparency.
+ */
+.page {
+  gap: var(--space-5);
+}
+
+.header {
+  display: grid;
+  flex: none;
+  grid-template-areas: 'icon heading actions';
+  grid-template-columns: 3rem minmax(0, 1fr) auto;
+  gap: var(--space-1) var(--space-4);
+  align-items: start;
+}
+
+.heading {
+  grid-area: heading;
+  min-width: 0;
+}
+
+.title {
+  margin: 0;
+  font-size: var(--font-size-display);
+  font-weight: var(--font-weight-semibold);
+  line-height: 2.25rem;
+}
+
+.description,
+.totals {
+  margin: var(--space-1) 0 0;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-body);
+}
+
+.totals {
+  font-size: var(--font-size-small);
+}
+
+.actions {
+  display: flex;
+  grid-area: actions;
+  gap: var(--space-3);
+  align-items: center;
+}
+
+/* Empty: a dashed frame with the trash icon and a sentence about the 30 days. */
+.empty {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--space-2);
+  align-items: center;
+  justify-content: center;
+  min-height: 16rem;
+  padding: var(--space-6);
+  border: 1px dashed var(--color-border);
+  border-radius: var(--radius-card);
+  text-align: center;
+}
+
+.emptyIcon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-round);
+  color: var(--color-text-muted);
+}
+
+.emptyTitle {
+  margin: var(--space-2) 0 0;
+  font-weight: var(--font-weight-semibold);
+}
+
+.emptyText {
+  max-width: 24rem;
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-small);
+}
+
+/* The row of deleted tags, at the top (requirements §8.8). */
+.tags {
+  flex: none;
+  padding: var(--space-3) var(--space-3) var(--space-3);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-card);
+  background: var(--color-surface);
+}
+
+.tagsHeading {
+  display: flex;
+  gap: var(--space-2);
+  align-items: center;
+  margin: 0 0 var(--space-3);
+  font-size: var(--font-size-small);
+  font-weight: var(--font-weight-semibold);
+}
+
+.tagsCount {
+  color: var(--color-text-muted);
+  font-weight: var(--font-weight-regular);
+}
+
+.tagList {
+  display: flex;
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  overflow-x: auto;
+  list-style: none;
+}
+
+.deletedTag {
+  display: flex;
+  flex: none;
+  gap: var(--space-3);
+  align-items: center;
+  padding: var(--space-2) var(--space-3);
+  border: 1px dashed var(--color-border);
+  border-radius: var(--radius-control);
+  background: var(--color-surface-raised);
+}
+
+.tagInfo {
+  display: flex;
+  flex-direction: column;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-small);
+  line-height: 1.125rem;
+}
+
+/*
+ * The columns: the board's, read-only, so nothing waits beside them for "Add column". Like the
+ * board, they take the height left below the header and the deleted tags, on phones too, where
+ * the page fills the window and the footer follows below (data-fills-viewport).
+ */
+.board {
+  min-height: 12rem;
+}
+
+.scroller {
+  padding-bottom: var(--space-1);
+}
+
+.cards {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  list-style: none;
+}
+
+/* A column in the trash: a light red fill and a dashed red outline (requirements §8.8). */
+.deletedColumn {
+  outline: 2px dashed var(--color-danger);
+  outline-offset: -2px;
+  background: var(--color-danger-surface);
+}
+
+.columnDeletion,
+.cardDeletion {
+  display: flex;
+  gap: var(--space-2);
+  align-items: flex-end;
+  justify-content: space-between;
+}
+
+.columnDeletion {
+  padding: var(--space-1) var(--space-1) 0;
+}
+
+.cardDeletion {
+  margin-top: var(--space-2);
+}
+
+/* The trash's cards can't be opened or dragged. */
+.card {
+  cursor: default;
+}
+
+.deletion {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-small);
+  line-height: 1.125rem;
+}
+
+.deletedLabel {
+  display: inline-flex;
+  gap: var(--space-1);
+  align-items: center;
+  color: var(--color-danger);
+  font-weight: var(--font-weight-semibold);
+}
+
+.itemButtons {
+  display: flex;
+  flex: none;
+  gap: var(--space-1);
+}
+
+@media (max-width: 48rem) {
+  .header {
+    grid-template-areas:
+      'icon heading'
+      'actions actions';
+    grid-template-columns: 2.5rem minmax(0, 1fr);
+  }
+
+  .actions {
+    justify-content: space-between;
+  }
+
+  .title {
+    font-size: var(--font-size-heading);
+    line-height: 1.75rem;
+  }
+}

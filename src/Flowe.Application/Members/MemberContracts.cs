@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 using Flowe.Application.Common.Contracts;
+using Flowe.Application.Projects;
 
 namespace Flowe.Application.Members;
 
@@ -51,4 +52,9 @@ public enum InviteeStatus
 public sealed record OwnInvitation(Guid Id, InvitedProject Project, RoleName Role, UserSummary InvitedBy, DateTimeOffset InvitedAt);
 
 /// <summary>The project of an invitation, as far as the invited user may see it before accepting.</summary>
-public sealed record InvitedProject(Guid Id, string Key, string Name, Color Color);
+/// <param name="Id">The project's internal ID.</param>
+/// <param name="Key">The project key.</param>
+/// <param name="Name">The project's name.</param>
+/// <param name="Color">The color its icon is drawn in.</param>
+/// <param name="Tags">The project tags, in the order they were created (requirements §13.8).</param>
+public sealed record InvitedProject(Guid Id, string Key, string Name, Color Color, IReadOnlyList<ProjectTagSummary> Tags);

@@ -2,6 +2,8 @@
 
 using Flowe.Application.Accounts.CleanUpExpiredCredentials;
 using Flowe.Application.Files.DeleteOrphanedFiles;
+using Flowe.Application.Trash;
+using Flowe.Application.Trash.PurgeExpiredTrash;
 
 namespace Flowe.Application.Jobs;
 
@@ -14,6 +16,10 @@ public static class BackgroundJobs
             "Credential cleanup",
             TimeSpan.FromHours(1),
             new CleanUpExpiredCredentials()),
+        JobDefinition.For<PurgeExpiredTrash, TrashPurge>(
+            "Trash purge",
+            TimeSpan.FromHours(1),
+            new PurgeExpiredTrash()),
         JobDefinition.For<DeleteOrphanedFiles, OrphanedFileCleanup>(
             "Orphaned files",
             TimeSpan.FromDays(1),

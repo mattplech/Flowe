@@ -1,8 +1,48 @@
+<div align="center">
+
+<img src="web/src/shared/ui/logo.svg" alt="" width="96" height="96">
+
 # Flowe
 
-Flowe is a self-hosted kanban app for team task management. A project holds columns, columns hold tasks, and everyone with a project open sees each other's changes live. Everything the web app does is also available through a REST API, for automation, and an MCP server, for AI agents acting on behalf of a user. Flowe runs on one server as a single container next to PostgreSQL.
+**Kanban boards for your team, on your own server.**
 
-> **Status: in development.** You can set Flowe up and sign in; the features arrive in the increments of the [delivery plan](docs/architecture.md#31-delivery-plan). The app doesn't do anything useful yet.
+[![CI](https://github.com/mattplech/Flowe/actions/workflows/ci.yml/badge.svg)](https://github.com/mattplech/Flowe/actions/workflows/ci.yml)
+[![CodeQL](https://github.com/mattplech/Flowe/actions/workflows/codeql.yml/badge.svg)](https://github.com/mattplech/Flowe/actions/workflows/codeql.yml)
+[![License: AGPL-3.0-or-later](https://img.shields.io/badge/license-AGPL--3.0--or--later-blue.svg)](LICENSE)
+
+[Quick start](#quick-start) · [Demo](#demo) · [Self-hosting](docs/self-hosting.md) · [Documentation](#documentation) · [Contributing](CONTRIBUTING.md)
+
+<img src="docs/images/board.gif" alt="A Flowe board: a task card is dragged from one column to another" width="900">
+
+</div>
+
+Flowe is a self-hosted kanban app for team task management.
+
+> **Status: in development.** Projects, boards and tasks work, and the rest arrives in the increments of the [delivery plan](docs/architecture.md#31-delivery-plan). There is no release yet.
+
+## Features
+
+**Available now**
+
+- Projects with a key, a Markdown description, a color and tags; favorites and recently opened projects on the home page.
+- Boards with colored columns and a pinned done column; tasks with a priority, a due date, assignees, tags and a Markdown description.
+- Drag and drop with the mouse, touch or the keyboard, and each user's own sort order for a column.
+- Project roles (Owner, Admin, Member, Viewer), invitations and ownership transfer; system roles and invite-only registration.
+- Edits by two people at once are caught and shown, with the option to reload or overwrite.
+- Light and dark themes, a compact card density, reduced motion, and your own date and time formats.
+- Works on phones and tablets as well as on the desktop.
+
+**Planned**
+
+- Live updates: everyone with a project open sees the others' changes and who is online.
+- An activity log, a trash and undo.
+- Two-factor authentication and an admin area for users and projects.
+- Personal access tokens for the REST API, and an MCP server for AI agents acting on behalf of a user.
+- My tasks, board filters and WIP limits.
+
+## Built with
+
+.NET 10 and ASP.NET Core, PostgreSQL, EF Core, SignalR, React with TypeScript and TanStack Router and Query, and Docker Compose. The [architecture](docs/architecture.md) explains how it fits together.
 
 ## Quick start
 
@@ -50,35 +90,29 @@ The demo is a stack of its own and doesn't touch the data of `docker-compose.yml
 
 ## Running Flowe for others
 
-Every setting is an environment variable, listed with its default in [.env.example](.env.example). Copy it to `.env` and change what you need.
+Before other people use your Flowe, at least:
 
-- **Set the address users open Flowe at**, `FLOWE_PUBLIC_BASE_URL`, e.g. `https://flowe.example.com`. Flowe answers requests for any other host name, such as the server's IP address, with an empty 400 page; only `/health` answers under any name.
-- **Set your own database passwords** (`FLOWE_DB_PASSWORD` and `FLOWE_DB_SUPERUSER_PASSWORD`) before the first start. The default owner password is public, so Flowe refuses to start with it unless its address is local. The database applies the passwords only when its volume is created. To change the owner's password later, change it in PostgreSQL too: `docker compose exec db psql --username postgres --command "ALTER ROLE flowe PASSWORD 'new password'"`, then set `FLOWE_DB_PASSWORD` and restart. The superuser can sign in only from inside the database container, as in this command, never over the network.
-- **The app's port is published on `127.0.0.1` only.** Docker's port publishing bypasses host firewalls such as `ufw`, so this keeps the unencrypted port private.
-- **Serve Flowe over HTTPS.** The included Caddy service obtains a certificate automatically. Point your domain's DNS at the server, then set these four in `.env` and run `docker compose up -d`:
+- set its address, `FLOWE_PUBLIC_BASE_URL`, and your own database passwords;
+- serve it over HTTPS, with the included Caddy service or a reverse proxy of your own;
+- back up its three volumes: the database, uploaded files and keys.
 
-  ```sh
-  COMPOSE_FILE=docker-compose.yml:docker-compose.https.yml   # on Windows, separate them with ; instead
-  FLOWE_DOMAIN=flowe.example.com
-  FLOWE_PUBLIC_BASE_URL=https://flowe.example.com
-  FLOWE_TRUSTED_PROXIES=172.31.250.2
-  ```
-
-  `COMPOSE_FILE` adds Caddy to every `docker compose` command, upgrades included. `FLOWE_TRUSTED_PROXIES` is Caddy's fixed address: Flowe believes what Caddy reports about the client's address and HTTPS, and nobody else. Flowe then redirects plain HTTP to HTTPS and accepts requests only for its own host name. To switch a running installation over, run `docker compose down` first, because the Compose network changes; the volumes are kept. If `docker compose up` reports that the pool overlaps with another network, another network on the server already uses `172.31.250.0/24`: copy `docker-compose.https.yml`, change the subnet and Caddy's address in the copy and in `FLOWE_TRUSTED_PROXIES`, and name the copy in `COMPOSE_FILE`.
-- **Behind a reverse proxy of your own,** set `FLOWE_TRUSTED_PROXIES` to its address, or its network, such as `10.0.0.0/24`. Otherwise Flowe ignores its `X-Forwarded-For` and `X-Forwarded-Proto` headers: every user appears to come from the proxy, and with an HTTPS address the site doesn't load, because Flowe keeps redirecting to HTTPS. The log warns about such a proxy once an hour.
-- **Back up three volumes:** the database (`flowe-db`), uploaded files (`flowe-files`) and keys (`flowe-keys`). Without the keys volume, stored authenticator secrets and OAuth keys can't be read, and every browser has to become a known device again. Sessions are kept in the database, so nobody is signed out.
-- **Upgrading:** `git pull && docker compose up -d --build`. Database migrations apply automatically.
-- **Logs** are JSON, for log collectors. To read them yourself with `docker compose logs flowe`, set `FLOWE_LOG_FORMAT=text` for one readable line per entry.
+[docs/self-hosting.md](docs/self-hosting.md) explains each of these, along with upgrades and logs.
 
 ## Documentation
 
 | Document | Contents |
 |---|---|
+| [docs/self-hosting.md](docs/self-hosting.md) | Running Flowe on a server for others |
+| [docs/api.md](docs/api.md) | Using the REST API |
 | [docs/requirements.md](docs/requirements.md) | What Flowe does and the constraints it is built under |
 | [docs/architecture.md](docs/architecture.md) | How Flowe is built |
 | [docs/adr/](docs/adr/README.md) | Why it is built that way: one record per decision |
 | [CONTRIBUTING.md](CONTRIBUTING.md) | How to build, test and run Flowe, and how to propose changes |
 | [CHANGELOG.md](CHANGELOG.md) | What changed in each release |
+
+## Contributing
+
+Contributions are welcome. [CONTRIBUTING.md](CONTRIBUTING.md) explains how to build and test Flowe, which conventions the code follows, and how changes are proposed. To report a security vulnerability, follow [SECURITY.md](SECURITY.md) instead of opening an issue.
 
 ## License
 

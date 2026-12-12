@@ -20,6 +20,10 @@ import {
 import { useCreateProject, useProjectKeyCheck, type ApiProjectSummary } from './api';
 import styles from './CreateProjectDialog.module.css';
 import { ProjectKeyField, type KeyStatus } from './ProjectKeyField';
+import { TagEditor, type EditableTag } from './TagEditor';
+
+/** The most project tags a project can have (architecture: Limits). */
+const maxProjectTags = limits.CreateProject.tags.maxItems;
 
 /** How long typing must pause before a key is checked, so checks stay well within their limit. */
 const checkDelay = 400;
@@ -27,9 +31,9 @@ const checkDelay = 400;
 const formId = 'create-project';
 
 /**
- * "New project" (requirements §7.1): name, project key, description and color. Project icons and
- * project tags join the dialog with the steps that bring them. The key is generated from the name
- * until the user types one; a generated key is always free when shown.
+ * "New project" (requirements §7.1): name, project key, description, color and project tags, which
+ * are saved with the project. Project icons join the dialog with the step that brings them. The key
+ * is generated from the name until the user types one; a generated key is always free when shown.
  */
 export function CreateProjectDialog({
   isOpen,
@@ -99,6 +103,8 @@ function CreateProjectForm({
   const [typedKey, setTypedKey] = useState('');
   const [description, setDescription] = useState('');
   const [color, setColor] = useState<AccentName>('blue');
+  const [tags, setTags] = useState<readonly EditableTag[]>([]);
+  const [tagSequence, setTagSequence] = useState(0);
   const keyTyped = typedKey !== '';
 
   const pausedName = useDebouncedValue(name.trim(), checkDelay);
@@ -126,6 +132,7 @@ function CreateProjectForm({
           key: keyTyped ? typedKey : null,
           description: description.trim() === '' ? null : description,
           color,
+          tags: tags.map((tag) => ({ name: tag.name, color: tag.color })),
         });
       }}
       className={clsx(styles.form)}
@@ -170,6 +177,43 @@ function CreateProjectForm({
           </span>
         }
       />
+      <div role="group" aria-labelledby="new-project-tags" className={clsx(styles.tags)}>
+        <span id="new-project-tags" className={clsx(styles.tagsLabel)}>
+          Project tags
+        </span>
+        <TagEditor
+          label="Project tags"
+          tags={tags}
+          addLabel="New project tag"
+          maxTags={maxProjectTags}
+          limitMessage={`A project can have at most ${String(maxProjectTags)} project tags.`}
+          defaultColor={color}
+          onSave={(values, tag) => {
+            // Names are unique within the project regardless of letter case (requirements §7.1).
+            const taken = tags.some(
+              (other) =>
+                other.id !== tag?.id &&
+                other.name.toLocaleLowerCase() === values.name.toLocaleLowerCase(),
+            );
+            if (taken) {
+              return Promise.resolve({
+                message: 'Another project tag already has this name.',
+                isAboutName: true,
+              });
+            }
+            if (tag === undefined) {
+              setTags([...tags, { id: `new-${String(tagSequence)}`, ...values }]);
+              setTagSequence(tagSequence + 1);
+            } else {
+              setTags(tags.map((other) => (other.id === tag.id ? { ...other, ...values } : other)));
+            }
+            return Promise.resolve(undefined);
+          }}
+          onDelete={(tag) => {
+            setTags(tags.filter((other) => other.id !== tag.id));
+          }}
+        />
+      </div>
     </Form>
   );
 }

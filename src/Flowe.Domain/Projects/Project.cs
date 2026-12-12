@@ -1,20 +1,26 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+using System.Globalization;
 using Flowe.Domain.Common;
+using Flowe.Domain.Tags;
 
 namespace Flowe.Domain.Projects;
 
 /// <summary>
-/// A project: its fields and its members (requirements §7.1, §7.4). Its columns and tasks are
-/// aggregates of their own, so work on the board never locks the project (ADR 0007). Every project
-/// has exactly one Owner.
+/// A project: its fields, its project tags and its members (requirements §7.1, §7.4). Its columns,
+/// tasks and task tags are aggregates of their own, so work on the board never locks the project
+/// (ADR 0007). Every project has exactly one Owner.
 /// </summary>
 public sealed class Project : AggregateRoot
 {
     public const int DescriptionMaxLength = 20_000;
 
+    /// <summary>Project tags per project (architecture: Limits).</summary>
+    public const int MaxTags = 20;
+
     private readonly List<ProjectMember> _members = [];
     private readonly List<ProjectInvitation> _invitations = [];
+    private readonly List<ProjectTag> _tags = [];
 
     /// <summary>For EF Core, which sets the properties itself.</summary>
     private Project()
@@ -47,7 +53,29 @@ public sealed class Project : AggregateRoot
     /// <summary>Pending invitations; accepted, declined and revoked ones are gone (requirements §7.4).</summary>
     public IReadOnlyList<ProjectInvitation> Invitations => _invitations;
 
+    /// <summary>The project tags, in the order they were created (requirements §7.1).</summary>
+    public IReadOnlyList<ProjectTag> Tags => _tags;
+
+    public static DomainError TagNotFound { get; } =
+        new("project_tag.not_found", "The project has no such project tag. It may have been deleted.");
+
+    public static DomainError TagNameTaken { get; } =
+        new("project_tag.name_taken", "Another project tag of this project already has this name.");
+
+    public static DomainError TagLimitReached { get; } = new(
+        "project_tag.limit_reached",
+        string.Create(CultureInfo.InvariantCulture, $"A project can have at most {MaxTags} project tags."));
+
     /// <summary>A new project, whose creator becomes its Owner (requirements §7.1).</summary>
+    /// <param name="id">The project's ID.</param>
+    /// <param name="key">Its key, which never changes.</param>
+    /// <param name="name">Its name.</param>
+    /// <param name="description">Its description.</param>
+    /// <param name="color">The color of its icon.</param>
+    /// <param name="creatorId">The user who creates it and becomes its Owner.</param>
+    /// <param name="now">The time of creation.</param>
+    /// <param name="tags">The project tags it starts with, which have passed <see cref="CheckNewTags"/>; creating the project records them.</param>
+    /// <param name="newId">Makes the IDs of the project tags.</param>
     public static Project Create(
         Guid id,
         ProjectKey key,
@@ -55,8 +83,21 @@ public sealed class Project : AggregateRoot
         MarkdownText description,
         PaletteColor color,
         Guid creatorId,
-        DateTimeOffset now)
+        DateTimeOffset now,
+        IReadOnlyList<NewProjectTag>? tags = null,
+        Func<Guid>? newId = null)
     {
+        tags ??= [];
+        if (CheckNewTags(tags) is { } tagError)
+        {
+            throw new ArgumentException($"Not valid project tags: {tagError.Message}", nameof(tags));
+        }
+
+        if (tags.Count > 0 && newId is null)
+        {
+            throw new ArgumentNullException(nameof(newId), "Project tags need IDs.");
+        }
+
         var project = new Project
         {
             Id = id,
@@ -70,9 +111,16 @@ public sealed class Project : AggregateRoot
             Revision = 1,
         };
         project._members.Add(new ProjectMember(creatorId, ProjectRole.Owner.Id, now));
+        project._tags.AddRange(tags.Select((tag, index) => new ProjectTag(newId!(), index, tag.Name, tag.Color, now)));
         project.Raise(new ProjectCreated(id, key.Value, name.Value));
         return project;
     }
+
+    /// <summary>Whether a new project may start with these project tags: unique names, within the limit.</summary>
+    public static DomainError? CheckNewTags(IReadOnlyList<NewProjectTag> tags) =>
+        tags.Count > MaxTags ? TagLimitReached
+        : tags.Select((tag, index) => tags.Skip(index + 1).Any(other => other.Name.SameAs(tag.Name))).Any(duplicate => duplicate) ? TagNameTaken
+        : null;
 
     public static DomainError MemberNotFound { get; } =
         new("member.not_found", "This person isn't a member of the project.");
@@ -139,6 +187,92 @@ public sealed class Project : AggregateRoot
         Revision++;
         return DomainResult.Success;
     }
+
+    /// <summary>Adds a project tag with a name no other project tag of the project has (requirements §7.1).</summary>
+    public DomainResult AddTag(Guid tagId, TagName name, PaletteColor color, DateTimeOffset now)
+    {
+        if (_tags.Exists(tag => tag.Name.SameAs(name)))
+        {
+            return TagNameTaken;
+        }
+
+        if (_tags.Count >= MaxTags)
+        {
+            return TagLimitReached;
+        }
+
+        _tags.Add(new ProjectTag(tagId, _tags.Count == 0 ? 0 : _tags.Max(tag => tag.Position) + 1, name, color, now));
+        Revision++;
+        Raise(new ProjectTagCreated(Id, tagId, name.Value));
+        return DomainResult.Success;
+    }
+
+    /// <summary>Renames or recolors a project tag; either may stay as it is.</summary>
+    /// <param name="tagId">The project tag.</param>
+    /// <param name="name">The new name, or none to keep it.</param>
+    /// <param name="color">The new color, or none to keep it.</param>
+    /// <param name="expectedVersion">
+    /// The project tag's version the change was made on. When it is given and the project tag has
+    /// changed since, the change is refused with <see cref="Versions.Conflict"/> (requirements §9.1).
+    /// </param>
+    public DomainResult UpdateTag(Guid tagId, TagName? name, PaletteColor? color, int? expectedVersion)
+    {
+        if (FindTag(tagId) is not { } tag)
+        {
+            return TagNotFound;
+        }
+
+        if (expectedVersion is { } expected && expected != tag.Version)
+        {
+            return Versions.Conflict;
+        }
+
+        var renamed = name is not null && name.Value != tag.Name.Value;
+        var recolored = color is { } newColor && newColor != tag.Color;
+        if (renamed && _tags.Exists(other => other != tag && other.Name.SameAs(name!)))
+        {
+            return TagNameTaken;
+        }
+
+        if (!renamed && !recolored)
+        {
+            return DomainResult.Success;
+        }
+
+        if (renamed)
+        {
+            Raise(new ProjectTagRenamed(Id, tag.Id, tag.Name.Value, name!.Value));
+            tag.Rename(name);
+        }
+
+        if (recolored)
+        {
+            Raise(new ProjectTagRecolored(Id, tag.Id, tag.Name.Value, tag.Color, color!.Value));
+            tag.Recolor(color.Value);
+        }
+
+        tag.Changed();
+        Revision++;
+        return DomainResult.Success;
+    }
+
+    /// <summary>
+    /// Deletes a project tag for good (requirements §7.1). One that is already gone, deleted by
+    /// someone else meanwhile, changes nothing.
+    /// </summary>
+    public void DeleteTag(Guid tagId)
+    {
+        if (FindTag(tagId) is not { } tag)
+        {
+            return;
+        }
+
+        _tags.Remove(tag);
+        Revision++;
+        Raise(new ProjectTagDeleted(Id, tag.Id, tag.Name.Value));
+    }
+
+    public ProjectTag? FindTag(Guid tagId) => _tags.Find(tag => tag.Id == tagId);
 
     /// <summary>
     /// Makes another member the Owner; the previous Owner becomes an Admin (requirements §7.1). The

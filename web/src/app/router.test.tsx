@@ -228,6 +228,7 @@ describe('the app', () => {
             memberCount: 1,
             lastChangedAt: new Date().toISOString(),
             version: 1,
+            favorite: false,
           },
           columns: [
             {
@@ -252,6 +253,7 @@ describe('the app', () => {
             },
           ],
           tasks: [],
+          tags: [],
           members: [
             {
               id: '0193a8a0-0000-7000-8000-000000000001',
@@ -264,15 +266,25 @@ describe('the app', () => {
             },
           ],
           permissions: ['view'],
+          sortModes: {},
         }),
       ),
+      http.post('*/api/v1/projects/WEB/opened', () => {
+        opened.push('WEB');
+        return new HttpResponse(null, { status: 204 });
+      }),
     );
+    const opened: string[] = [];
 
     renderApp('/p/web');
 
     expect(
       await screen.findByRole('heading', { level: 1, name: 'Website relaunch' }),
     ).toBeDefined();
+    // Opening the board is recorded for the home page's recent projects (requirements §13.8).
+    await waitFor(() => {
+      expect(opened).toEqual(['WEB']);
+    });
     expect(screen.getByRole('region', { name: 'Done, the done column' })).toBeDefined();
   });
 

@@ -7,6 +7,7 @@ using Flowe.Domain.Invites;
 using Flowe.Domain.Projects;
 using Flowe.Domain.Sessions;
 using Flowe.Domain.Settings;
+using Flowe.Domain.Tags;
 using Flowe.Domain.Tasks;
 using Flowe.Domain.Users;
 using Flowe.Infrastructure.Accounts;
@@ -39,6 +40,10 @@ public sealed class FloweDbContext(DbContextOptions<FloweDbContext> options) : D
 
     public DbSet<TaskAssignee> TaskAssignees => Set<TaskAssignee>();
 
+    public DbSet<Tag> Tags => Set<Tag>();
+
+    public DbSet<TaskTag> TaskTags => Set<TaskTag>();
+
     public DbSet<InviteLink> InviteLinks => Set<InviteLink>();
 
     public DbSet<StoredFile> Files => Set<StoredFile>();
@@ -55,6 +60,10 @@ public sealed class FloweDbContext(DbContextOptions<FloweDbContext> options) : D
     internal DbSet<ProjectTaskCounter> ProjectTaskCounters => Set<ProjectTaskCounter>();
 
     internal DbSet<ProjectLastChange> ProjectLastChanges => Set<ProjectLastChange>();
+
+    internal DbSet<ProjectUserState> ProjectUserStates => Set<ProjectUserState>();
+
+    internal DbSet<ColumnSortPreference> ColumnSortPreferences => Set<ColumnSortPreference>();
 
     /// <summary>Options for a context on the given connection pool, configured like every other context.</summary>
     internal static DbContextOptions<FloweDbContext> CreateOptions(NpgsqlDataSource dataSource)
@@ -74,6 +83,15 @@ public sealed class FloweDbContext(DbContextOptions<FloweDbContext> options) : D
             .UseSnakeCaseNamingConvention()
             .AddInterceptors(RowLockInterceptor.Instance);
 
-    protected override void OnModelCreating(ModelBuilder modelBuilder) =>
+    protected override void OnModelCreating(ModelBuilder modelBuilder)
+    {
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(FloweDbContext).Assembly);
+
+        // A task is on the board only while neither it nor its column is in the trash: deleting a
+        // column doesn't mark its tasks (ADR 0009). The subquery is filtered by the columns' own
+        // filter, and switching the filter off by name switches off both.
+        modelBuilder.Entity<TaskItem>().HasQueryFilter(
+            SoftDelete.Filter,
+            task => task.DeletedAt == null && Columns.Any(column => column.Id == task.ColumnId));
+    }
 }

@@ -21,6 +21,11 @@ export interface DragSession {
   width: number;
   height: number;
   phase: 'dragging' | 'dropping';
+  /**
+   * The card was moved to another place within its own column, which is sorted: reordering needs
+   * manual sorting, so the card stays where the sort puts it (requirements §8.4).
+   */
+  refusedReorder: boolean;
 }
 
 /**
@@ -54,6 +59,8 @@ interface DragState {
   /** A card that just landed where the user may not have been looking (requirements §8.5). */
   highlightedTaskId: string | null;
   announcement: string;
+  /** A sorted column the user just tried to reorder, which the popup offers to switch to manual (§8.4). */
+  sortNoticeColumnId: string | null;
 }
 
 export const useDragState = create<DragState>(() => ({
@@ -62,6 +69,7 @@ export const useDragState = create<DragState>(() => ({
   columnDrag: null,
   highlightedTaskId: null,
   announcement: '',
+  sortNoticeColumnId: null,
 }));
 
 /** The overlay's top-left corner in viewport coordinates. */
@@ -195,8 +203,17 @@ export const slotResizers = new Map<string, (taskId: string, size: number) => vo
 export interface BoardModel {
   /** The columns cards can be dropped in, in board order. */
   columnOrder: readonly string[];
-  columns: ReadonlyMap<string, { name: string; isDone: boolean; taskIds: readonly string[] }>;
+  /** Each column's task IDs as shown: in manual order, or in the user's sort mode when it is sorted. */
+  columns: ReadonlyMap<
+    string,
+    { name: string; isDone: boolean; isSorted: boolean; taskIds: readonly string[] }
+  >;
   taskKeys: ReadonlyMap<string, string>;
+  /**
+   * Where a task dropped into a sorted column lands among the column's other tasks: its sorted
+   * place, since it goes to the bottom of the manual order (requirements §8.4).
+   */
+  landingIndex: (taskId: string, columnId: string) => number;
   /** Saves a move: the task goes to `index` among the target column's other tasks. */
   onMoveTask: (taskId: string, columnId: string, index: number) => void;
   /** Saves a column's move: it goes to `index` among the other movable columns. */

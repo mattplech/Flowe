@@ -8,13 +8,16 @@ export interface BoardSearch {
   details?: '';
   /** The project settings, at `?settings`. */
   settings?: '';
+  /** The project's activity log, at `?activity` (requirements §10.1). */
+  activity?: '';
 }
 
-/** Keeps the parameters the board knows; `?details` and `?settings` count whatever their value. */
+/** Keeps the parameters the board knows; `?details`, `?settings` and `?activity` count whatever their value. */
 export function validateBoardSearch(search: Record<string, unknown>): BoardSearch {
   return {
     ...(typeof search.task === 'string' && search.task !== '' ? { task: search.task } : {}),
     ...('details' in search ? { details: '' } : {}),
     ...('settings' in search ? { settings: '' } : {}),
+    ...('activity' in search ? { activity: '' } : {}),
   };
 }

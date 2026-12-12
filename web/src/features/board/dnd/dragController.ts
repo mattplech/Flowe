@@ -81,6 +81,27 @@ function session(): DragSession | null {
   return useDragState.getState().drag;
 }
 
+/**
+ * In a sorted column the card can only go where the sort puts it (requirements §8.4): back to its
+ * own place in its own column, or to its sorted place in another. None in a column in manual order.
+ */
+function sortedPlace(drag: DragSession, columnId: string): number | null {
+  const model = boardModel();
+  if (!model?.columns.get(columnId)?.isSorted) {
+    return null;
+  }
+  return columnId === drag.sourceColumnId
+    ? drag.originIndex
+    : model.landingIndex(drag.taskId, columnId);
+}
+
+function setRefusedReorder(refused: boolean): void {
+  const drag = session();
+  if (drag && drag.refusedReorder !== refused) {
+    useDragState.setState({ drag: { ...drag, refusedReorder: refused } });
+  }
+}
+
 function setTarget(target: Target): void {
   const drag = session();
   if (!drag) {
@@ -193,6 +214,44 @@ function settleSnapping(
   return Promise.resolve(animate(0, 1, { ...settleTransition, onUpdate: follow }));
 }
 
+const exitTransition = { duration: 0.12, ease: [0.4, 0, 1, 1] as const };
+
+/**
+ * Where the card leaves its column's view towards a slot out of view, as when sorting places it
+ * at position 480 (requirements §8.5): halfway past the column's edge in the slot's direction.
+ * None when the slot is in view.
+ */
+function outOfView(
+  drag: DragSession,
+  target: Target,
+): { direction: 'up' | 'down'; exit: { left: number; top: number } } | null {
+  const elements = columnElements.get(target.columnId);
+  const slot = revealSlot(drag, target, false);
+  if (!elements || !slot) {
+    return null;
+  }
+  const view = elements.scroller.getBoundingClientRect();
+  const direction =
+    slot.top + drag.height <= view.top ? 'up' : slot.top >= view.bottom ? 'down' : null;
+  const exit = direction === null ? null : edgeOf(target.columnId, drag, direction);
+  return direction === null || exit === null ? null : { direction, exit };
+}
+
+/** The card halfway past the top or bottom edge of a column's view. */
+function edgeOf(
+  columnId: string,
+  drag: DragSession,
+  edge: 'up' | 'down',
+): { left: number; top: number } | null {
+  const elements = columnElements.get(columnId);
+  if (!elements) {
+    return null;
+  }
+  const view = elements.scroller.getBoundingClientRect();
+  const left = elements.list.getBoundingClientRect().left;
+  return { left, top: (edge === 'up' ? view.top : view.bottom) - drag.height / 2 };
+}
+
 function moveOverlay(to: { left: number; top: number }, transition: object): Promise<unknown> {
   if (reducedMotion) {
     overlayX.set(to.left);
@@ -241,7 +300,9 @@ function updatePointerTarget(): void {
     placeholderIndex,
     drag.slotSize,
   );
-  setTarget({ columnId, index });
+  const fixed = sortedPlace(drag, columnId);
+  setRefusedReorder(fixed !== null && columnId === drag.sourceColumnId && index !== fixed);
+  setTarget({ columnId, index: fixed ?? index });
 }
 
 // ---- Swing (requirements §8.5) -----------------------------------------------------------------
@@ -321,12 +382,26 @@ function keyboardMove(direction: Direction): void {
   // Only columns on screen take a card; a collapsed done column doesn't (requirements §8.1).
   const columnOrder = model.columnOrder.filter((id) => columnElements.has(id));
   const restLengths = new Map(columnOrder.map((id) => [id, restIds(id, drag.taskId).length]));
-  const target = nextTarget(drag.target, direction, columnOrder, restLengths);
+  const next = nextTarget(drag.target, direction, columnOrder, restLengths);
+  const fixed = sortedPlace(drag, next.columnId);
+  const target = fixed === null ? next : { ...next, index: fixed };
+  const refused =
+    fixed !== null && next.columnId === drag.sourceColumnId && next.index !== drag.target.index;
+  setRefusedReorder(refused);
   setTarget(target);
+  if (refused) {
+    announce(reorderRefusal(next.columnId));
+  }
   const slot = revealSlot(drag, target, true);
   if (slot) {
     void moveOverlay(slot, keyboardTransition);
   }
+}
+
+/** What the popup says, for screen readers when the keyboard tries to reorder a sorted column. */
+function reorderRefusal(columnId: string): string {
+  const name = boardModel()?.columns.get(columnId)?.name ?? 'This column';
+  return `${name} is sorted. Reordering its cards needs manual sorting.`;
 }
 
 // ---- Lifecycle --------------------------------------------------------------------------------
@@ -440,7 +515,9 @@ export function startDrag(taskId: string, point: { x: number; y: number } | null
       width: rect.width,
       height: rect.height,
       phase: 'dragging',
+      refusedReorder: false,
     },
+    sortNoticeColumnId: null,
     overlay: {
       taskId,
       width: rect.width,
@@ -478,6 +555,9 @@ function finish(drag: DragSession, target: Target, commit: boolean): void {
       }),
     );
   };
+  if (commit && drag.refusedReorder && target.columnId === drag.sourceColumnId) {
+    useDragState.setState({ sortNoticeColumnId: drag.sourceColumnId });
+  }
   if (moved) {
     // The drag ends once the board shows the card at its new place, not before.
     awaitLanding(drag.taskId, target.columnId, target.index, clear);
@@ -518,13 +598,28 @@ function settle(target: Target, commit: boolean): void {
     });
     return;
   }
-  const slot = revealSlot(dropping, target, true);
-  if (!slot || reducedMotion) {
-    finish(dropping, target, commit);
-    return;
-  }
-  void moveOverlay(slot, settleTransition)
+  const away = reducedMotion ? null : outOfView(dropping, target);
+  const exit = away === null ? Promise.resolve() : moveOverlay(away.exit, exitTransition);
+  void exit
     .then(() => {
+      const slot = revealSlot(dropping, target, true);
+      if (!slot || reducedMotion) {
+        return null;
+      }
+      if (away !== null) {
+        // The column has jumped to the slot; the card comes in from the edge facing its way.
+        const entry = edgeOf(target.columnId, dropping, away.direction === 'down' ? 'up' : 'down');
+        if (entry !== null) {
+          overlayX.set(entry.left);
+          overlayY.set(entry.top);
+        }
+      }
+      return moveOverlay(slot, settleTransition).then(() => slot);
+    })
+    .then((slot) => {
+      if (slot === null) {
+        return undefined;
+      }
       // Heights measured during the animation can move the slot; follow it before the swap.
       const settled = revealSlot(dropping, target, false);
       return settled && (settled.left !== slot.left || settled.top !== slot.top)

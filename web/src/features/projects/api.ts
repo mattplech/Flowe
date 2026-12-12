@@ -71,10 +71,10 @@ export function projectDetailsQuery(projectKey: string) {
 
 /**
  * Whether the user may open the project settings: their sections need ManageProject, except the
- * task tags of step 5, which need ManageTags (requirements §7.1). Until then, only ManageProject opens them.
+ * task tags, which need ManageTags (requirements §7.1).
  */
 export function canOpenSettings(permissions: readonly PermissionCode[]): boolean {
-  return permissions.includes('manageProject');
+  return permissions.includes('manageProject') || permissions.includes('manageTags');
 }
 
 /** Saves the General section with the version it was opened on; a stale edit is a conflict (§9.1). */
@@ -135,4 +135,68 @@ export function useDeleteProject(projectKey: string) {
       );
     },
   });
+}
+
+/**
+ * Stars or unstars a project for the signed-in user (requirements §13.8). The star changes at once
+ * and goes back if the server refuses; changes are sent in the order they were made.
+ */
+export function useSetFavorite() {
+  const queryClient = useQueryClient();
+  const mutation = useMutation({
+    scope: { id: 'favorites' },
+    mutationFn: ({ projectKey, favorite }: { projectKey: string; favorite: boolean }) => {
+      const params = { params: { path: { project: projectKey } } };
+      return unwrap(
+        favorite
+          ? api.PUT('/api/v1/projects/{project}/favorite', params)
+          : api.DELETE('/api/v1/projects/{project}/favorite', params),
+      );
+    },
+  });
+  const show = (projectKey: string, favorite: boolean) => {
+    queryClient.setQueryData(projectsQuery.queryKey, (projects) =>
+      projects?.map((project) =>
+        project.key === projectKey.toUpperCase() ? { ...project, favorite } : project,
+      ),
+    );
+  };
+  /** `onRefused` lets a caller that shows the star elsewhere put it back too. */
+  return (projectKey: string, favorite: boolean, onRefused?: () => void) => {
+    show(projectKey, favorite);
+    mutation.mutate(
+      { projectKey, favorite },
+      {
+        onError: () => {
+          show(projectKey, !favorite);
+          onRefused?.();
+        },
+      },
+    );
+  };
+}
+
+/**
+ * Records that the user opened the project's board, for "Pick up where you left off"
+ * (requirements §13.8). The cached projects show it at once; a failure changes nothing visible.
+ */
+export function useRecordProjectOpened() {
+  const queryClient = useQueryClient();
+  const mutation = useMutation({
+    mutationFn: (projectKey: string) =>
+      unwrap(
+        api.POST('/api/v1/projects/{project}/opened', {
+          params: { path: { project: projectKey } },
+        }),
+      ),
+  });
+  return (projectKey: string) => {
+    const openedAt = new Date().toISOString();
+    queryClient.setQueryData(projectsQuery.queryKey, (projects) =>
+      projects?.map((project) =>
+        project.key === projectKey.toUpperCase() ? { ...project, lastOpenedAt: openedAt } : project,
+      ),
+    );
+    mutation.mutate(projectKey);
+  };
 }

@@ -10,6 +10,11 @@ export function accentClass(accent: AccentName): string | undefined {
   return styles[accent];
 }
 
+/** An accent's name for people, such as "Blue". */
+export function accentLabel(accent: AccentName): string {
+  return accent.charAt(0).toUpperCase() + accent.slice(1);
+}
+
 /**
  * A stable accent for something that has no color of its own, such as a user's initials
  * avatar: the same ID always gets the same color.

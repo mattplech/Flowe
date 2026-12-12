@@ -14,7 +14,10 @@ namespace Flowe.Api.Http;
 /// <param name="Code">The stable error code, from the catalog listed in this document.</param>
 /// <param name="Errors">Every invalid field, by its name in the request.</param>
 /// <param name="TraceId">Quoted in error reports; the application log has the same ID.</param>
-/// <param name="Current">For <c>concurrency.conflict</c>: the entity as it is now, in the shape the endpoint returns it.</param>
+/// <param name="Current">
+/// For <c>concurrency.conflict</c>: the entity as it is now, in the shape the endpoint returns it. For
+/// <c>column.name_in_trash</c> and <c>tag.name_in_trash</c>: the item in the trash, with its ID and name.
+/// </param>
 public sealed record ApiProblem(
     string Type,
     string Title,

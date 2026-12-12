@@ -513,7 +513,7 @@ There are three access channels. The channel of a request is determined by the c
 - Every project has an internal unique ID.
 - Fields: name (required), description (optional, Markdown), project key, color, icon, project tags **[Should]**.
 - **Color and icon:** chosen when creating the project and changeable in its settings. The color comes from the tag palette (§8.6) and tints the project's icon wherever the project is shown. Until project icons exist **[Nice]**, every project shows the same placeholder icon.
-- **Project tags [Should]:** labels that describe the project itself (e.g. "Design", "Q1"), shown on its card on the home page (§13.8). Each has a name and a color from the tag palette; names are unique within the project (case-insensitive). They are separate from the tags of the project's tasks (§8.6). They can be added when creating the project, and afterwards they are created, renamed, recolored and deleted in the project settings with ManageProject. Deleting a project tag works like removing a tag from a task (§8.3): the tag disappears at once and a popup offers "Undo" with a countdown; the deletion is sent to the server when the countdown runs out, and is then permanent, without trash.
+- **Project tags [Should]:** labels that describe the project itself (e.g. "Design", "Q1"), shown on its card on the home page (§13.8). Each has a name and a color from the tag palette; names are unique within the project (case-insensitive). They are separate from the tags of the project's tasks (§8.6). They can be added when creating the project, and afterwards they are created, renamed, recolored and deleted in the project settings with ManageProject. They are shown in the order they were created. Deleting a project tag works like removing a tag from a task (§8.3): the tag disappears at once and a popup offers "Undo" with a countdown; the deletion is sent to the server when the countdown runs out, and is then permanent, without trash.
 - **Names are not unique.** Two projects may have the same name; a uniqueness check would also reveal projects the user can't see. Navigation and search show the project key next to the name to tell projects apart.
 - **Project key:**
   - 2–7 uppercase ASCII letters and digits, with at least one letter; it may start with a digit. Unique across the app. The limit keeps task keys within 12 characters up to task number 9999 (`WEBSITE-1234`). Task numbers have no upper limit; above 9999, a task key simply gets longer.
@@ -593,7 +593,7 @@ Rank: Owner > Admin > Member > Viewer.
 - Columns side by side, scrolling horizontally. Each column scrolls vertically.
 - The done column (§8.2) is pinned to the right edge of the board, outside the columns that scroll, so it stays in view. Its header has a button that collapses it into a narrow strip at the right edge, showing its name and task count, and expands it again. Each browser remembers whether it is collapsed; the setting isn't stored on the server. On phones, where one column fills the screen (§13.5), the done column is simply the last one, and isn't collapsed.
 - The board fills the window below the board header, and its columns end above the bottom of the window, so they never scroll out of view with the page. On desktops the footer stays in view below the board; on phones it follows below the window's bottom edge.
-- Board header: project name and key, presence avatars **[Should]**, filters **[Should]**, buttons for Members, Trash **[Should]**, Archive **[Should]** and Activity, and an options menu ("…") at the top right with "Project details", "Project settings" (§7.1) and "Leave project" (every member but the Owner, §7.4). Each button and menu item is shown only with the required permission.
+- Board header: project name and key, presence avatars **[Should]**, filters **[Should]**, buttons for Members, Trash **[Should]** and Archive **[Should]**, and an options menu ("…") at the top right with "Project details", "Activity" (§10.1), "Project settings" (§7.1) and "Leave project" (every member but the Owner, §7.4). Each button and menu item is shown only with the required permission.
 - Column header: the column's color (§8.2), name, task count, WIP limit warning **[Should]**, personal sort menu, column menu (ManageColumns).
 - Each column except the done column has a "New task" control (CreateTask) below its header, which opens the create-task dialog (§8.3). Tasks reach the done column by being moved there. The columns that scroll end with "Add column" (ManageColumns), a narrow full-height button just before the pinned done column; on phones it is also a "+" at the end of the column tabs (§13.5), before the done column's tab.
 - The project's icon and name in the board header are one button that opens Project details (§7.1); a screen reader announces it as "Project details" with the project's name. The project key and the favorite star beside the name aren't part of it.
@@ -705,6 +705,7 @@ Rank: Owner > Admin > Member > Viewer.
 ### 8.6 Tags
 
 - Tags belong to a project. Names are unique within the project (case-insensitive). Each tag has a color from a predefined tag palette.
+- **Order:** the project settings list the tags in the order they were created, so a new tag appears last; the tag picker lists them by name. A task shows its tags in the order they were added.
 - Tags are shown as chips with a translucent look: a tinted background with text in the same hue. The tints are pre-blended solid colors defined for each theme, not real transparency, so contrast never depends on what's behind the chip. An automated test checks that every palette color meets WCAG AA text contrast (4.5:1) in both themes, including on the trash view's tinted backgrounds (§8.8).
 - Creating, renaming, recoloring and deleting tags: ManageTags, in the Task tags section of the project settings (§7.1).
 - **Creating a tag from a task:** with ManageTags, the tag picker of the task detail dialog also creates tags. When the search text matches no tag name, the picker offers "Create tag" with that name and a choice of palette colors; choosing a color creates the tag and adds it to the task (which also needs UpdateTask). If a tag with that name is in the trash, the picker offers to restore it instead.
@@ -739,10 +740,11 @@ Rank: Owner > Admin > Member > Viewer.
 
 **Trash view**
 
+- A page of its own at `/p/{key}/trash`, an alternative view of the board, opened by the Trash button in the board header (§8.1). Its header has "Back to board" and, with PurgeTrash, "Empty trash".
 - Looks like the normal board but shows only deleted items, read-only: no dragging. Restoring and permanent deletion are done with buttons or a menu on each item.
 - Shows only columns that are deleted or contain deleted tasks, in board order. Every task is shown in its own column. A column that isn't deleted appears normally, without a tint, as the container for its deleted tasks.
-- Deleted columns: dashed red outline and a red header with a "Deleted" label.
-- Deleted tasks: a light red fill.
+- Deleted columns: a light red fill, a dashed red outline and a "Deleted" label in the header.
+- Deleted tasks: the normal card, without a tint. Everything on the page is in the trash, and the card's "Deleted" label marks it.
 - All trash items have a subdued look, achieved with colors that still meet WCAG AA contrast, not with transparency.
 - Color is never the only signal: every deleted item shows a "Deleted" label or icon with who deleted it, when, and how many days remain until permanent deletion. Tasks deleted on their own show their own deletion info; tasks deleted together with their column show the column's.
 - **Deleted tags** appear in a row at the top of the trash view (only with ManageTags): struck-through chips showing who deleted them, when and how many tasks used them, with buttons to restore or permanently delete. Deleted tasks that carry a deleted tag show that chip struck through.
@@ -775,7 +777,7 @@ Archiving takes completed tasks off the board without deleting them, so the done
 
 | Action | Confirmation |
 |---|---|
-| Delete a task or tag | "Undo" popup **[Should]**. Until the trash exists: confirmation dialog |
+| Delete a task or tag | "Undo" popup **[Should]** |
 | Remove a tag, assignee, checklist item or attachment from a task | "Undo" popup with a countdown; the removal is sent when it runs out (§8.3) |
 | Delete a project tag | "Undo" popup with a countdown; the deletion is sent when it runs out and is permanent (§7.1) |
 | Close the task detail dialog with unsaved changes | Confirmation dialog: "Discard" or "Keep editing" (§8.3) |
@@ -786,7 +788,7 @@ Archiving takes completed tasks off the board without deleting them, so the done
 | Delete a project | Type the project name |
 | Admin area: deactivate or delete a user, reset 2FA, revoke an invite link | Confirmation dialog |
 
-Until the trash exists (§8.8), deleting a task, column or tag is permanent and always asks for confirmation, even for an empty column. Until then, deletion counts as destructive and is available in the browser only (§6.10). Permanent means the rows are physically deleted: the soft-delete columns and query filters exist from the start (§5.4) but are first used by the trash.
+Deleting a task, column or tag moves it to the trash (§8.8), so it counts as project and board work and is available on every channel (§6.10). Only permanent deletion from the trash is destructive and browser-only.
 
 ---
 
@@ -835,6 +837,10 @@ Until the trash exists (§8.8), deleting a task, column or tag is permanent and 
 - Records every change in a project: actor (§5.3), time, action, target, and old and new values for field changes.
 - **Descriptions are the exception:** for a change to a task's or project's description, the log records only that the description changed, not its old and new text. Descriptions can be long, and keeping every version would make the log large and keep deleted text around until retention removes it.
 - Readable with ViewActivityLog (Owner, Admin): per project with filters (user, action type, date range), and per task as the task's history.
+- The project's log opens over the board at `/p/{key}?activity`, from "Activity" in the options menu of the board header (§8.1) and of the project card (§13.8).
+  - Entries are listed newest first and grouped by day, with each entry's time in the user's date format and clock (§13.3). Older entries load automatically while the list scrolls, and entries far out of view are unloaded, so a long log stays fast.
+  - The action type filter offers groups of actions: Tasks, Columns, Members and invitations, Project, Tags, and Trash. The date range filter offers Any time, Today, Last 7 days, Last 30 days and a custom range of two dates, both days included, in the user's time zone. On phones the filters open in a sheet.
+  - A task key in an entry opens the task (`?task=WEB-42`). The key of a deleted task is plain text.
 - Entries are removed when their retention period ends (§10.3), and together with their project.
 - Recording works from the first milestone that changes project data (§5.4).
 
@@ -882,7 +888,7 @@ Until the trash exists (§8.8), deleting a task, column or tag is permanent and 
 - Cookie-authenticated requests are protected against CSRF; bearer-token requests don't need it.
 - Resource-oriented JSON with consistent naming. Filtering for lists.
 - Projects and tasks can be referred to by their key (`WEB`, `WEB-42`) or by their internal ID; responses contain both. Everything else is referred to by internal ID.
-- Lists that are small by nature return everything: columns, tags, members, project invitations, tokens, sessions, the user's projects and My tasks.
+- Lists that are small by nature return everything: columns, tags, members, project invitations, tokens, sessions, the user's projects and My tasks. The trash is returned whole too, like the board: the task limit (§14.5) and the 30-day purge (§8.8) keep it bounded.
 - Lists that grow without limit are paginated: the audit log, the activity log, task history, login history, task search, the full-task request below, and the admin lists of users and projects.
 - Exception: the board endpoint returns the summaries of all of a project's tasks in one response, without pagination, because the board needs all of them at once (§14.5).
 - A paginated request returns a project's tasks with their full content (complete description, checklist items, attachment information), with the same filters as the MCP search tools: assignee, tag, priority, due date, column, text and archived state (§12).
@@ -1084,7 +1090,9 @@ A project can hold at most 10,000 tasks that aren't archived, including those in
 
 ### 14.7 Documentation
 
-- `README.md`: what Flowe is, screenshots, quick start, configuration, upgrading, HTTPS setup and which volumes to back up.
+- `README.md`: what Flowe is, screenshots, its features, quick start, the demo and the license.
+- `docs/self-hosting.md`: running Flowe for others — configuration, upgrading, HTTPS setup and which volumes to back up.
+- `SECURITY.md`: how to report a vulnerability privately, and which versions receive fixes.
 - `docs/architecture.md` and ADRs, kept current.
 - `CONTRIBUTING.md`: a contributor guide — how to build, test and run the app, the coding conventions, and how changes are proposed and reviewed.
 - `AGENTS.md`: instructions for AI coding agents working on the repository. It points to the contributor guide and the documents in `docs/` rather than repeating them.

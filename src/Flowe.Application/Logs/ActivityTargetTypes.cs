@@ -11,6 +11,12 @@ public static class ActivityTargetTypes
 
     public const string Task = "task";
 
+    /// <summary>A tag of the project's tasks; the label is its name.</summary>
+    public const string Tag = "tag";
+
+    /// <summary>A label on the project itself; the label is its name.</summary>
+    public const string ProjectTag = "project_tag";
+
     /// <summary>A person: a member, or someone invited; the label is their username.</summary>
     public const string Member = "member";
 }

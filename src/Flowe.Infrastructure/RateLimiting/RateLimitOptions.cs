@@ -46,4 +46,9 @@ public sealed class RateLimitOptions
     [ConfigurationKeyName("FLOWE_RATE_LIMIT_SEARCHES_PER_MINUTE")]
     [Range(1, 100_000)]
     public int SearchesPerMinute { get; init; } = 60;
+
+    /// <summary>Activity log and task history queries, per user and minute (architecture: Rate limiting).</summary>
+    [ConfigurationKeyName("FLOWE_RATE_LIMIT_LOG_QUERIES_PER_MINUTE")]
+    [Range(1, 100_000)]
+    public int LogQueriesPerMinute { get; init; } = 60;
 }

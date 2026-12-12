@@ -5,14 +5,14 @@ using Flowe.Application.Common.Contracts;
 namespace Flowe.Application.Projects;
 
 /// <summary>
-/// A project as Project details and the project settings show it (requirements §7.1). Project tags
-/// join it with step 5 (architecture: Delivery plan).
+/// A project as Project details and the project settings show it (requirements §7.1).
 /// </summary>
 /// <param name="Id">The project's internal ID.</param>
 /// <param name="Key">The project key, such as <c>WEB</c>; it never changes.</param>
 /// <param name="Name">The project's name.</param>
 /// <param name="Description">The project's description, as Markdown; empty when it has none.</param>
 /// <param name="Color">The color its icon is drawn in.</param>
+/// <param name="Tags">The project tags, in the order they were created.</param>
 /// <param name="Owner">The project's one Owner.</param>
 /// <param name="MemberCount">How many members the project has.</param>
 /// <param name="TaskCount">The tasks on the board: not archived, not in the trash.</param>
@@ -27,6 +27,7 @@ public sealed record ProjectDetails(
     string Name,
     string Description,
     Color Color,
+    IReadOnlyList<ProjectTagSummary> Tags,
     UserSummary Owner,
     int MemberCount,
     int TaskCount,

@@ -36,3 +36,15 @@ public sealed record OwnershipTransferred(
 /// so the deletion is recorded in the audit log, with the project's key and name and its Owner.
 /// </summary>
 public sealed record ProjectDeleted(Guid ProjectId, string Key, string Name, Guid OwnerId) : IDomainEvent;
+
+/// <summary>A project tag was created in the project settings (requirements §7.1).</summary>
+public sealed record ProjectTagCreated(Guid ProjectId, Guid TagId, string Name) : IDomainEvent;
+
+/// <summary>A project tag got a new name.</summary>
+public sealed record ProjectTagRenamed(Guid ProjectId, Guid TagId, string OldName, string NewName) : IDomainEvent;
+
+/// <summary>A project tag got a new color; <paramref name="Name"/> is its name at the time.</summary>
+public sealed record ProjectTagRecolored(Guid ProjectId, Guid TagId, string Name, PaletteColor OldColor, PaletteColor NewColor) : IDomainEvent;
+
+/// <summary>A project tag was deleted, for good (requirements §7.1).</summary>
+public sealed record ProjectTagDeleted(Guid ProjectId, Guid TagId, string Name) : IDomainEvent;

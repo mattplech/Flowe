@@ -36,6 +36,7 @@ public sealed class ComposeSettingsTests(PostgresServer postgres)
         { "FLOWE_RATE_LIMIT_CREDENTIAL_CREATIONS_PER_HOUR", Invariant(new RateLimitOptions().CredentialCreationsPerHour) },
         { "FLOWE_RATE_LIMIT_UPLOADS_PER_MINUTE", Invariant(new RateLimitOptions().UploadsPerMinute) },
         { "FLOWE_RATE_LIMIT_SEARCHES_PER_MINUTE", Invariant(new RateLimitOptions().SearchesPerMinute) },
+        { "FLOWE_RATE_LIMIT_LOG_QUERIES_PER_MINUTE", Invariant(new RateLimitOptions().LogQueriesPerMinute) },
         { "FLOWE_MAX_AVATAR_SIZE_MB", Invariant(new FileStorageOptions().MaxAvatarSizeMb) },
         { "FLOWE_WORK_LIMIT_IMAGE_PROCESSING", Invariant(new WorkLimitOptions().ImageProcessing) },
         { "FLOWE_WORK_QUEUE_IMAGE_PROCESSING", Invariant(new WorkLimitOptions().ImageProcessingQueue) },
@@ -105,7 +106,7 @@ public sealed class ComposeSettingsTests(PostgresServer postgres)
         subnet.Contains(caddy).ShouldBeTrue();
         dynamicRange.Contains(caddy).ShouldBeFalse();
         File.ReadAllText(Repository.PathOf(".env.example")).ShouldContain($"{TrustedProxiesOptions.Setting}={caddy}");
-        File.ReadAllText(Repository.PathOf("README.md")).ShouldContain($"{TrustedProxiesOptions.Setting}={caddy}");
+        File.ReadAllText(Repository.PathOf("docs/self-hosting.md")).ShouldContain($"{TrustedProxiesOptions.Setting}={caddy}");
     }
 
     /// <summary>The value after the first line's key, such as the address in <c>ipv4_address: 172.31.250.2</c>.</summary>

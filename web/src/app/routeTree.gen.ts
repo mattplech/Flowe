@@ -23,6 +23,7 @@ import { Route as AppSettingsIndexRouteImport } from './../routes/_app/settings/
 import { Route as AppSettingsAppearanceRouteImport } from './../routes/_app/settings/appearance'
 import { Route as AppSettingsProfileRouteImport } from './../routes/_app/settings/profile'
 import { Route as AppSettingsRegionalRouteImport } from './../routes/_app/settings/regional'
+import { Route as AppPKeyTrashRouteImport } from './../routes/_app/p/$key_.trash'
 
 const AppRoute = AppRouteImport.update({
   id: '/_app',
@@ -93,6 +94,11 @@ const AppSettingsRegionalRoute = AppSettingsRegionalRouteImport.update({
   path: '/regional',
   getParentRoute: () => AppSettingsRoute,
 } as any)
+const AppPKeyTrashRoute = AppPKeyTrashRouteImport.update({
+  id: '/p/$key_/trash',
+  path: '/p/$key/trash',
+  getParentRoute: () => AppRoute,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof AppIndexRoute
@@ -108,6 +114,7 @@ export interface FileRoutesByFullPath {
   '/settings/regional': typeof AppSettingsRegionalRoute
   '/admin/': typeof AppAdminIndexRoute
   '/settings/': typeof AppSettingsIndexRoute
+  '/p/$key/trash': typeof AppPKeyTrashRoute
 }
 export interface FileRoutesByTo {
   '/register': typeof RegisterRoute
@@ -121,6 +128,7 @@ export interface FileRoutesByTo {
   '/settings/regional': typeof AppSettingsRegionalRoute
   '/admin': typeof AppAdminIndexRoute
   '/settings': typeof AppSettingsIndexRoute
+  '/p/$key/trash': typeof AppPKeyTrashRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -138,6 +146,7 @@ export interface FileRoutesById {
   '/_app/settings/regional': typeof AppSettingsRegionalRoute
   '/_app/admin/': typeof AppAdminIndexRoute
   '/_app/settings/': typeof AppSettingsIndexRoute
+  '/_app/p/$key_/trash': typeof AppPKeyTrashRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -155,6 +164,7 @@ export interface FileRouteTypes {
     | '/settings/regional'
     | '/admin/'
     | '/settings/'
+    | '/p/$key/trash'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/register'
@@ -168,6 +178,7 @@ export interface FileRouteTypes {
     | '/settings/regional'
     | '/admin'
     | '/settings'
+    | '/p/$key/trash'
   id:
     | '__root__'
     | '/_app'
@@ -184,6 +195,7 @@ export interface FileRouteTypes {
     | '/_app/settings/regional'
     | '/_app/admin/'
     | '/_app/settings/'
+    | '/_app/p/$key_/trash'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -293,6 +305,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppSettingsRegionalRouteImport
       parentRoute: typeof AppSettingsRoute
     }
+    '/_app/p/$key_/trash': {
+      id: '/_app/p/$key_/trash'
+      path: '/p/$key/trash'
+      fullPath: '/p/$key/trash'
+      preLoaderRoute: typeof AppPKeyTrashRouteImport
+      parentRoute: typeof AppRoute
+    }
   }
 }
 
@@ -333,6 +352,7 @@ interface AppRouteChildren {
   AppSettingsRoute: typeof AppSettingsRouteWithChildren
   AppIndexRoute: typeof AppIndexRoute
   AppPKeyRoute: typeof AppPKeyRoute
+  AppPKeyTrashRoute: typeof AppPKeyTrashRoute
 }
 
 const AppRouteChildren: AppRouteChildren = {
@@ -340,6 +360,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppSettingsRoute: AppSettingsRouteWithChildren,
   AppIndexRoute: AppIndexRoute,
   AppPKeyRoute: AppPKeyRoute,
+  AppPKeyTrashRoute: AppPKeyTrashRoute,
 }
 
 const AppRouteWithChildren = AppRoute._addFileChildren(AppRouteChildren)

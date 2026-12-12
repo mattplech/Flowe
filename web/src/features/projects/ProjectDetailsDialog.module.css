@@ -68,6 +68,16 @@
   margin: 0;
 }
 
+/* Every project tag shows, wrapping as needed (the design's Project details). */
+.tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
 .person {
   display: inline-flex;
   gap: var(--space-2);

@@ -63,7 +63,7 @@ export function TagList({ tags }: { tags: readonly TagData[] }) {
       <ul ref={lineRef} className={styles.line} aria-label="Tags">
         {visible.map((tag) => (
           <li key={tag.id} className={styles.item}>
-            <Tag name={tag.name} color={tag.color} />
+            <Tag name={tag.name} color={tag.color} isDeleted={tag.isDeleted} />
           </li>
         ))}
         {hidden.length > 0 && (
@@ -78,7 +78,7 @@ export function TagList({ tags }: { tags: readonly TagData[] }) {
       </ul>
       <div ref={measureRef} className={styles.measure} aria-hidden="true">
         {tags.map((tag) => (
-          <Tag key={tag.id} name={tag.name} color={tag.color} />
+          <Tag key={tag.id} name={tag.name} color={tag.color} isDeleted={tag.isDeleted} />
         ))}
         <Tag name={`+${String(tags.length)}`} color="slate" />
       </div>

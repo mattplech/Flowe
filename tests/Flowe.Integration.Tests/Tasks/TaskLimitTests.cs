@@ -25,11 +25,16 @@ public sealed class TaskLimitTests(StrictTaskLimitsFloweApp app) : IClassFixture
         }
 
         using var refused = await browser.TryCreateTaskAsync("SMALL", new { columnId = toDo, title = "One too many" });
-        using var deleted = await browser.DeleteTaskAsync("SMALL-1");
-        var next = await browser.CreateTaskAsync("SMALL", toDo, "After deleting one");
+        (await browser.DeleteTaskAsync("SMALL-1")).EnsureSuccessStatusCode();
+        using var refusedWithTrash = await browser.TryCreateTaskAsync("SMALL", new { columnId = toDo, title = "Still one too many" });
+        (await browser.PurgeTaskAsync("SMALL-1")).EnsureSuccessStatusCode();
+        var next = await browser.CreateTaskAsync("SMALL", toDo, "After deleting one permanently");
 
         refused.StatusCode.ShouldBe(HttpStatusCode.Conflict);
         (await refused.ReadErrorCodeAsync()).ShouldBe("project.task_limit_reached");
+
+        // Tasks in the trash count toward the limit (requirements §5.5).
+        (await refusedWithTrash.ReadErrorCodeAsync()).ShouldBe("project.task_limit_reached");
         next.GetProperty("key").GetString().ShouldBe("SMALL-3");
     }
 }

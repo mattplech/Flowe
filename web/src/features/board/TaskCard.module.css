@@ -117,7 +117,9 @@
   line-height: 1rem;
 }
 
+/* Always on a line of its own below the task key, however wide the card is. */
 .completed {
+  flex-basis: 100%;
   display: inline-flex;
   gap: var(--space-1);
   align-items: center;

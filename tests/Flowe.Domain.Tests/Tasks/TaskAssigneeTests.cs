@@ -24,7 +24,7 @@ public sealed class TaskAssigneeTests
 
         task.Assignees.ShouldHaveSingleItem().UserId.ShouldBe(userId);
         (task.UpdatedAt, task.Revision, task.Version).ShouldBe((Later, 2L, 1));
-        task.PullEvents().ShouldHaveSingleItem().ShouldBe(new TaskAssigneeAdded(ProjectId, task.Id, "WEB-7", userId));
+        task.PullEvents().ShouldHaveSingleItem().ShouldBe(new TaskAssigneeAdded(ProjectId, task.Id, "WEB-7", "Pricing page copy", userId));
     }
 
     [Fact]
@@ -79,7 +79,7 @@ public sealed class TaskAssigneeTests
 
         task.Assignees.ShouldBeEmpty();
         task.UpdatedAt.ShouldBe(Later.AddHours(1));
-        task.PullEvents().ShouldHaveSingleItem().ShouldBe(new TaskAssigneeRemoved(ProjectId, task.Id, "WEB-7", userId));
+        task.PullEvents().ShouldHaveSingleItem().ShouldBe(new TaskAssigneeRemoved(ProjectId, task.Id, "WEB-7", "Pricing page copy", userId));
     }
 
     [Fact]

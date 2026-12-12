@@ -53,10 +53,17 @@ public sealed class Column : AggregateRoot
 
     public DateTimeOffset CreatedAt { get; private set; }
 
-    /// <summary>When the column went to the trash; the trash arrives with step 5 (requirements §5.4, §8.8).</summary>
+    /// <summary>
+    /// When the column went to the trash (requirements §8.8). Its tasks keep no mark of their own:
+    /// the column's mark takes them off the board, and its restore brings them back (ADR 0009).
+    /// </summary>
     public DateTimeOffset? DeletedAt { get; private set; }
 
+    /// <summary>Who moved the column to the trash.</summary>
     public Guid? DeletedBy { get; private set; }
+
+    /// <summary>Whether the column is in the trash.</summary>
+    public bool IsInTrash => DeletedAt is not null;
 
     /// <summary>Increases with every change to the name, the color or the settings, for conflict detection (ADR 0007).</summary>
     public int Version { get; private set; }
@@ -134,17 +141,34 @@ public sealed class Column : AggregateRoot
         return DomainResult.Success;
     }
 
-    /// <summary>Deletes the column for good, until the trash exists (requirements §8.11). The done column stays.</summary>
-    public DomainResult Delete()
+    /// <summary>
+    /// Moves the column with its tasks to the project's trash (requirements §8.2, §8.8). It keeps its
+    /// name and its place, which stay reserved for a restore. The done column can't be deleted; a
+    /// column already in the trash stays as it was.
+    /// </summary>
+    /// <param name="userId">Who deletes it.</param>
+    /// <param name="now">The time of the deletion, from which the trash counts its 30 days.</param>
+    public DomainResult MoveToTrash(Guid userId, DateTimeOffset now)
     {
         if (IsDone)
         {
             return DoneColumnNotDeletable;
         }
 
+        if (IsInTrash)
+        {
+            return DomainResult.Success;
+        }
+
+        DeletedAt = now;
+        DeletedBy = userId;
+        Revision++;
         Raise(new ColumnDeleted(ProjectId, Id, Name.Value));
         return DomainResult.Success;
     }
+
+    /// <summary>Records that the column is deleted permanently with every task in it; the repository removes the rows (requirements §8.8).</summary>
+    public void Purge() => Raise(new ColumnPurged(ProjectId, Id, Name.Value));
 
     /// <summary>A column added with "Add column", which <see cref="ProjectColumns.Add"/> names and places.</summary>
     internal static Column Added(Guid id, Guid projectId, ColumnName name, OrderKey orderKey, DateTimeOffset now)
@@ -163,6 +187,18 @@ public sealed class Column : AggregateRoot
         };
         column.Raise(new ColumnCreated(projectId, id, name.Value));
         return column;
+    }
+
+    /// <summary>
+    /// Takes the column out of the trash at its own place, with the tasks deleted together with it
+    /// (requirements §8.8), which <see cref="ProjectColumns.Restore"/> does.
+    /// </summary>
+    internal void Restore()
+    {
+        DeletedAt = null;
+        DeletedBy = null;
+        Revision++;
+        Raise(new ColumnRestored(ProjectId, Id, Name.Value));
     }
 
     /// <summary>Moves the column to a new place, which <see cref="ProjectColumns.Move"/> computes.</summary>

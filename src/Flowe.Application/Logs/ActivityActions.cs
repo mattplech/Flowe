@@ -19,7 +19,13 @@ public static class ActivityActions
 
     public const string ColumnMoved = "column.moved";
 
+    /// <summary>A column was moved to the trash with its tasks.</summary>
     public const string ColumnDeleted = "column.deleted";
+
+    public const string ColumnRestored = "column.restored";
+
+    /// <summary>A column was deleted permanently from the trash, with every task in it.</summary>
+    public const string ColumnPurged = "column.purged";
 
     public const string TaskCreated = "task.created";
 
@@ -27,11 +33,43 @@ public static class ActivityActions
 
     public const string TaskMoved = "task.moved";
 
+    /// <summary>A task was moved to the trash on its own.</summary>
     public const string TaskDeleted = "task.deleted";
+
+    public const string TaskRestored = "task.restored";
+
+    /// <summary>A task was deleted permanently from the trash.</summary>
+    public const string TaskPurged = "task.purged";
 
     public const string TaskAssigneeAdded = "task.assignee_added";
 
     public const string TaskAssigneeRemoved = "task.assignee_removed";
+
+    public const string TaskTagAdded = "task.tag_added";
+
+    public const string TaskTagRemoved = "task.tag_removed";
+
+    public const string TagCreated = "tag.created";
+
+    public const string TagRenamed = "tag.renamed";
+
+    public const string TagRecolored = "tag.recolored";
+
+    /// <summary>A tag was moved to the trash.</summary>
+    public const string TagDeleted = "tag.deleted";
+
+    public const string TagRestored = "tag.restored";
+
+    /// <summary>A tag was deleted permanently from the trash.</summary>
+    public const string TagPurged = "tag.purged";
+
+    public const string ProjectTagCreated = "project.tag_created";
+
+    public const string ProjectTagRenamed = "project.tag_renamed";
+
+    public const string ProjectTagRecolored = "project.tag_recolored";
+
+    public const string ProjectTagDeleted = "project.tag_deleted";
 
     public const string MemberInvited = "member.invited";
 

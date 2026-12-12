@@ -108,7 +108,7 @@
   padding: var(--space-3) var(--space-6) 0;
 }
 
-.notice > [role='alert'] {
+.noticeRow {
   display: flex;
   gap: var(--space-3);
   align-items: center;
@@ -420,6 +420,11 @@
 
   .descriptionArea {
     order: 3;
+  }
+
+  /* The history ends the sheet, below the description, as on desktops. */
+  .historyArea {
+    order: 4;
   }
 
   .metadata,

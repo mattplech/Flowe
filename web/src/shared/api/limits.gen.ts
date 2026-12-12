@@ -37,6 +37,21 @@ export const limits = {
     },
     "description": {
       "maxLength": 20000
+    },
+    "tags": {
+      "maxItems": 20
+    }
+  },
+  "NewProjectTagInput": {
+    "name": {
+      "minLength": 1,
+      "maxLength": 32
+    }
+  },
+  "NewTag": {
+    "name": {
+      "minLength": 1,
+      "maxLength": 32
     }
   },
   "NewTask": {
@@ -46,6 +61,12 @@ export const limits = {
     },
     "description": {
       "maxLength": 50000
+    },
+    "assignees": {
+      "maxItems": 20
+    },
+    "tags": {
+      "maxItems": 20
     }
   },
   "ProjectChanges": {
@@ -55,6 +76,12 @@ export const limits = {
     },
     "description": {
       "maxLength": 20000
+    }
+  },
+  "ProjectTagChanges": {
+    "name": {
+      "minLength": 1,
+      "maxLength": 32
     }
   },
   "Reauthenticate": {
@@ -86,6 +113,12 @@ export const limits = {
     },
     "password": {
       "maxLength": 128
+    }
+  },
+  "TagChanges": {
+    "name": {
+      "minLength": 1,
+      "maxLength": 32
     }
   },
   "TaskChanges": {

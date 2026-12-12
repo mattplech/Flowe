@@ -2,6 +2,7 @@
 
 using Flowe.Domain.Common;
 using Flowe.Domain.Projects;
+using Flowe.Domain.Tags;
 using Flowe.Domain.Users;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
@@ -63,5 +64,26 @@ internal sealed class ProjectConfiguration : IEntityTypeConfiguration<Project>
             invitation.HasIndex(row => row.UserId);
         });
         builder.Navigation(project => project.Invitations).UsePropertyAccessMode(PropertyAccessMode.Field);
+
+        builder.OwnsMany(project => project.Tags, tag =>
+        {
+            tag.ToTable("project_tags");
+            tag.WithOwner().HasForeignKey("ProjectId");
+            tag.HasKey(row => row.Id);
+            tag.Property(row => row.Id).ValueGeneratedNever();
+            tag.Property(row => row.Name)
+                .HasConversion(name => name.Value, value => TagName.Create(value))
+                .HasMaxLength(TagName.MaxLength);
+            tag.Property<string>(TagConfiguration.NameKey)
+                .HasMaxLength(TagName.MaxLength)
+                .HasComputedColumnSql("lower(name)", stored: true);
+            tag.Property(row => row.Color)
+                .HasConversion<SnakeCaseEnumConverter<PaletteColor>>()
+                .HasMaxLength(SnakeCaseEnumConverter<PaletteColor>.MaxLength);
+
+            // Names are unique within the project regardless of letter case (requirements §7.1).
+            tag.HasIndex("ProjectId", TagConfiguration.NameKey).IsUnique();
+        });
+        builder.Navigation(project => project.Tags).UsePropertyAccessMode(PropertyAccessMode.Field);
     }
 }

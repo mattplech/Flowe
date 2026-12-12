@@ -11,7 +11,7 @@ import {
 } from '@tanstack/react-router';
 import { act, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import type { JsonBodyType } from 'msw';
+import { http, HttpResponse, type JsonBodyType } from 'msw';
 import { Suspense } from 'react';
 import { describe, expect, it } from 'vitest';
 import { handlers, server } from '../../shared/testing/server';
@@ -25,9 +25,11 @@ function project(key: string, name: string) {
     key,
     name,
     color: 'blue',
+    tags: [],
     owner,
     taskCount: 3,
     lastChangedAt: '2026-12-03T10:00:00+01:00',
+    favorite: false,
   };
 }
 
@@ -105,12 +107,10 @@ describe('the navigation menu', () => {
     // The page and the footer beside the panel can't be used while it is open; the header can.
     expect(screen.getByRole('main').hasAttribute('inert')).toBe(true);
     expect(screen.getByRole('contentinfo').closest('[inert]')).not.toBeNull();
-    // Favorites and My tasks arrive with later steps: the stars are disabled, My tasks is hidden.
-    expect(
-      within(menu())
-        .getByRole('button', { name: 'Favorite Hiring Pipeline' })
-        .hasAttribute('disabled'),
-    ).toBe(true);
+    // Each project has a star; My tasks arrives with a later step and is hidden.
+    const star = within(menu()).getByRole('button', { name: 'Favorite Hiring Pipeline' });
+    expect(star.hasAttribute('disabled')).toBe(false);
+    expect(star.getAttribute('aria-pressed')).toBe('false');
     expect(within(menu()).queryByRole('button', { name: 'My tasks' })).toBeNull();
 
     await user.click(menuButton);
@@ -177,6 +177,29 @@ describe('the navigation menu', () => {
 
     expect(router.state.location.pathname).toBe('/p/HP');
     expect(menuButton.getAttribute('aria-expanded')).toBe('false');
+  });
+
+  it('stars a project, which keeps its place until the menu opens again', async () => {
+    const starred: string[] = [];
+    server.use(
+      http.put('*/api/v1/projects/:key/favorite', ({ params }) => {
+        starred.push(String(params.key));
+        return new HttpResponse(null, { status: 204 });
+      }),
+    );
+    const { menuButton, user } = await renderShell('/');
+    await user.click(menuButton);
+    const before = projectNames();
+
+    const star = within(menu()).getByRole('button', { name: 'Favorite Hiring Pipeline' });
+    await user.click(star);
+
+    expect(star.getAttribute('aria-pressed')).toBe('true');
+    expect(starred).toEqual(['HP']);
+    expect(projectNames()).toEqual(before);
+    await user.click(menuButton);
+    await user.click(menuButton);
+    expect(projectNames()[0]).toBe('Hiring Pipeline HP');
   });
 
   it('closes on a click outside it', async () => {

@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import { render, screen, within } from '@testing-library/react';
+import { act, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Board, BoardColumn, BoardTask, Permission } from './api';
 import { BoardView, type BoardViewProps } from './BoardView';
-import { boardModel } from './dnd/dragStore';
+import { boardModel, useDragState } from './dnd/dragStore';
 
 const now = new Date('2026-12-04T12:00:00Z');
 
@@ -48,6 +48,7 @@ function sampleBoard(permissions: Permission[] = owner): Board {
       memberCount: 7,
       lastChangedAt: '2026-12-04T11:56:00Z',
       version: 1,
+      favorite: false,
     },
     columns: [
       column('1', 'To Do', { color: 'blue' }),
@@ -55,8 +56,10 @@ function sampleBoard(permissions: Permission[] = owner): Board {
       column('3', 'Done', { color: 'green', isDone: true }),
     ],
     tasks: [],
+    tags: [],
     members: [],
     permissions,
+    sortModes: {},
   };
 }
 
@@ -74,6 +77,7 @@ function task(key: string, columnId: string, overrides: Partial<BoardTask> = {})
     updatedAt: '2026-12-04T10:00:00+01:00',
     completedAt: null,
     assignees: [],
+    tags: [],
     revision: 1,
     ...overrides,
   };
@@ -87,6 +91,7 @@ function handlers() {
     onMoveColumn: vi.fn(),
     onAddColumn: vi.fn(),
     onDeleteColumn: vi.fn(),
+    onSortModeChange: vi.fn(),
     columnActions: {
       onRename: vi.fn(() => Promise.resolve<string | undefined>(undefined)),
       onRecolor: vi.fn(),
@@ -358,22 +363,55 @@ describe('the board', () => {
     );
   });
 
-  it('deletes a column only once confirmed', async () => {
-    const { onDeleteColumn } = renderBoard();
+  it('moves an empty column to the trash at once and asks first for one with tasks', async () => {
+    const board = sampleBoard();
+    board.columns = board.columns.map((candidate) =>
+      candidate.id === '1' ? { ...candidate, taskCount: 2 } : candidate,
+    );
+    const { onDeleteColumn } = renderBoard({ board });
 
     await userEvent.click(
       within(await openMenu('In Progress')).getByRole('menuitem', { name: 'Delete column' }),
     );
-    const dialog = screen.getByRole('dialog', { name: 'Delete column?' });
-    await userEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
-    expect(onDeleteColumn).not.toHaveBeenCalled();
+    expect(onDeleteColumn).toHaveBeenCalledWith(expect.objectContaining({ id: '2' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
 
     await userEvent.click(
-      within(await openMenu('In Progress')).getByRole('menuitem', { name: 'Delete column' }),
+      within(await openMenu('To Do')).getByRole('menuitem', { name: 'Delete column' }),
+    );
+    const dialog = screen.getByRole('dialog', { name: 'Delete column?' });
+    expect(dialog.textContent).toContain('2 tasks go to the trash');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+    expect(onDeleteColumn).toHaveBeenCalledTimes(1);
+
+    await userEvent.click(
+      within(await openMenu('To Do')).getByRole('menuitem', { name: 'Delete column' }),
     );
     await userEvent.click(screen.getByRole('button', { name: 'Delete column' }));
 
-    expect(onDeleteColumn).toHaveBeenCalledWith(expect.objectContaining({ id: '2' }));
+    expect(onDeleteColumn).toHaveBeenLastCalledWith(expect.objectContaining({ id: '1' }));
+  });
+
+  it('opens the trash from the header’s Trash button', async () => {
+    const onOpenTrash = vi.fn();
+    renderBoard({ onOpenTrash });
+
+    await userEvent.click(screen.getByRole('button', { name: 'Trash' }));
+    expect(onOpenTrash).toHaveBeenCalledOnce();
+  });
+
+  it('offers the notice’s own action, such as restoring a column in the trash', async () => {
+    const onPress = vi.fn();
+    renderBoard({
+      notice: {
+        message: 'A column named “Review” is in the trash.',
+        action: { label: 'Restore it', onPress },
+      },
+    });
+
+    await userEvent.click(screen.getByRole('button', { name: 'Restore it' }));
+
+    expect(onPress).toHaveBeenCalledOnce();
   });
 
   it('collapses the done column and remembers it', async () => {
@@ -398,6 +436,60 @@ describe('the board', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Reload' }));
 
     expect(onReload).toHaveBeenCalledOnce();
+  });
+
+  it('shows a column someone else changed with Reload, Overwrite and Dismiss', async () => {
+    const conflict = { onReload: vi.fn(), onOverwrite: vi.fn() };
+    const onDismissNotice = vi.fn();
+    renderBoard({
+      notice: {
+        conflict: {
+          subject: 'the column “To Do”',
+          changes: [{ label: 'Name', value: 'Backlog' }],
+          ...conflict,
+        },
+      },
+      onDismissNotice,
+    });
+
+    const alert = screen.getByRole('alert');
+    expect(alert.textContent).toContain('Someone else changed the column “To Do” in the meantime.');
+    expect(alert.textContent).toContain('NameBacklog');
+    await userEvent.click(within(alert).getByRole('button', { name: 'Overwrite' }));
+    await userEvent.click(within(alert).getByRole('button', { name: 'Reload' }));
+    await userEvent.click(within(alert).getByRole('button', { name: 'Dismiss' }));
+
+    expect(conflict.onOverwrite).toHaveBeenCalledOnce();
+    expect(conflict.onReload).toHaveBeenCalledOnce();
+    expect(onDismissNotice).toHaveBeenCalledOnce();
+  });
+
+  it('saves a new name as a change of the column as it was when renaming started', async () => {
+    const callbacks = handlers();
+    const board = sampleBoard();
+    const { rerender } = render(<BoardView board={board} now={now} {...callbacks} />);
+    await userEvent.click(
+      within(await openMenu('To Do')).getByRole('menuitem', { name: 'Rename column' }),
+    );
+
+    // The board is loaded again meanwhile, with someone else's change to the column.
+    const reloaded = {
+      ...board,
+      columns: board.columns.map((column) =>
+        column.id === '1'
+          ? { ...column, color: 'rose' as const, version: column.version + 1 }
+          : column,
+      ),
+    };
+    rerender(<BoardView board={reloaded} now={now} {...callbacks} />);
+    const field = screen.getByRole('textbox', { name: 'Column name' });
+    await userEvent.clear(field);
+    await userEvent.type(field, 'Backlog{Enter}');
+
+    expect(callbacks.columnActions.onRename).toHaveBeenCalledWith(
+      board.columns.find((column) => column.id === '1'),
+      'Backlog',
+    );
   });
 
   it('lists each column’s cards in manual order', () => {
@@ -433,6 +525,24 @@ describe('the board', () => {
     expect(card.textContent).toContain('Edited 3 hours ago');
     expect(card.textContent).toContain('Self-hosted vs. Cloud comparison table');
     expect(card.textContent).toContain('Due soon: Dec 4, 18:00');
+  });
+
+  it('shows a card’s tags from the board’s tags, in the order they were added', () => {
+    const board = sampleBoard();
+    board.tags = [
+      { id: 'tag-content', name: 'Content', color: 'green', version: 1, revision: 1 },
+      { id: 'tag-copy', name: 'Copy', color: 'violet', version: 1, revision: 1 },
+    ];
+    board.tasks = [task('WEB-7', '1', { tags: ['tag-copy', 'tag-content'] })];
+    renderBoard({ board });
+
+    const card = screen.getByRole('button', { name: 'WEB-7: Task WEB-7' });
+    const tags = within(card).getByRole('list', { name: 'Tags' });
+    expect(
+      within(tags)
+        .getAllByRole('listitem')
+        .map((item) => item.textContent),
+    ).toEqual(['Copy', 'Content']);
   });
 
   it('shows cards in the done column compactly, with when they were completed', () => {
@@ -505,6 +615,134 @@ describe('the board', () => {
       after: undefined,
       before: 'task-WEB-3',
     });
+  });
+
+  it('offers every member the sort menu, with the mode in use checked', async () => {
+    const board = { ...sampleBoard(['view']), sortModes: { '1': 'dueDate' as const } };
+    const { onSortModeChange } = renderBoard({ board });
+
+    await userEvent.click(screen.getByRole('button', { name: 'Sort column To Do' }));
+    const menu = screen.getByRole('menu');
+    const items = within(menu).getAllByRole('menuitemradio');
+    expect(items.map((item) => item.textContent)).toEqual([
+      'Manual',
+      'Title A–Z',
+      'Title Z–A',
+      'Newest first',
+      'Oldest first',
+      'Recently updated',
+      'Due date',
+      'Priority',
+    ]);
+    expect(
+      within(menu).getByRole('menuitemradio', { name: 'Due date' }).getAttribute('aria-checked'),
+    ).toBe('true');
+
+    await userEvent.click(within(menu).getByRole('menuitemradio', { name: 'Priority' }));
+    expect(onSortModeChange).toHaveBeenCalledWith(expect.objectContaining({ id: '1' }), 'priority');
+  });
+
+  it('shows a sorted column’s cards in its sort mode, with a note that says so', () => {
+    const board = { ...sampleBoard(), sortModes: { '1': 'titleAscending' as const } };
+    board.tasks = [
+      task('WEB-1', '1', { orderKey: 'a1', title: 'Banana' }),
+      task('WEB-2', '1', { orderKey: 'a2', title: 'Apple' }),
+      task('WEB-3', '2', { orderKey: 'a1', title: 'Zebra' }),
+      task('WEB-4', '2', { orderKey: 'a2', title: 'Ant' }),
+    ];
+    renderBoard({ board });
+
+    const cardsIn = (column: string) =>
+      within(screen.getByRole('list', { name: `Tasks in ${column}` }))
+        .getAllByRole('button')
+        .map((card) => card.getAttribute('aria-label'));
+    expect(cardsIn('To Do')).toEqual(['WEB-2: Apple', 'WEB-1: Banana']);
+    expect(cardsIn('In Progress')).toEqual(['WEB-3: Zebra', 'WEB-4: Ant']);
+    expect(screen.getByText('Sorted by title, A–Z')).toBeDefined();
+    expect(screen.getAllByText(/^Sorted/)).toHaveLength(1);
+  });
+
+  it('sends a task dropped into a sorted column to the bottom of the manual order, where the sort shows it', () => {
+    const board = { ...sampleBoard(), sortModes: { '2': 'priority' as const } };
+    board.tasks = [
+      task('WEB-1', '1', { orderKey: 'a1', priority: 'high' }),
+      task('WEB-2', '2', { orderKey: 'a1', priority: 'critical' }),
+      task('WEB-3', '2', { orderKey: 'a2', priority: 'low' }),
+    ];
+    const { onMoveTask } = renderBoard({ board });
+
+    expect(boardModel()?.landingIndex('task-WEB-1', '2')).toBe(1);
+    boardModel()?.onMoveTask('task-WEB-1', '2', 1);
+
+    expect(onMoveTask).toHaveBeenCalledWith({ taskId: 'task-WEB-1', columnId: '2' });
+    expect(boardModel()?.columns.get('2')?.isSorted).toBe(true);
+    expect(boardModel()?.columns.get('1')?.isSorted).toBe(false);
+  });
+
+  it('offers to switch a column to manual after its cards were reordered by dragging', async () => {
+    const onSortModeChange = vi.fn();
+    renderBoard({ board: { ...sampleBoard(), sortModes: { '1': 'dueDate' } }, onSortModeChange });
+
+    act(() => {
+      useDragState.setState({ sortNoticeColumnId: '1' });
+    });
+    expect(screen.getByText(/is sorted: Due date\./).closest('[role="status"]')).not.toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: 'Switch to manual' }));
+
+    expect(onSortModeChange).toHaveBeenCalledWith(expect.objectContaining({ id: '1' }), 'manual');
+    expect(screen.queryByRole('button', { name: 'Switch to manual' })).toBeNull();
+  });
+
+  it('stars the project, and shows no star to someone who isn’t a member', async () => {
+    const onFavoriteChange = vi.fn();
+    const { unmount } = render(
+      <BoardView
+        board={sampleBoard()}
+        now={now}
+        {...handlers()}
+        onFavoriteChange={onFavoriteChange}
+      />,
+    );
+    await userEvent.click(screen.getByRole('button', { name: 'Favorite Website relaunch' }));
+    expect(onFavoriteChange).toHaveBeenCalledWith(true);
+    unmount();
+
+    render(<BoardView board={sampleBoard()} now={now} {...handlers()} />);
+    expect(screen.queryByRole('button', { name: 'Favorite Website relaunch' })).toBeNull();
+  });
+
+  it('lets the other cards glide while one is dragged, but never the dragged card itself', () => {
+    const board = sampleBoard();
+    board.tasks = [task('WEB-1', '1', { orderKey: 'a1' }), task('WEB-2', '1', { orderKey: 'a2' })];
+    renderBoard({ board });
+    // By its task ID: the dragged card's slot is hidden from screen readers while it is dragged.
+    const slotOf = (key: string) => document.querySelector(`[data-slot-id="task-${key}"]`);
+    expect(slotOf('WEB-2')?.hasAttribute('data-animated')).toBe(false);
+
+    act(() => {
+      useDragState.setState({
+        drag: {
+          taskId: 'task-WEB-1',
+          sourceColumnId: '1',
+          originIndex: 0,
+          mode: 'pointer',
+          target: { columnId: '1', index: 1 },
+          slotSize: 100,
+          width: 260,
+          height: 92,
+          phase: 'dragging',
+          refusedReorder: false,
+        },
+      });
+    });
+    // The dragged card's slot jumps to its new place when the drop lands, under the overlay.
+    expect(slotOf('WEB-1')?.hasAttribute('data-animated')).toBe(false);
+    expect(slotOf('WEB-2')?.hasAttribute('data-animated')).toBe(true);
+
+    act(() => {
+      useDragState.setState({ drag: null });
+    });
+    expect(slotOf('WEB-2')?.hasAttribute('data-animated')).toBe(false);
   });
 
   it('turns a column dropped by its header into its neighbours, never past the done column', () => {

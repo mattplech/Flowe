@@ -5,8 +5,8 @@ import type { ApiProjectSummary, PermissionCode } from './api';
 import { roleLabels, type OwnInvitation } from './membersApi';
 
 /**
- * What the home page shows of a project (requirements §13.8). Project tags, favorites and the
- * members viewing it come from the API with the steps that bring them; until then they are empty.
+ * What the home page shows of a project (requirements §13.8). The members viewing it come from the
+ * API with live updates (step 6); until then they are empty.
  */
 export interface ProjectSummary {
   id: string;
@@ -22,6 +22,8 @@ export interface ProjectSummary {
   favorite: boolean;
   /** When anything in the project last changed, as an ISO 8601 instant. */
   lastEditedAt: string;
+  /** When the signed-in user last opened its board, as an ISO 8601 instant; never, if absent. */
+  lastOpenedAt?: string | undefined;
   /** The members viewing the project right now (requirements §9.4). */
   viewers: readonly AvatarUser[];
   /** The user's permissions in the project, which decide the items of its options menu. */
@@ -36,9 +38,10 @@ export function toProjectSummary(project: ApiProjectSummary): ProjectSummary {
     color: project.color,
     owner: { id: project.owner.id, displayName: project.owner.displayName },
     taskCount: project.taskCount,
-    tags: [],
-    favorite: false,
+    tags: project.tags.map(toTagData),
+    favorite: project.favorite,
     lastEditedAt: project.lastChangedAt,
+    lastOpenedAt: project.lastOpenedAt ?? undefined,
     viewers: [],
     permissions: project.permissions,
   };
@@ -62,9 +65,14 @@ export function toInvitationSummary(invitation: OwnInvitation): ProjectInvitatio
       key: invitation.project.key,
       name: invitation.project.name,
       color: invitation.project.color,
-      tags: [],
+      tags: invitation.project.tags.map(toTagData),
     },
     invitedBy: { id: invitation.invitedBy.id, displayName: invitation.invitedBy.displayName },
     role: roleLabels[invitation.role],
   };
+}
+
+/** A project tag as the shared tag components draw it. */
+export function toTagData(tag: { id: string; name: string; color: AccentName }): TagData {
+  return { id: tag.id, name: tag.name, color: tag.color };
 }

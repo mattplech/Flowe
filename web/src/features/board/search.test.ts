@@ -10,6 +10,7 @@ describe('the board’s address', () => {
       details: '',
     });
     expect(validateBoardSearch({ settings: true })).toEqual({ settings: '' });
+    expect(validateBoardSearch({ activity: '' })).toEqual({ activity: '' });
     expect(validateBoardSearch({ task: '' })).toEqual({});
   });
 });

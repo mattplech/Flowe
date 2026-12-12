@@ -37,6 +37,22 @@ export function problem(
   );
 }
 
+/** A 409 `concurrency.conflict`, with the entity as someone else left it (requirements §9.1). */
+export function conflict(current: JsonBodyType): HttpResponse<JsonBodyType> {
+  return HttpResponse.json(
+    {
+      type: 'urn:flowe:error:concurrency.conflict',
+      title: 'Someone else changed this in the meantime.',
+      status: 409,
+      code: 'concurrency.conflict',
+      errors: null,
+      traceId: 'test',
+      current,
+    },
+    { status: 409, headers: { 'Content-Type': 'application/problem+json' } },
+  );
+}
+
 export const handlers = {
   status: (
     setupRequired: boolean,

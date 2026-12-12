@@ -28,4 +28,7 @@ public enum RateLimitClass
 
     /// <summary>Searches, such as for users to invite; later also task searches, My tasks and full task lists.</summary>
     Searches,
+
+    /// <summary>Reading the activity log and task history; later also the audit log (architecture: Rate limiting).</summary>
+    LogQueries,
 }

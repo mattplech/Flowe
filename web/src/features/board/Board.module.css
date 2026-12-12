@@ -121,6 +121,10 @@
   outline-offset: 2px;
 }
 
+.favorite[data-selected] {
+  color: var(--color-favorite);
+}
+
 .projectKey {
   flex: none;
   padding: 0.125rem var(--space-2);
@@ -159,6 +163,12 @@
   outline-offset: 1px;
 }
 
+.teamButtons {
+  display: flex;
+  gap: var(--space-3);
+  align-items: center;
+}
+
 .options {
   grid-area: options;
   align-self: center;
@@ -174,7 +184,7 @@
 
 /* A change that didn't go through */
 
-.notice > [role='alert'] {
+.noticeRow {
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-2) var(--space-3);
@@ -299,9 +309,12 @@
 
 /*
  * Cards make room only during a drag. Otherwise the correction from estimated to measured heights,
- * as cards scroll into view, would animate too (ADR 0039).
+ * as cards scroll into view, would animate too (ADR 0039). Each slot says so itself, rather than
+ * the board for all of them: React updates the board after its cards, and a layout read in between
+ * would start a transition on a card that shows again, so the dropped card would glide from its
+ * old place to its new one.
  */
-[data-dragging] .slot {
+.slot[data-animated] {
   transition: transform var(--motion-duration-medium) var(--motion-easing);
 }
 
@@ -567,6 +580,37 @@
 .danger,
 .danger svg {
   color: var(--color-danger);
+}
+
+/* The sort menu's check, in a fixed space so the names line up. */
+.menuCheck {
+  display: inline-flex;
+  flex: none;
+  width: 1rem;
+}
+
+.menuCheck svg {
+  color: var(--color-primary);
+}
+
+/* The sort button of a sorted column, tinted like the design's. */
+.columnHeader .sorted,
+.columnHeader .sorted[data-hovered] {
+  background: var(--color-primary-soft);
+  color: var(--color-link);
+}
+
+/* "Sorted by …" below "New task", in the sort button's color. */
+.sortNote {
+  display: flex;
+  flex: none;
+  gap: var(--space-1);
+  align-items: center;
+  margin: var(--space-2) var(--space-1) 0;
+  color: var(--color-link);
+  font-size: var(--font-size-caption);
+  font-weight: var(--font-weight-medium);
+  line-height: 1rem;
 }
 
 .menuSeparator {

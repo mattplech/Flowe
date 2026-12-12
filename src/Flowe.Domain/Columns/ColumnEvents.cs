@@ -16,5 +16,14 @@ public sealed record ColumnRecolored(Guid ProjectId, Guid ColumnId, string Name,
 /// <summary>A column moved to another place on the board.</summary>
 public sealed record ColumnMoved(Guid ProjectId, Guid ColumnId, string Name) : IDomainEvent;
 
-/// <summary>A column was deleted for good, which the trash will turn into moving it there (requirements §8.11).</summary>
+/// <summary>A column was moved to the trash with its tasks (requirements §8.8).</summary>
 public sealed record ColumnDeleted(Guid ProjectId, Guid ColumnId, string Name) : IDomainEvent;
+
+/// <summary>A column came back from the trash with the tasks deleted together with it (requirements §8.8).</summary>
+public sealed record ColumnRestored(Guid ProjectId, Guid ColumnId, string Name) : IDomainEvent;
+
+/// <summary>
+/// A column was deleted permanently from the trash with every task in it, by a user or by the
+/// 30-day purge (requirements §8.8).
+/// </summary>
+public sealed record ColumnPurged(Guid ProjectId, Guid ColumnId, string Name) : IDomainEvent;

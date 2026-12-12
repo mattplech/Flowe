@@ -3,6 +3,7 @@
 - **Status:** Accepted (2026-11-22)
 - **Date:** 2026-11-20
 - **Revised:** 2026-11-24 (password rules: the list of common passwords is replaced by an offline strength estimate with zxcvbn, whose threshold is a setting; [ADR 0036](0036-password-strength-estimated-with-zxcvbn.md) records that decision)
+- **Revised:** 2026-12-11 (correction: the instructions for operators moved from the README to [docs/self-hosting.md](../self-hosting.md); the advice to back up the keys volume is there)
 - **Related:** requirements §4.1, §6.1, §6.4, §6.5, §6.6, §6.7, §14.3 · architecture: [Authentication](../architecture.md#13-authentication), [Rate limiting](../architecture.md#20-rate-limiting) · ADR 0018, ADR 0036
 
 ## Context
@@ -64,7 +65,7 @@ An attacker who has the password has only the 2FA step left. A code is guessed w
 
 ## Consequences
 
-- Losing the Data Protection keys makes stored authenticator secrets unreadable. The README tells admins to back up the keys volume together with the database.
+- Losing the Data Protection keys makes stored authenticator secrets unreadable. The self-hosting guide ([docs/self-hosting.md](../self-hosting.md)) tells operators to back up the keys volume together with the database.
 - Replay protection costs one database write per successful code; each wrong code costs one too.
 - A user who mistypes their code many times on a new device waits up to an hour. On their usual devices, they don't (ADR 0018).
 - Endpoints that count as page loads are marked explicitly, and a test lists them, so new pages aren't forgotten.

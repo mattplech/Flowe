@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-export { canOpenSettings } from './api';
+export { canOpenSettings, useRecordProjectOpened, useSetFavorite } from './api';
 export { HomePage, loadHomePage } from './HomePage';
 export { LeaveProjectDialog } from './LeaveProjectDialog';
 export { MembersDialog, type MembersDialogProps } from './MembersDialog';

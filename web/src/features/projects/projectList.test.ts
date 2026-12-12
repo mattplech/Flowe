@@ -4,7 +4,12 @@ import { describe, expect, it } from 'vitest';
 import { sampleProjects } from './fixtures';
 
 const alex = { id: 'user-alex', displayName: 'Alex Morgan' };
-import { listMenuProjects, listProjects, type ProjectListOptions } from './projectList';
+import {
+  listMenuProjects,
+  listProjects,
+  listRecentProjects,
+  type ProjectListOptions,
+} from './projectList';
 
 const now = new Date('2026-11-28T12:00:00Z');
 const projects = sampleProjects(now, alex);
@@ -100,5 +105,49 @@ describe('listMenuProjects', () => {
     expect(menuKeys('DÉSIGN')).toEqual(['DS', 'WEB']);
     expect(menuKeys('sec')).toEqual(['SEC']);
     expect(menuKeys('xyz')).toEqual([]);
+  });
+
+  it('keeps a project starred or unstarred while the menu is open where it was', () => {
+    const asOpened = new Map(projects.map((project) => [project.id, project.favorite]));
+    const starred = projects.map((project) =>
+      project.key === 'API' ? { ...project, favorite: true } : project,
+    );
+
+    expect(listMenuProjects(starred, '', asOpened).map((project) => project.key)).toEqual(
+      menuKeys(''),
+    );
+    expect(
+      listMenuProjects(starred, '')
+        .map((project) => project.key)
+        .slice(0, 4),
+    ).toEqual(['API', 'DS', 'MOB', 'WEB']);
+  });
+});
+
+describe('listRecentProjects', () => {
+  it('lists the four projects opened most recently, the latest first, comparing instants', () => {
+    const opened = (key: string, lastOpenedAt: string) => {
+      const project = projects.find((candidate) => candidate.key === key);
+      if (project === undefined) {
+        throw new Error(`The fixtures have no project ${key}.`);
+      }
+      return { ...project, lastOpenedAt };
+    };
+    const recent = listRecentProjects([
+      ...projects.filter((project) => !['WEB', 'MOB', 'API', 'SPR', 'CO'].includes(project.key)),
+      opened('WEB', '2026-11-28T09:00:00+01:00'),
+      opened('MOB', '2026-11-28T08:30:00Z'),
+      opened('API', '2026-11-27T12:00:00+01:00'),
+      opened('SPR', '2026-11-26T12:00:00+01:00'),
+      opened('CO', '2026-11-25T12:00:00+01:00'),
+    ]);
+
+    expect(recent.map((project) => project.key)).toEqual(['MOB', 'WEB', 'API', 'SPR']);
+  });
+
+  it('is empty while no project has been opened', () => {
+    expect(
+      listRecentProjects(projects.map((project) => ({ ...project, lastOpenedAt: undefined }))),
+    ).toEqual([]);
   });
 });

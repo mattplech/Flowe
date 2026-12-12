@@ -88,11 +88,12 @@ internal sealed class MemberReader(FloweDbContext db, UnitOfWork unitOfWork) : I
                 InviterDisplayName = inviter.DisplayName,
                 invitation.InvitedAt,
             }).ToListAsync(cancellationToken);
+        var tags = await ProjectReader.TagsOfAsync(db, [.. rows.Select(row => row.ProjectId).Distinct()], cancellationToken);
         return
         [
             .. rows.OrderByDescending(row => row.InvitedAt).Select(row => new OwnInvitation(
                 row.Id,
-                new InvitedProject(row.ProjectId, row.Key.Value, row.Name.Value, row.Color.ToContract()),
+                new InvitedProject(row.ProjectId, row.Key.Value, row.Name.Value, row.Color.ToContract(), [.. tags[row.ProjectId]]),
                 RoleMapping.RoleNameOf(row.RoleId),
                 new UserSummary(row.InviterId, row.InviterUsername.Value, row.InviterDisplayName.Value),
                 row.InvitedAt)),

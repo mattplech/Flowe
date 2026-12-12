@@ -16,12 +16,14 @@ import {
   accentClass,
   ArrowLeftIcon,
   ArrowRightIcon,
+  CheckIcon,
   CircleCheckIcon,
   ColorPicker,
   IconButton,
   MoreIcon,
   PaletteIcon,
   PencilIcon,
+  SortIcon,
   TrashIcon,
   useMediaQuery,
   type AccentName,
@@ -32,6 +34,7 @@ const mouseQuery = '(hover: hover) and (pointer: fine)';
 import type { BoardColumn } from './api';
 import styles from './Board.module.css';
 import { useColumnDrag } from './dnd/DragAndDrop';
+import { sortModeOptions, type SortMode } from './sorting';
 
 /** What the column menu can do with a column (requirements §8.2). */
 export interface ColumnActions {
@@ -43,8 +46,8 @@ export interface ColumnActions {
 }
 
 /**
- * A column's header: its color (a check for the done column), name and task count, and the column
- * menu for users with ManageColumns (requirements §8.1, §8.2). "Rename column" turns the name into
+ * A column's header: its color (a check for the done column), name and task count, the user's own
+ * sort menu, and the column menu for users with ManageColumns (requirements §8.1, §8.2, §8.4). "Rename column" turns the name into
  * a field; Enter or leaving the field saves, Esc cancels. With ManageColumns, dragging the header
  * moves the column; the keyboard uses "Move left" and "Move right" in the menu instead.
  */
@@ -56,8 +59,13 @@ export function ColumnHeader({
   actions,
   isMovable = false,
   extra,
+  sortMode,
+  onSortModeChange,
 }: {
   column: BoardColumn;
+  /** How the user sees the column's tasks; personal, so every member has the menu (§8.4). */
+  sortMode: SortMode;
+  onSortModeChange: (mode: SortMode) => void;
   canManage: boolean;
   canMoveLeft: boolean;
   canMoveRight: boolean;
@@ -100,7 +108,7 @@ export function ColumnHeader({
       {renaming ? (
         <ColumnNameField
           column={column}
-          onSave={(name) => actions.onRename(column, name)}
+          onSave={(name, opened) => actions.onRename(opened, name)}
           onClose={() => {
             setRenaming(false);
           }}
@@ -137,6 +145,7 @@ export function ColumnHeader({
       </span>
       <span className={styles.spacer} />
       {extra}
+      <SortMenu column={column} mode={sortMode} onChange={onSortModeChange} />
       {canManage && (
         <MenuTrigger>
           <IconButton aria-label={`Options for column ${column.name}`}>
@@ -207,6 +216,63 @@ export function ColumnHeader({
 }
 
 /**
+ * The sort button and its menu of sort modes, with the one in use checked (requirements §8.4).
+ * The button is highlighted while the column is sorted.
+ */
+function SortMenu({
+  column,
+  mode,
+  onChange,
+}: {
+  column: BoardColumn;
+  mode: SortMode;
+  onChange: (mode: SortMode) => void;
+}) {
+  return (
+    <MenuTrigger>
+      <IconButton
+        aria-label={`Sort column ${column.name}`}
+        className={clsx(mode !== 'manual' && styles.sorted)}
+      >
+        <SortIcon size={16} />
+      </IconButton>
+      <Popover placement="bottom end" className={clsx(styles.menuPopover)}>
+        <Menu
+          className={clsx(styles.menu)}
+          selectionMode="single"
+          disallowEmptySelection
+          selectedKeys={[mode]}
+          onSelectionChange={(keys) => {
+            const [selected] = keys === 'all' ? [] : [...keys];
+            if (selected !== undefined && selected !== mode) {
+              onChange(selected as SortMode);
+            }
+          }}
+        >
+          {sortModeOptions.map((option) => (
+            <MenuItem
+              key={option.mode}
+              id={option.mode}
+              textValue={option.label}
+              className={clsx(styles.menuItem)}
+            >
+              {({ isSelected }) => (
+                <>
+                  <span className={styles.menuCheck}>
+                    {isSelected && <CheckIcon size={16} aria-hidden />}
+                  </span>
+                  {option.label}
+                </>
+              )}
+            </MenuItem>
+          ))}
+        </Menu>
+      </Popover>
+    </MenuTrigger>
+  );
+}
+
+/**
  * The header element, which reads dnd-kit's state when the column can be dragged by it. Its content
  * is passed in, so when dnd-kit's state changes during a drag only this shell re-renders.
  */
@@ -243,9 +309,13 @@ function ColumnNameField({
   onClose,
 }: {
   column: BoardColumn;
-  onSave: (name: string) => Promise<string | undefined>;
+  /** Saves the name, as a change of the column as it was when renaming started (requirements §9.1). */
+  onSave: (name: string, opened: BoardColumn) => Promise<string | undefined>;
   onClose: () => void;
 }) {
+  // The column as it was when renaming started: its version makes a change someone else saved
+  // meanwhile a conflict, even if the board has been loaded again since.
+  const [opened] = useState(column);
   const [name, setName] = useState(column.name);
   const [error, setError] = useState<string>();
   const [saving, setSaving] = useState(false);
@@ -263,7 +333,7 @@ function ColumnNameField({
       return;
     }
     const trimmed = name.trim();
-    if (trimmed === column.name) {
+    if (trimmed === opened.name) {
       onClose();
       return;
     }
@@ -272,7 +342,7 @@ function ColumnNameField({
       return;
     }
     setSaving(true);
-    const refusal = await onSave(trimmed);
+    const refusal = await onSave(trimmed, opened);
     setSaving(false);
     if (refusal === undefined) {
       onClose();

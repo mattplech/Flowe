@@ -114,10 +114,19 @@ if $e2e; then
   export FLOWE_HTTP_PORT=$port
   export FLOWE_HTTP_BIND=127.0.0.1
   export FLOWE_PUBLIC_BASE_URL=http://localhost:$port
-  # Every browser signs in from the same address.
+  # Every browser signs in from the same address and works as the same Super Admin, six
+  # browsers at once, so every rate limit of .env.example is raised; the integration tests check
+  # the limits themselves.
   export FLOWE_RATE_LIMIT_ANONYMOUS_PER_MINUTE=1000
-  # Every browser creates invite links as the same Super Admin.
+  export FLOWE_RATE_LIMIT_WRITES_BURST=1000
+  export FLOWE_RATE_LIMIT_WRITES_PER_SECOND=1000
+  export FLOWE_RATE_LIMIT_BOARD_LOADS_PER_MINUTE=1000
+  export FLOWE_RATE_LIMIT_PROJECT_KEY_CHECKS_PER_MINUTE=1000
+  export FLOWE_RATE_LIMIT_PROJECT_KEY_CHECKS_PER_DAY=10000
   export FLOWE_RATE_LIMIT_CREDENTIAL_CREATIONS_PER_HOUR=1000
+  export FLOWE_RATE_LIMIT_UPLOADS_PER_MINUTE=1000
+  export FLOWE_RATE_LIMIT_SEARCHES_PER_MINUTE=1000
+  export FLOWE_RATE_LIMIT_LOG_QUERIES_PER_MINUTE=1000
   # The setup test reads the setup code from the JSON log.
   export FLOWE_LOG_FORMAT=json
 

@@ -3,6 +3,8 @@
 using Flowe.Application.Boards;
 using Flowe.Application.Boards.GetBoard;
 using Flowe.Application.Columns.CreateColumn;
+using Flowe.Application.Columns.DeleteColumn;
+using Flowe.Application.Columns.SetSortMode;
 using Flowe.Application.Columns.UpdateColumn;
 using Flowe.Application.Common.Actors;
 using Flowe.Application.Common.Requests;
@@ -13,11 +15,17 @@ using Flowe.Application.Members.AcceptInvitation;
 using Flowe.Application.Members.InviteMember;
 using Flowe.Application.Projects;
 using Flowe.Application.Projects.CreateProject;
+using Flowe.Application.Projects.RecordProjectOpened;
+using Flowe.Application.Projects.SetFavorite;
 using Flowe.Application.Registration.Register;
 using Flowe.Application.Setup;
 using Flowe.Application.Setup.CompleteSetup;
+using Flowe.Application.Tags;
+using Flowe.Application.Tags.CreateTag;
+using Flowe.Application.Tags.DeleteTag;
 using Flowe.Application.Tasks;
 using Flowe.Application.Tasks.CreateTask;
+using Flowe.Application.Tasks.DeleteTask;
 using Flowe.Application.Users;
 using Microsoft.Extensions.Logging;
 
@@ -54,6 +62,16 @@ public sealed partial class DemoStartup(
         foreach (var project in DemoContent.Projects)
         {
             await CreateProjectAsync(project, cancellationToken);
+        }
+
+        foreach (var personal in DemoContent.PersonalSettings)
+        {
+            await ApplyPersonalSettingsAsync(personal, cancellationToken);
+        }
+
+        foreach (var deletion in DemoContent.Trash)
+        {
+            await DeleteAsync(deletion, cancellationToken);
         }
 
         LogSampleDataAdded(logger, DemoAccounts.Summary, DemoAccounts.Password);
@@ -102,7 +120,12 @@ public sealed partial class DemoStartup(
         var owner = ActorOf(project.Owner);
         Expect(
             await requests.SendAsync<CreateProject, ProjectSummary>(
-                new CreateProject(project.Name, project.Key, project.Description, project.Color),
+                new CreateProject(
+                    project.Name,
+                    project.Key,
+                    project.Description,
+                    project.Color,
+                    [.. project.ProjectTags.Select(tag => new NewProjectTagInput(tag.Name, tag.Color))]),
                 owner,
                 cancellationToken),
             $"Creating the project {project.Key}");
@@ -118,6 +141,15 @@ public sealed partial class DemoStartup(
                     owner,
                     cancellationToken),
                 $"Naming the column {column.Name} of {project.Key}");
+        }
+
+        Dictionary<string, Guid> tags = [];
+        foreach (var tag in project.Tags)
+        {
+            var created = Expect(
+                await requests.SendAsync<CreateTag, TagSummary>(new CreateTag(project.Key, new NewTag(tag.Name, tag.Color)), owner, cancellationToken),
+                $"Creating the tag {tag.Name} in {project.Key}");
+            tags[tag.Name] = created.Id;
         }
 
         foreach (var member in project.Members)
@@ -144,8 +176,66 @@ public sealed partial class DemoStartup(
         // Each task is created at the top of its column, so the bottom one goes first.
         foreach (var task in project.Tasks.Reverse())
         {
-            await CreateTaskAsync(project, task, columns[task.Column], cancellationToken);
+            await CreateTaskAsync(project, task, columns[task.Column], tags, cancellationToken);
         }
+    }
+
+    /// <summary>The boards are opened one after the other, so the last one opened is the most recent.</summary>
+    private async Task ApplyPersonalSettingsAsync(DemoPersonalSettings personal, CancellationToken cancellationToken)
+    {
+        var actor = ActorOf(personal.Account);
+        var user = personal.Account.Username;
+        foreach (var key in personal.Opened)
+        {
+            Expect(
+                await requests.SendAsync<RecordProjectOpened, Unit>(new RecordProjectOpened(key), actor, cancellationToken),
+                $"{user} opening {key}");
+        }
+
+        foreach (var key in personal.Favorites)
+        {
+            Expect(
+                await requests.SendAsync<SetFavorite, Unit>(new SetFavorite(key, Favorite: true), actor, cancellationToken),
+                $"{user} starring {key}");
+        }
+
+        foreach (var sort in personal.SortModes)
+        {
+            var board = Expect(
+                await requests.QueryAsync<GetBoard, Board>(new GetBoard(sort.ProjectKey), actor, cancellationToken),
+                $"{user} opening the board of {sort.ProjectKey}");
+            var columnId = board.Columns.Single(column => column.Name == sort.Column).Id;
+            Expect(
+                await requests.SendAsync<SetSortMode, Unit>(new SetSortMode(sort.ProjectKey, columnId, sort.Mode), actor, cancellationToken),
+                $"{user} sorting {sort.Column} of {sort.ProjectKey}");
+        }
+    }
+
+    /// <summary>Moves a task, tag or column to the trash, as its deleter would on the board.</summary>
+    private async Task DeleteAsync(DemoDeletion deletion, CancellationToken cancellationToken)
+    {
+        var actor = ActorOf(deletion.By);
+        var step = $"{deletion.By.Username} deleting {deletion.Task ?? deletion.Tag ?? deletion.Column} in {deletion.ProjectKey}";
+        var board = Expect(
+            await requests.QueryAsync<GetBoard, Board>(new GetBoard(deletion.ProjectKey), actor, cancellationToken),
+            step);
+        var deleted = deletion switch
+        {
+            { Task: { } title } => await requests.SendAsync<DeleteTask, Unit>(
+                new DeleteTask(board.Tasks.Single(task => task.Title == title).Key),
+                actor,
+                cancellationToken),
+            { Tag: { } name } => await requests.SendAsync<DeleteTag, Unit>(
+                new DeleteTag(deletion.ProjectKey, board.Tags.Single(tag => tag.Name == name).Id),
+                actor,
+                cancellationToken),
+            { Column: { } name } => await requests.SendAsync<DeleteColumn, Unit>(
+                new DeleteColumn(deletion.ProjectKey, board.Columns.Single(column => column.Name == name).Id),
+                actor,
+                cancellationToken),
+            _ => throw new InvalidOperationException("A deletion names a task, a tag or a column."),
+        };
+        Expect(deleted, step);
     }
 
     private async Task<PendingInvitation> InviteAsync(DemoProject project, DemoMember member, CancellationToken cancellationToken) =>
@@ -156,7 +246,12 @@ public sealed partial class DemoStartup(
                 cancellationToken),
             $"Inviting {member.Account.Username} to {project.Key}");
 
-    private async Task CreateTaskAsync(DemoProject project, DemoTask task, Guid columnId, CancellationToken cancellationToken)
+    private async Task CreateTaskAsync(
+        DemoProject project,
+        DemoTask task,
+        Guid columnId,
+        Dictionary<string, Guid> tags,
+        CancellationToken cancellationToken)
     {
         var assignees = task.Assignees ?? [];
         var creator = assignees.Count > 0 ? assignees[0] : project.Owner;
@@ -170,7 +265,8 @@ public sealed partial class DemoStartup(
                         task.Description,
                         task.Priority,
                         task.DueInDays is { } days ? DueAt(days, project.Owner.TimeZone) : null,
-                        [.. assignees.Select(assignee => _userIds[assignee.Username])])),
+                        [.. assignees.Select(assignee => _userIds[assignee.Username])],
+                        [.. (task.Tags ?? []).Select(name => tags[name])])),
                 ActorOf(creator),
                 cancellationToken),
             $"Creating the task \"{task.Title}\" in {project.Key}");

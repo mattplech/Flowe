@@ -44,11 +44,13 @@ test('columns are added, renamed, moved and deleted, and stay so', async ({ page
   await columnMenu(page, 'Review', 'Move left');
   await expect(columnNames(page)).toHaveText(['To Do', 'Review', 'In Progress', 'Done']);
 
+  // An empty column goes to the trash at once; its "Undo" popup brings it back (requirements §8.11).
   await columnMenu(page, 'In Progress', 'Delete column');
-  await page
-    .getByRole('dialog', { name: 'Delete column?' })
-    .getByRole('button', { name: 'Delete column' })
-    .click();
+  await expect(columnNames(page)).toHaveText(['To Do', 'Review', 'Done']);
+  await page.getByRole('region', { name: 'Undo' }).getByRole('button', { name: 'Undo' }).click();
+  await expect(columnNames(page)).toHaveText(['To Do', 'Review', 'In Progress', 'Done']);
+
+  await columnMenu(page, 'In Progress', 'Delete column');
   await expect(columnNames(page)).toHaveText(['To Do', 'Review', 'Done']);
 
   await page.reload();

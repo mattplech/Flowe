@@ -14,13 +14,14 @@ internal sealed class ProjectReader(FloweDbContext db, UnitOfWork unitOfWork) : 
     public async Task<IReadOnlyList<ProjectSummary>> ListForMemberAsync(Guid userId, CancellationToken cancellationToken)
     {
         var rows = await Summaries(db.Projects, userId).ToListAsync(cancellationToken);
-        return [.. rows.Select(ToSummary).OrderByDescending(summary => summary.LastChangedAt).ThenBy(summary => summary.Key, StringComparer.Ordinal)];
+        var tags = await TagsOfAsync(db, [.. rows.Select(row => row.Id)], cancellationToken);
+        return [.. rows.Select(row => ToSummary(row, tags[row.Id])).OrderByDescending(summary => summary.LastChangedAt).ThenBy(summary => summary.Key, StringComparer.Ordinal)];
     }
 
     public async Task<ProjectSummary?> FindSummaryAsync(Guid projectId, Guid userId, CancellationToken cancellationToken)
     {
         var row = await Summaries(db.Projects.Where(project => project.Id == projectId), userId).SingleOrDefaultAsync(cancellationToken);
-        return row is null ? null : ToSummary(row);
+        return row is null ? null : ToSummary(row, (await TagsOfAsync(db, [row.Id], cancellationToken))[row.Id]);
     }
 
     public async Task<ProjectDetails> GetDetailsAsync(Guid projectId, CancellationToken cancellationToken)
@@ -59,6 +60,7 @@ internal sealed class ProjectReader(FloweDbContext db, UnitOfWork unitOfWork) : 
             row.Name.Value,
             row.Description.Value,
             row.Color.ToContract(),
+            [.. (await TagsOfAsync(db, [projectId], cancellationToken))[projectId]],
             new UserSummary(row.OwnerId, row.OwnerUsername.Value, row.OwnerDisplayName.Value),
             row.MemberCount,
             row.TaskCount,
@@ -87,18 +89,38 @@ internal sealed class ProjectReader(FloweDbContext db, UnitOfWork unitOfWork) : 
             user.DisplayName,
             db.Tasks.Count(task => task.ProjectId == project.Id),
             lastChange.ChangedAt,
-            role.Permissions);
+            role.Permissions,
+            db.ProjectUserStates.Any(state => state.ProjectId == project.Id && state.UserId == userId && state.Favorite),
+            db.ProjectUserStates
+                .Where(state => state.ProjectId == project.Id && state.UserId == userId)
+                .Select(state => state.LastOpenedAt)
+                .FirstOrDefault());
+
+    /// <summary>The project tags of these projects, in the order they were created.</summary>
+    public static async Task<ILookup<Guid, ProjectTagSummary>> TagsOfAsync(FloweDbContext db, IReadOnlyCollection<Guid> projectIds, CancellationToken cancellationToken)
+    {
+        var tags = await db.Projects.AsNoTracking()
+            .Where(project => projectIds.Contains(project.Id))
+            .SelectMany(project => project.Tags, (project, tag) => new { ProjectId = project.Id, tag.Id, tag.Name, tag.Color, tag.Position, tag.Version })
+            .ToListAsync(cancellationToken);
+        return tags
+            .OrderBy(tag => tag.Position)
+            .ToLookup(tag => tag.ProjectId, tag => new ProjectTagSummary(tag.Id, tag.Name.Value, tag.Color.ToContract(), tag.Version));
+    }
 
     // The value objects are stored through converters, so their text is read after the query.
-    private static ProjectSummary ToSummary(SummaryRow row) => new(
+    private static ProjectSummary ToSummary(SummaryRow row, IEnumerable<ProjectTagSummary> tags) => new(
         row.Id,
         row.Key.Value,
         row.Name.Value,
         row.Color.ToContract(),
+        [.. tags],
         new UserSummary(row.OwnerId, row.OwnerUsername.Value, row.OwnerDisplayName.Value),
         row.TaskCount,
         row.LastChangedAt,
-        [.. row.Permissions.Order().Select(permission => permission.ToContract())]);
+        [.. row.Permissions.Order().Select(permission => permission.ToContract())],
+        row.Favorite,
+        row.LastOpenedAt);
 
     private sealed record SummaryRow(
         Guid Id,
@@ -110,5 +132,7 @@ internal sealed class ProjectReader(FloweDbContext db, UnitOfWork unitOfWork) : 
         DisplayName OwnerDisplayName,
         int TaskCount,
         DateTimeOffset LastChangedAt,
-        ProjectPermission[] Permissions);
+        ProjectPermission[] Permissions,
+        bool Favorite,
+        DateTimeOffset? LastOpenedAt);
 }

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+using Flowe.Application.Common.Actors;
 using Flowe.Application.Common.Authorization;
 using Flowe.Application.Common.Persistence;
 using Flowe.Application.Common.Requests;
@@ -10,12 +11,14 @@ namespace Flowe.Application.Tasks.DeleteTask;
 
 internal sealed class DeleteTaskHandler(
     ProjectAccessContext projectAccess,
+    IActorContext actorContext,
     ITaskRepository tasks,
-    IUnitOfWork unitOfWork) : ICommandHandler<DeleteTask, Unit>, IHasPolicy
+    IUnitOfWork unitOfWork,
+    TimeProvider timeProvider) : ICommandHandler<DeleteTask, Unit>, IHasPolicy
 {
-    /// <summary>Destructive until the trash makes deleting reversible (architecture: Operation categories).</summary>
+    /// <summary>Project work: the trash keeps what is deleted restorable (architecture: Operation categories).</summary>
     public static OperationPolicy Policy { get; } =
-        OperationPolicy.Project(ProjectPermission.DeleteTask, OperationCategory.DestructiveAdministrative);
+        OperationPolicy.Project(ProjectPermission.DeleteTask, OperationCategory.ProjectWork);
 
     public async Task<Result<Unit>> HandleAsync(DeleteTask command, CancellationToken cancellationToken)
     {
@@ -25,8 +28,9 @@ internal sealed class DeleteTaskHandler(
             return Errors.TaskNotFound;
         }
 
-        task.Delete(TaskKeys.Of(access, task));
-        tasks.Remove(task);
+        var userId = actorContext.Actor?.UserId
+            ?? throw new InvalidOperationException("Deleting a task needs a signed-in user.");
+        task.MoveToTrash(TaskKeys.Of(access, task), userId, timeProvider.GetUtcNow());
         await unitOfWork.CommitAsync(cancellationToken);
         return Unit.Value;
     }

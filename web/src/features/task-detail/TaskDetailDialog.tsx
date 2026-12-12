@@ -4,7 +4,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useBlocker } from '@tanstack/react-router';
 import clsx from 'clsx';
 import { useState } from 'react';
-import { ApiError, fieldErrorsOf } from '../../shared/api';
+import { ApiError, conflictOf, fieldErrorsOf } from '../../shared/api';
 import {
   formatDateTime,
   scheduleRemoval,
@@ -18,7 +18,7 @@ import {
   Alert,
   Button,
   CloseIcon,
-  Dialog,
+  ConflictNotice,
   DialogButtons,
   DueDate,
   IconButton,
@@ -32,20 +32,28 @@ import {
   type Action,
 } from '../../shared/ui';
 import {
+  createTag,
   removeAssignee,
+  restoreTag,
+  removeTag,
   taskQuery,
   useAddAssignee,
+  useAddTag,
   useDeleteTask,
   useUpdateTask,
   type ProjectMember,
   type TaskChanges,
   type TaskDetail,
+  type TaskTag,
 } from './api';
+import { TaskHistory } from '../activity';
 import { AssigneesField } from './AssigneesField';
 import { ColumnLabel, type TaskColumn } from './ColumnLabel';
+import { taskConflictChanges } from './conflicts';
 import { DiscardChangesDialog } from './DiscardChangesDialog';
 import styles from './TaskDialog.module.css';
 import { TaskDialogFrame } from './TaskDialogFrame';
+import { TagsField, type TagInTrash } from './TagsField';
 import { differ, dueAtOf, TaskForm, valuesOf, type TaskFormValues } from './TaskForm';
 
 const formId = 'edit-task';
@@ -55,16 +63,31 @@ export interface TaskDetailDialogProps {
   taskKey: string;
   /** The board's columns, for the task's column. */
   columns: readonly TaskColumn[];
+  /** The project key, for creating tags. */
+  projectKey: string;
   /** The project's members, whom the assignee picker offers. */
   members: readonly ProjectMember[];
+  /** The project's tags, which the tag picker offers. */
+  projectTags: readonly TaskTag[];
   canEdit: boolean;
+  /** ManageTags: the tag picker also creates tags (requirements §8.6). */
+  canManageTags: boolean;
+  /** With ManageTags: the project's tags in the trash, which the tag picker offers to restore. */
+  tagsInTrash?: readonly TagInTrash[] | undefined;
+  /** Asks for `tagsInTrash`, once a search in the tag picker names no tag. */
+  onNeedTagsInTrash?: (() => void) | undefined;
+  /** DeleteTask: "Delete task" moves the task to the trash (requirements §8.8). */
   canDelete: boolean;
+  /** ViewActivityLog: the dialog shows the task's history (requirements §8.3, §10.1). */
+  canViewHistory?: boolean | undefined;
   now: Date;
   /** Closes the dialog by removing the task from the address, which asks first while there are unsaved changes. */
   onClose: () => void;
   /** The task as the server returned it after a change, for the board's card. */
   onChanged: (task: TaskDetail) => void;
   onDeleted: (task: TaskDetail) => void;
+  /** A tag created or restored from the tag picker, for the board's tags. */
+  onTagCreated: (tag: TaskTag) => void;
 }
 
 /**
@@ -73,8 +96,12 @@ export interface TaskDetailDialogProps {
  * a form saved with one "Save". Leaving with unsaved changes, by any way the address can change,
  * asks first. Controls the user's permissions don't allow are hidden.
  *
- * Assignees change in place in both modes, each change saved at once. A removal waits for its
- * "Undo" popup to run out before it is sent, and the assignee is hidden meanwhile (ADR 0041).
+ * Saving a task someone else changed since the form opened is refused; the form stays, and a
+ * notice lists their changes and offers Reload, which drops the user's, or Overwrite, which sends
+ * them again with the version the task has now (requirements §9.1).
+ *
+ * Assignees and tags change in place in both modes, each change saved at once. A removal waits for
+ * its "Undo" popup to run out before it is sent, and the item is hidden meanwhile (ADR 0041).
  */
 export function TaskDetailDialog(props: TaskDetailDialogProps) {
   const query = useQuery(taskQuery(props.taskKey));
@@ -109,19 +136,26 @@ export function TaskDetailDialog(props: TaskDetailDialogProps) {
   );
 }
 
-type Notice = { message: string; onReload?: () => void } | undefined;
+type Notice = { message: string } | undefined;
 
 function LoadedTaskDialog({
   task,
   reload,
   columns,
+  projectKey,
   members,
+  projectTags,
   canEdit,
+  canManageTags,
+  tagsInTrash,
+  onNeedTagsInTrash,
   canDelete,
+  canViewHistory = false,
   now,
   onClose,
   onChanged,
   onDeleted,
+  onTagCreated,
 }: TaskDetailDialogProps & {
   task: TaskDetail;
   reload: () => Promise<{ data?: TaskDetail | undefined }>;
@@ -129,14 +163,17 @@ function LoadedTaskDialog({
   const regional = useRegionalSettings();
   const isPhone = useMediaQuery(phoneQuery);
   const [editing, setEditing] = useState<{ values: TaskFormValues; base: TaskDetail }>();
-  const [deleting, setDeleting] = useState(false);
+  // The task as someone else left it, after a save was refused because of their change.
+  const [conflict, setConflict] = useState<TaskDetail>();
   const [notice, setNotice] = useState<Notice>();
   const update = useUpdateTask();
   const remove = useDeleteTask();
   const addAssignee = useAddAssignee();
+  const addTag = useAddTag();
   const queryClient = useQueryClient();
   const pendingRemovals = usePendingItems(task.id);
   const assignees = task.assignees.filter((assignee) => !pendingRemovals.has(assignee.id));
+  const tags = task.tags.filter((tag) => !pendingRemovals.has(tag.id));
   const column = columns.find((candidate) => candidate.id === task.columnId);
   const isDirty = editing !== undefined && differ(editing.values, valuesOf(editing.base));
 
@@ -150,11 +187,13 @@ function LoadedTaskDialog({
   const startEditing = () => {
     update.reset();
     setNotice(undefined);
+    setConflict(undefined);
     setEditing({ values: valuesOf(task), base: task });
   };
 
   const stopEditing = () => {
     update.reset();
+    setConflict(undefined);
     setEditing(undefined);
   };
 
@@ -167,7 +206,11 @@ function LoadedTaskDialog({
     }
   };
 
-  const save = () => {
+  /**
+   * Sends the fields the user changed since the form opened. Overwrite sends them with the version
+   * of the task as someone else left it, so the fields the user didn't change keep that change.
+   */
+  const save = (version?: number) => {
     if (editing === undefined) {
       return;
     }
@@ -177,7 +220,7 @@ function LoadedTaskDialog({
       stopEditing();
       return;
     }
-    const changes: TaskChanges = { version: editing.base.version };
+    const changes: TaskChanges = { version: version ?? editing.base.version };
     if (after.title !== before.title) changes.title = after.title;
     if (after.description !== before.description) changes.description = after.description;
     if (after.priority !== before.priority) changes.priority = after.priority;
@@ -187,19 +230,20 @@ function LoadedTaskDialog({
       { taskKey: task.key, changes },
       {
         onSuccess: (saved) => {
+          setConflict(undefined);
           setEditing(undefined);
           onChanged(saved);
         },
         onError: (error) => {
+          const current = conflictOf(error) as TaskDetail | undefined;
+          if (current !== undefined) {
+            // Unsaved edits are never replaced silently (requirements §9.1): the form stays.
+            setConflict(current);
+            return;
+          }
+          setConflict(undefined);
           if (!(error instanceof ApiError)) {
             setNotice({ message: 'Flowe can’t be reached. Check your connection and try again.' });
-          } else if (error.code === 'concurrency.conflict') {
-            // Unsaved edits are never replaced silently (requirements §9.1): the form stays.
-            setNotice({
-              message:
-                'Someone else changed this task in the meantime. Reload to see their change; yours will be lost.',
-              onReload: () => void reloadAfterConflict(),
-            });
           } else if (error.code === 'task.not_found') {
             setNotice({ message: 'This task has been deleted in the meantime.' });
           } else if (error.code !== 'validation.failed') {
@@ -208,6 +252,24 @@ function LoadedTaskDialog({
         },
       },
     );
+  };
+
+  /** Moves the task to the trash; the board shows the "Undo" popup that restores it (requirements §8.8). */
+  const deleteTask = () => {
+    setNotice(undefined);
+    remove.mutate(task.key, {
+      onSuccess: () => {
+        onDeleted(task);
+      },
+      onError: (error) => {
+        setNotice({
+          message:
+            error instanceof ApiError
+              ? error.message
+              : 'Flowe can’t be reached. Check your connection and try again.',
+        });
+      },
+    });
   };
 
   const actions: Action[] = [
@@ -234,7 +296,7 @@ function LoadedTaskDialog({
           if (action === 'edit') {
             startEditing();
           } else {
-            setDeleting(true);
+            deleteTask();
           }
         }}
       />
@@ -286,7 +348,7 @@ function LoadedTaskDialog({
       </>
     );
 
-  const reportAssigneeError = (error: unknown) => {
+  const reportListError = (error: unknown) => {
     setNotice({
       message:
         error instanceof ApiError
@@ -308,7 +370,7 @@ function LoadedTaskDialog({
           if (!undone) {
             addAssignee.mutate(
               { taskKey: task.key, userId },
-              { onSuccess: onChanged, onError: reportAssigneeError },
+              { onSuccess: onChanged, onError: reportListError },
             );
           }
         });
@@ -325,6 +387,68 @@ function LoadedTaskDialog({
             onChanged(saved);
           },
         });
+      }}
+    />
+  );
+
+  const tagsField = (
+    <TagsField
+      tags={tags}
+      projectTags={projectTags}
+      canEdit={canEdit}
+      canCreate={canManageTags}
+      onAdd={(tagId) => {
+        setNotice(undefined);
+        // As for assignees: choosing a tag whose removal still waits undoes the removal (ADR 0041).
+        void takeBackRemoval(task.id, tagId).then((undone) => {
+          if (!undone) {
+            addTag.mutate(
+              { taskKey: task.key, tagId },
+              { onSuccess: onChanged, onError: reportListError },
+            );
+          }
+        });
+      }}
+      onRemove={(tagId) => {
+        const tag = task.tags.find((candidate) => candidate.id === tagId);
+        scheduleRemoval({
+          message: `“${tag?.name ?? 'Tag'}” removed from ${task.key}`,
+          scope: task.id,
+          item: tagId,
+          send: async ({ keepalive }) => {
+            const saved = await removeTag(task.key, tagId, keepalive);
+            queryClient.setQueryData(taskQuery(saved.key).queryKey, saved);
+            onChanged(saved);
+          },
+        });
+      }}
+      onCreate={async (name, color) => {
+        setNotice(undefined);
+        try {
+          const created = await createTag(projectKey, { name, color });
+          onTagCreated(created);
+          const saved = await addTag.mutateAsync({ taskKey: task.key, tagId: created.id });
+          onChanged(saved);
+          return true;
+        } catch (error) {
+          reportListError(error);
+          return false;
+        }
+      }}
+      tagsInTrash={tagsInTrash}
+      onNeedTagsInTrash={onNeedTagsInTrash}
+      onRestore={async (tagId) => {
+        setNotice(undefined);
+        try {
+          const restored = await restoreTag(projectKey, tagId);
+          onTagCreated(restored);
+          const saved = await addTag.mutateAsync({ taskKey: task.key, tagId: restored.id });
+          onChanged(saved);
+          return true;
+        } catch (error) {
+          reportListError(error);
+          return false;
+        }
       }}
     />
   );
@@ -370,17 +494,26 @@ function LoadedTaskDialog({
         onDismiss={onClose}
         header={header}
         notice={
-          notice !== undefined && (
+          editing !== undefined && conflict !== undefined ? (
             <div className={clsx(styles.notice)}>
-              <Alert>
-                <span className={clsx(styles.noticeText)}>{notice.message}</span>
-                {notice.onReload !== undefined && (
-                  <Button variant="secondary" onPress={notice.onReload}>
-                    Reload
-                  </Button>
-                )}
-              </Alert>
+              <ConflictNotice
+                subject="this task"
+                changes={taskConflictChanges(editing.base, conflict, now, regional)}
+                isPending={update.isPending}
+                onReload={() => void reloadAfterConflict()}
+                onOverwrite={() => {
+                  save(conflict.version);
+                }}
+              />
             </div>
+          ) : (
+            notice !== undefined && (
+              <div className={clsx(styles.notice)}>
+                <Alert className={clsx(styles.noticeRow)}>
+                  <span className={clsx(styles.noticeText)}>{notice.message}</span>
+                </Alert>
+              </div>
+            )
           )
         }
         footer={
@@ -414,10 +547,13 @@ function LoadedTaskDialog({
               setEditing({ ...editing, values });
             }}
             fieldErrors={fieldErrorsOf(update.error)}
-            onSubmit={save}
+            onSubmit={() => {
+              save();
+            }}
             properties={
               <>
                 {assigneesField}
+                {tagsField}
                 <hr className={clsx(styles.divider)} />
                 {metadata}
               </>
@@ -442,6 +578,11 @@ function LoadedTaskDialog({
                   />
                 )}
               </section>
+              {canViewHistory && (
+                <div className={clsx(styles.historyArea)}>
+                  <TaskHistory taskKey={task.key} changedAt={task.updatedAt} now={now} />
+                </div>
+              )}
             </div>
             <aside className={clsx(styles.properties)} aria-label="Properties">
               <dl className={clsx(styles.metadata)}>
@@ -462,6 +603,7 @@ function LoadedTaskDialog({
                 )}
               </dl>
               {assigneesField}
+              {tagsField}
               <hr className={clsx(styles.divider)} />
               {metadata}
             </aside>
@@ -477,52 +619,6 @@ function LoadedTaskDialog({
           blocker.reset?.();
         }}
       />
-      <Dialog
-        title="Delete task?"
-        isOpen={deleting}
-        onClose={() => {
-          setDeleting(false);
-        }}
-        footer={
-          <DialogButtons>
-            <Button
-              variant="secondary"
-              onPress={() => {
-                setDeleting(false);
-              }}
-            >
-              Cancel
-            </Button>
-            <Button
-              variant="danger"
-              isDisabled={remove.isPending}
-              onPress={() => {
-                remove.mutate(task.key, {
-                  onSuccess: () => {
-                    setDeleting(false);
-                    onDeleted(task);
-                  },
-                  onError: (error) => {
-                    setDeleting(false);
-                    setNotice({
-                      message:
-                        error instanceof ApiError
-                          ? error.message
-                          : 'Flowe can’t be reached. Check your connection and try again.',
-                    });
-                  },
-                });
-              }}
-            >
-              Delete task
-            </Button>
-          </DialogButtons>
-        }
-      >
-        <p className={clsx(styles.dialogText)}>
-          {task.key} “<bdi>{task.title}</bdi>” will be deleted for good. This can’t be undone.
-        </p>
-      </Dialog>
     </>
   );
 }
