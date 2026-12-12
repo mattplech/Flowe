@@ -33,9 +33,13 @@ internal static class DemoContent
             Owner: John,
             Members: [new(James, RoleName.Admin), new(Priya, RoleName.Member), new(Oliver, RoleName.Member), new(Lena, RoleName.Viewer)],
             Invitations: [],
-            AddedColumns: [new("Review", Color.Violet)],
+            AddedColumns: [new("Review", Color.Violet), new("Design review", Color.Rose)],
             ProjectTags: [new("Design", Color.Rose), new("Q1", Color.Blue)],
-            Tags: [new("Content", Color.Green), new("Design", Color.Rose), new("Frontend", Color.Blue), new("Accessibility", Color.Teal), new("Performance", Color.Amber)],
+            Tags:
+            [
+                new("Content", Color.Green), new("Design", Color.Rose), new("Frontend", Color.Blue), new("Accessibility", Color.Teal),
+                new("Performance", Color.Amber), new("Legacy", Color.Slate), new("Experiments", Color.Violet),
+            ],
             Tasks:
             [
                 new(ToDo, "Write the copy for the pricing page", Priority.High, DueInDays: 5, Assignees: [Priya], Tags: ["Content"]),
@@ -56,6 +60,7 @@ internal static class DemoContent
                         Decide together with marketing.
                         """),
                 new(ToDo, "Add a contact form without cookies", Priority.Low, Assignees: [Oliver], Tags: ["Frontend"]),
+                new(ToDo, "Migrate the old blog posts", Priority.Low, Assignees: [Oliver], Tags: ["Content", "Legacy"]),
                 new(
                     ToDo,
                     "Plan the content migration",
@@ -77,6 +82,7 @@ internal static class DemoContent
                         3. The current page is marked with `aria-current`
                         """),
                 new(InProgress, "Design the blog article layout", Priority.Normal, DueInDays: 7, Assignees: [Priya], Tags: ["Design", "Content"]),
+                new(InProgress, "Collapse the navigation into a drawer", Priority.Normal, DueInDays: 3, Assignees: [Oliver], Tags: ["Frontend", "Experiments"]),
                 new(
                     InProgress,
                     "Fix the layout shift on the home page",
@@ -89,6 +95,10 @@ internal static class DemoContent
                 new("Review", "Serve images as AVIF in responsive sizes", Priority.Normal, DueInDays: 1, Assignees: [Oliver], Tags: ["Performance"]),
                 new(Done, "Set up the staging environment", Priority.Normal, Assignees: [James]),
                 new(Done, "Agree on the color palette and typography", Priority.High, Assignees: [Priya, John], Tags: ["Design"]),
+                new(Done, "Set up preview deployments", Priority.Normal, Assignees: [James], Tags: ["Performance"]),
+                new("Design review", "Hand off the hero illustration", Priority.Normal, Assignees: [Priya], Tags: ["Design"]),
+                new("Design review", "Review the pricing page copy", Priority.High, DueInDays: 2, Assignees: [Priya, John], Tags: ["Content", "Legacy"]),
+                new("Design review", "Mock up the 404 page", Priority.Low, Assignees: [James], Tags: ["Design"]),
                 new(Done, "Audit the accessibility of the current site", Priority.Normal, Assignees: [Oliver], Tags: ["Accessibility"]),
             ]),
         new(
@@ -101,7 +111,7 @@ internal static class DemoContent
             Invitations: [new(Lena, RoleName.Member)],
             AddedColumns: [new("Testing", Color.Amber)],
             ProjectTags: [new("Mobile", Color.Violet), new("Version 1.0", Color.Teal)],
-            Tags: [new("iOS", Color.Slate), new("Android", Color.Green), new("Bug", Color.Rose), new("UX", Color.Violet)],
+            Tags: [new("iOS", Color.Slate), new("Android", Color.Green), new("Bug", Color.Rose), new("UX", Color.Violet), new("Beta", Color.Amber)],
             Tasks:
             [
                 new(
@@ -113,6 +123,7 @@ internal static class DemoContent
                     Tags: ["iOS", "Android"],
                     Description: "Keep the last opened boards on the device, show them read-only without a connection, and say when they were last updated."),
                 new(ToDo, "Push notifications for new assignments", Priority.Normal, Assignees: [Priya]),
+                new(ToDo, "Widgets for the home screen", Priority.Low, Assignees: [Oliver], Tags: ["iOS", "Beta"]),
                 new(ToDo, "Screenshots and description for the app stores", Priority.Low, DueInDays: 25),
                 new(InProgress, "Sign-in screen with biometric unlock", Priority.High, DueInDays: 3, Assignees: [James], Tags: ["iOS", "UX"]),
                 new(InProgress, "Swipe to move a card to another column", Priority.Normal, Assignees: [Oliver, Priya], Tags: ["UX"]),
@@ -132,7 +143,7 @@ internal static class DemoContent
 
                         Happens on Android 15 only.
                         """),
-                new("Testing", "Pull to refresh on the board", Priority.Low, Assignees: [Priya], Tags: ["UX"]),
+                new("Testing", "Pull to refresh on the board", Priority.Low, Assignees: [Priya], Tags: ["UX", "Beta"]),
                 new(Done, "Project setup with CI builds for both platforms", Priority.Normal, Assignees: [James]),
                 new(Done, "Choose the navigation library", Priority.Low, Assignees: [Oliver]),
             ]),
@@ -144,7 +155,7 @@ internal static class DemoContent
             Owner: Priya,
             Members: [new(Oliver, RoleName.Admin), new(John, RoleName.Member), new(Lena, RoleName.Member), new(James, RoleName.Viewer)],
             Invitations: [],
-            AddedColumns: [],
+            AddedColumns: [new("Ideas", Color.Teal)],
             ProjectTags: [new("Marketing", Color.Amber), new("Q1", Color.Blue)],
             Tags: [new("Press", Color.Violet), new("Social", Color.Teal), new("Video", Color.Rose)],
             Tasks:
@@ -166,6 +177,8 @@ internal static class DemoContent
                 new(ToDo, "Schedule the social media posts", Priority.Low, Assignees: [Lena], Tags: ["Social"]),
                 new(InProgress, "Write the launch announcement", Priority.High, DueInDays: 4, Assignees: [Priya, John], Tags: ["Press", "Social"]),
                 new(InProgress, "Organize the launch webinar", Priority.Normal, DueInDays: 18, Assignees: [Oliver], Tags: ["Video"]),
+                new("Ideas", "Throw a launch party at the office", Priority.Low, Assignees: [Lena]),
+                new("Ideas", "Go on a podcast tour", Priority.Normal, Assignees: [Lena], Tags: ["Press"]),
                 new(Done, "Pick the launch date", Priority.Normal, Assignees: [Priya]),
                 new(Done, "Collect quotes from customers", Priority.Normal, Assignees: [Lena]),
             ]),
@@ -187,6 +200,27 @@ internal static class DemoContent
                 new(InProgress, "Plan the seating", Priority.Low, Assignees: [Lena]),
                 new(Done, "Sign the lease", Priority.Critical, Assignees: [Oliver]),
             ]),
+    ];
+
+    /// <summary>
+    /// What goes to the trash once the projects are filled, in this order, for the trash view
+    /// (requirements §8.8): tasks of several columns, the done column's included, and tags deleted
+    /// by Members and Admins; in the Website redesign a column whose tasks went with it, after one
+    /// of them was deleted on its own, which only users with ManageColumns see there; a tag that
+    /// a task in the trash still carries; and trash in two other projects.
+    /// </summary>
+    public static IReadOnlyList<DemoDeletion> Trash { get; } =
+    [
+        new("WEB", Priya, Task: "Migrate the old blog posts"),
+        new("WEB", Oliver, Task: "Collapse the navigation into a drawer"),
+        new("WEB", James, Task: "Set up preview deployments"),
+        new("WEB", Priya, Task: "Mock up the 404 page"),
+        new("WEB", Priya, Tag: "Legacy"),
+        new("WEB", Oliver, Tag: "Experiments"),
+        new("WEB", James, Column: "Design review"),
+        new("APP", James, Task: "Widgets for the home screen"),
+        new("APP", John, Tag: "Beta"),
+        new("LAUNCH", Oliver, Column: "Ideas"),
     ];
 
     /// <summary>Favorites, recently opened projects and a sorted column, for the home page and the board.</summary>
@@ -240,6 +274,9 @@ internal sealed record DemoPersonalSettings(
     IReadOnlyList<string> Favorites,
     IReadOnlyList<string> Opened,
     IReadOnlyList<DemoSortMode> SortModes);
+
+/// <summary>A task, tag or column of a project, by its title or name, that an account moves to the trash.</summary>
+internal sealed record DemoDeletion(string ProjectKey, DemoAccount By, string? Task = null, string? Tag = null, string? Column = null);
 
 /// <summary>A column, by its project's key and its name, and how an account sorts it.</summary>
 internal sealed record DemoSortMode(string ProjectKey, string Column, SortMode Mode);

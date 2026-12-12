@@ -24,6 +24,11 @@ export interface Removal {
    * after the page is gone.
    */
   send: (options: { keepalive: boolean }) => Promise<unknown>;
+  /**
+   * What "Undo" does besides not sending, for a change that was made at once, such as a deletion
+   * that moved something to the trash (requirements §8.8): restoring it.
+   */
+  undo?: (() => void) | undefined;
 }
 
 export interface PendingRemoval extends Removal {
@@ -76,10 +81,27 @@ export function scheduleRemoval(removal: Removal): string {
   return id;
 }
 
-/** "Undo": the removal is never sent, and the item shows again. */
+/**
+ * The "Undo" popup of a change that was made at once, such as deleting a task, which went to the
+ * trash (requirements §8.8). "Undo" calls `undo`; when the popup runs out, nothing more happens.
+ * Returns the popup's ID.
+ */
+export function offerUndo({ message, undo }: { message: string; undo: () => void }): string {
+  return scheduleRemoval({
+    message,
+    scope: 'undo',
+    item: `undo-${String(sequence + 1)}`,
+    send: () => Promise.resolve(),
+    undo,
+  });
+}
+
+/** "Undo": the removal is never sent, and the item shows again; a change already made is taken back. */
 export function undoRemoval(id: string) {
+  const removal = usePendingRemovalsStore.getState().removals.find((pending) => pending.id === id);
   stop(id);
   forget(id);
+  removal?.undo?.();
 }
 
 /**

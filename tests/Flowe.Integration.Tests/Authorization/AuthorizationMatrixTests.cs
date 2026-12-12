@@ -11,6 +11,7 @@ using Flowe.Application.Boards.GetBoard;
 using Flowe.Application.Columns.CreateColumn;
 using Flowe.Application.Columns.DeleteColumn;
 using Flowe.Application.Columns.MoveColumn;
+using Flowe.Application.Columns.RestoreColumn;
 using Flowe.Application.Columns.SetSortMode;
 using Flowe.Application.Columns.UpdateColumn;
 using Flowe.Application.Common.Actors;
@@ -56,6 +57,7 @@ using Flowe.Application.Setup.GetSystemStatus;
 using Flowe.Application.Tags.CreateTag;
 using Flowe.Application.Tags.DeleteTag;
 using Flowe.Application.Tags.ListTags;
+using Flowe.Application.Tags.RestoreTag;
 using Flowe.Application.Tags.UpdateTag;
 using Flowe.Application.Tasks.AddTaskAssignee;
 using Flowe.Application.Tasks.AddTaskTag;
@@ -65,7 +67,13 @@ using Flowe.Application.Tasks.GetTask;
 using Flowe.Application.Tasks.MoveTask;
 using Flowe.Application.Tasks.RemoveTaskAssignee;
 using Flowe.Application.Tasks.RemoveTaskTag;
+using Flowe.Application.Tasks.RestoreTask;
 using Flowe.Application.Tasks.UpdateTask;
+using Flowe.Application.Trash.EmptyTrash;
+using Flowe.Application.Trash.GetTrash;
+using Flowe.Application.Trash.PurgeColumn;
+using Flowe.Application.Trash.PurgeTag;
+using Flowe.Application.Trash.PurgeTask;
 using Flowe.Domain.Projects;
 using Flowe.Domain.Users;
 using Flowe.Integration.Tests.TestHost;
@@ -182,6 +190,20 @@ public sealed class AuthorizationMatrixTests(AuthorizationMatrixApp app) : IClas
         [typeof(ListOwnInvitations)] = _ => Get("/api/v1/me/invitations"),
         [typeof(ListActivity)] = app => Get($"/api/v1/projects/{app.ProjectKey}/activity?group=tasks"),
         [typeof(GetTaskHistory)] = async app => await Get($"/api/v1/tasks/{await NewTaskAsync(app)}/history"),
+        [typeof(GetTrash)] = app => Get($"/api/v1/projects/{app.ProjectKey}/trash"),
+        [typeof(RestoreTask)] = async app => await Send(HttpMethod.Post, $"/api/v1/tasks/{await TrashedTaskAsync(app)}/restore"),
+        [typeof(RestoreColumn)] = async app =>
+            await Send(HttpMethod.Post, $"/api/v1/projects/{app.ProjectKey}/columns/{await TrashedColumnAsync(app)}/restore"),
+        [typeof(RestoreTag)] = async app => await Send(HttpMethod.Post, $"/api/v1/projects/{app.ProjectKey}/tags/{await TrashedTagAsync(app)}/restore"),
+        [typeof(PurgeTask)] = async app => await Send(HttpMethod.Delete, $"/api/v1/tasks/{await TrashedTaskAsync(app)}/trash"),
+        [typeof(PurgeColumn)] = async app =>
+            await Send(HttpMethod.Delete, $"/api/v1/projects/{app.ProjectKey}/columns/{await TrashedColumnAsync(app)}/trash"),
+        [typeof(PurgeTag)] = async app => await Send(HttpMethod.Delete, $"/api/v1/projects/{app.ProjectKey}/tags/{await TrashedTagAsync(app)}/trash"),
+        [typeof(EmptyTrash)] = async app =>
+        {
+            await TrashedTaskAsync(app);
+            return await Send(HttpMethod.Delete, $"/api/v1/projects/{app.ProjectKey}/trash");
+        },
         [typeof(SearchInvitees)] = app => Get($"/api/v1/projects/{app.ProjectKey}/invitees?text=case"),
         [typeof(InviteMember)] = async app =>
             await Send(HttpMethod.Post, $"/api/v1/projects/{app.ProjectKey}/invitations", new { userId = await app.NewUserAsync() }),
@@ -357,6 +379,28 @@ public sealed class AuthorizationMatrixTests(AuthorizationMatrixApp app) : IClas
 
     private static async Task<string> NewTaskAsync(AuthorizationMatrixApp app) =>
         (await app.Owner.CreateTaskAsync(app.ProjectKey, app.Columns.First, $"Task {Next()}")).GetProperty("key").GetString()!;
+
+    /// <summary>A task of the case project in the trash, whose column is on the board.</summary>
+    private static async Task<string> TrashedTaskAsync(AuthorizationMatrixApp app)
+    {
+        var task = await NewTaskAsync(app);
+        (await app.Owner.DeleteTaskAsync(task)).EnsureSuccessStatusCode();
+        return task;
+    }
+
+    private static async Task<Guid> TrashedColumnAsync(AuthorizationMatrixApp app)
+    {
+        var column = await NewColumnAsync(app);
+        (await app.Owner.DeleteColumnAsync(app.ProjectKey, column)).EnsureSuccessStatusCode();
+        return column;
+    }
+
+    private static async Task<Guid> TrashedTagAsync(AuthorizationMatrixApp app)
+    {
+        var tag = await NewTagAsync(app);
+        (await app.Owner.DeleteTagAsync(app.ProjectKey, tag)).EnsureSuccessStatusCode();
+        return tag;
+    }
 
     /// <summary>
     /// A request to send. <c>AllowedStatus</c> is the answer when the rules allow it, if that isn't

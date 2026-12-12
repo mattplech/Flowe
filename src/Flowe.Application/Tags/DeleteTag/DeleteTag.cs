@@ -6,8 +6,8 @@ using Flowe.Application.Common.Results;
 namespace Flowe.Application.Tags.DeleteTag;
 
 /// <summary>
-/// Deletes a tag, which removes it from every task. Until the trash exists, deleting is permanent
-/// and available in the browser only (requirements §8.11).
+/// Moves a tag to the project's trash, which hides it from every task until it is restored
+/// (requirements §8.6, §8.8).
 /// </summary>
 /// <param name="ProjectKeyOrId">The project, by key or internal ID.</param>
 /// <param name="TagId">The tag to delete.</param>

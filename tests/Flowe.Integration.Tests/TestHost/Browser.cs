@@ -283,6 +283,31 @@ public sealed class Browser : IDisposable
     public Task<HttpResponseMessage> DeleteTagAsync(string project, Guid tagId) =>
         Http.DeleteAsync($"/api/v1/projects/{project}/tags/{tagId}", TestContext.Current.CancellationToken);
 
+    public Task<HttpResponseMessage> GetTrashAsync(string project) =>
+        Http.GetAsync($"/api/v1/projects/{project}/trash", TestContext.Current.CancellationToken);
+
+    /// <summary>Restores a task to its own column, or to another column on the board.</summary>
+    public Task<HttpResponseMessage> RestoreTaskAsync(string task, Guid? columnId = null) =>
+        Http.PostAsJsonAsync($"/api/v1/tasks/{task}/restore", new { columnId }, TestContext.Current.CancellationToken);
+
+    public Task<HttpResponseMessage> RestoreColumnAsync(string project, Guid columnId) =>
+        Http.PostAsync($"/api/v1/projects/{project}/columns/{columnId}/restore", null, TestContext.Current.CancellationToken);
+
+    public Task<HttpResponseMessage> RestoreTagAsync(string project, Guid tagId) =>
+        Http.PostAsync($"/api/v1/projects/{project}/tags/{tagId}/restore", null, TestContext.Current.CancellationToken);
+
+    public Task<HttpResponseMessage> PurgeTaskAsync(string task) =>
+        Http.DeleteAsync($"/api/v1/tasks/{task}/trash", TestContext.Current.CancellationToken);
+
+    public Task<HttpResponseMessage> PurgeColumnAsync(string project, Guid columnId) =>
+        Http.DeleteAsync($"/api/v1/projects/{project}/columns/{columnId}/trash", TestContext.Current.CancellationToken);
+
+    public Task<HttpResponseMessage> PurgeTagAsync(string project, Guid tagId) =>
+        Http.DeleteAsync($"/api/v1/projects/{project}/tags/{tagId}/trash", TestContext.Current.CancellationToken);
+
+    public Task<HttpResponseMessage> EmptyTrashAsync(string project) =>
+        Http.DeleteAsync($"/api/v1/projects/{project}/trash", TestContext.Current.CancellationToken);
+
     public Task<HttpResponseMessage> AddTaskTagAsync(string task, Guid tagId) =>
         Http.PutAsync($"/api/v1/tasks/{task}/tags/{tagId}", null, TestContext.Current.CancellationToken);
 

@@ -27,8 +27,25 @@ public sealed record TaskMoved(
     Guid ToColumnId,
     string ToColumnName) : IDomainEvent;
 
-/// <summary>A task was deleted for good, which the trash will turn into moving it there (requirements §8.11).</summary>
+/// <summary>A task was moved to the trash on its own (requirements §8.8).</summary>
 public sealed record TaskDeleted(Guid ProjectId, Guid TaskId, string Key, string Title) : IDomainEvent;
+
+/// <summary>
+/// A task came back from the trash, to the column it belongs to or to another one (requirements
+/// §8.8); the column names are those at the time.
+/// </summary>
+public sealed record TaskRestored(
+    Guid ProjectId,
+    Guid TaskId,
+    string Key,
+    string Title,
+    Guid FromColumnId,
+    string FromColumnName,
+    Guid ToColumnId,
+    string ToColumnName) : IDomainEvent;
+
+/// <summary>A task was deleted permanently from the trash, by a user or by the 30-day purge (requirements §8.8).</summary>
+public sealed record TaskPurged(Guid ProjectId, Guid TaskId, string Key, string Title) : IDomainEvent;
 
 /// <summary>A member was assigned to a task (requirements §8.3).</summary>
 public sealed record TaskAssigneeAdded(Guid ProjectId, Guid TaskId, string Key, string Title, Guid UserId) : IDomainEvent;

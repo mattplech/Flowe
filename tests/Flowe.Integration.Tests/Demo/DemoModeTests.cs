@@ -110,6 +110,32 @@ public sealed class DemoModeTests(DemoFloweApp app) : IClassFixture<DemoFloweApp
     }
 
     [Fact]
+    public async Task The_trash_holds_what_the_demo_users_deleted_as_each_may_see_it()
+    {
+        using var john = await SignedInAsync(DemoAccounts.John);
+        using var priya = await SignedInAsync(DemoAccounts.Priya);
+
+        var owners = await john.Http.GetFromJsonAsync<JsonElement>("/api/v1/projects/WEB/trash", Cancellation);
+        var members = await priya.Http.GetFromJsonAsync<JsonElement>("/api/v1/projects/WEB/trash", Cancellation);
+
+        owners.GetProperty("columns").EnumerateArray().Select(column => column.GetProperty("name").GetString())
+            .ShouldBe(["To Do", "In Progress", "Design review", "Done"]);
+        var designReview = owners.GetProperty("columns")[2].GetProperty("tasks").EnumerateArray().ToList();
+        designReview.Count.ShouldBe(3);
+        designReview.Count(task => !task.GetProperty("deletedWithColumn").GetBoolean()).ShouldBe(1);
+        owners.GetProperty("tags").EnumerateArray().Select(tag => tag.GetProperty("name").GetString()).ShouldBe(["Legacy", "Experiments"]);
+        members.GetProperty("columns").EnumerateArray().Select(column => column.GetProperty("name").GetString())
+            .ShouldBe(["To Do", "In Progress", "Done"]);
+
+        // The other projects have trash too: a task and a tag, and a column with its tasks.
+        var app = await john.Http.GetFromJsonAsync<JsonElement>("/api/v1/projects/APP/trash", Cancellation);
+        app.GetProperty("columns").GetArrayLength().ShouldBe(1);
+        app.GetProperty("tags").EnumerateArray().Select(tag => tag.GetProperty("name").GetString()).ShouldBe(["Beta"]);
+        var launch = await priya.Http.GetFromJsonAsync<JsonElement>("/api/v1/projects/LAUNCH/trash", Cancellation);
+        launch.GetProperty("columns").EnumerateArray().Single().GetProperty("tasks").GetArrayLength().ShouldBe(2);
+    }
+
+    [Fact]
     public async Task The_sample_data_is_the_demo_users_own_work_in_the_activity_log()
     {
         var actors = await app.QueryAsAppAsync(db => db.Database

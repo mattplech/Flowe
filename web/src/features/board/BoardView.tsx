@@ -31,6 +31,7 @@ import {
   ProjectIcon,
   SortIcon,
   StarIcon,
+  TrashIcon,
   useMediaQuery,
   VisuallyHidden,
   type ConflictChange,
@@ -63,7 +64,13 @@ import { useDoneColumnCollapsed } from './useDoneColumnCollapsed';
  * with Reload and Overwrite (requirements §9.1).
  */
 export type BoardNotice =
-  | { message: string; onReload?: (() => void) | undefined; conflict?: undefined }
+  | {
+      message: string;
+      onReload?: (() => void) | undefined;
+      /** Another way out, such as restoring the column in the trash whose name was asked for (§8.2). */
+      action?: { label: string; onPress: () => void } | undefined;
+      conflict?: undefined;
+    }
   | { conflict: BoardConflict };
 
 /** An edit someone else's change got in the way of, as the conflict notice shows it. */
@@ -88,6 +95,8 @@ export interface BoardViewProps {
   onOpenSettings?: (() => void) | undefined;
   /** "Activity" in the options menu, for users who may read the activity log (requirements §10.1). */
   onOpenActivity?: (() => void) | undefined;
+  /** Opens the trash view, for users who see anything there (requirements §8.1, §8.8). */
+  onOpenTrash?: (() => void) | undefined;
   /**
    * The star beside the project's name (requirements §13.8). Without it there is no star: favorites
    * are a member's, so someone who views the project without being a member has none.
@@ -99,7 +108,10 @@ export interface BoardViewProps {
   onDismissNotice?: () => void;
   onAddColumn: () => void;
   isAddingColumn?: boolean;
-  /** Called once the user has confirmed the deletion. */
+  /**
+   * Moves a column to the trash: at once when it is empty, after the user has confirmed it when it
+   * holds tasks (requirements §8.11).
+   */
   onDeleteColumn: (column: BoardColumn) => void;
   columnActions: Omit<ColumnActions, 'onDelete'>;
   /** A column to scroll into view, such as one just added. */
@@ -141,6 +153,7 @@ export function BoardView({
   onOpenDetails,
   onOpenSettings,
   onOpenActivity,
+  onOpenTrash,
   onFavoriteChange,
   onSortModeChange,
   notice,
@@ -242,7 +255,16 @@ export function BoardView({
   const done = board.columns.find((column) => column.isDone);
   const last = open.at(-1);
   const settle = useBackFromDone(scrollerRef, last?.id);
-  const actions: ColumnActions = { ...columnActions, onDelete: setDeleting };
+  const actions: ColumnActions = {
+    ...columnActions,
+    onDelete: (column) => {
+      if (column.taskCount === 0) {
+        onDeleteColumn(column);
+      } else {
+        setDeleting(column);
+      }
+    },
+  };
 
   useEffect(() => {
     if (revealColumnId !== undefined) {
@@ -296,6 +318,7 @@ export function BoardView({
               onOpenDetails={onOpenDetails}
               onOpenSettings={onOpenSettings}
               onOpenActivity={onOpenActivity}
+              onOpenTrash={onOpenTrash}
               onFavoriteChange={onFavoriteChange}
             />
             {notice?.conflict !== undefined ? (
@@ -307,6 +330,11 @@ export function BoardView({
                 <div className={styles.notice}>
                   <Alert className={styles.noticeRow}>
                     <span className={styles.noticeText}>{notice.message}</span>
+                    {notice.action !== undefined && (
+                      <Button variant="secondary" onPress={notice.action.onPress}>
+                        {notice.action.label}
+                      </Button>
+                    )}
                     {notice.onReload !== undefined && (
                       <Button variant="secondary" onPress={notice.onReload}>
                         Reload
@@ -427,8 +455,8 @@ export function BoardView({
               }
             >
               <p className={styles.dialogText}>
-                “<bdi>{deleting?.name}</bdi>” and its {count(deleting?.taskCount ?? 0, 'task')} will
-                be deleted for good. This can’t be undone.
+                “<bdi>{deleting?.name}</bdi>” and its {count(deleting?.taskCount ?? 0, 'task')} go
+                to the trash, where they can be restored for 30 days.
               </p>
             </Dialog>
             {sortNoticeColumn !== undefined && (
@@ -463,6 +491,7 @@ function BoardHeader({
   onOpenDetails,
   onOpenSettings,
   onOpenActivity,
+  onOpenTrash,
   onFavoriteChange,
 }: {
   board: Board;
@@ -472,6 +501,7 @@ function BoardHeader({
   onOpenDetails?: (() => void) | undefined;
   onOpenSettings?: (() => void) | undefined;
   onOpenActivity?: (() => void) | undefined;
+  onOpenTrash?: (() => void) | undefined;
   onFavoriteChange?: ((favorite: boolean) => void) | undefined;
 }) {
   const { project } = board;
@@ -511,29 +541,39 @@ function BoardHeader({
         {count(project.taskCount, 'task')} · {count(project.memberCount, 'member')} · Updated{' '}
         {timeAgo(project.lastChangedAt, now)}
       </p>
-      {onOpenMembers !== undefined && (
+      {(onOpenMembers !== undefined || onOpenTrash !== undefined) && (
         <div className={styles.team}>
           {/* Named by its text rather than aria-label, which would leave out the initials it shows. */}
-          <AriaButton
-            className={clsx(styles.membersButton)}
-            onPress={() => {
-              onOpenMembers(false);
-            }}
-          >
-            <AvatarStack users={board.members} max={5} size="large" />
-            <VisuallyHidden>{`Members: ${count(board.members.length, 'member')}`}</VisuallyHidden>
-          </AriaButton>
-          {canInvite && (
-            <Button
-              variant="secondary"
+          {onOpenMembers !== undefined && (
+            <AriaButton
+              className={clsx(styles.membersButton)}
               onPress={() => {
-                onOpenMembers(true);
+                onOpenMembers(false);
               }}
             >
-              <InviteIcon size={16} aria-hidden />
-              Invite
-            </Button>
+              <AvatarStack users={board.members} max={5} size="large" />
+              <VisuallyHidden>{`Members: ${count(board.members.length, 'member')}`}</VisuallyHidden>
+            </AriaButton>
           )}
+          <span className={styles.teamButtons}>
+            {canInvite && onOpenMembers !== undefined && (
+              <Button
+                variant="secondary"
+                onPress={() => {
+                  onOpenMembers(true);
+                }}
+              >
+                <InviteIcon size={16} aria-hidden />
+                Invite
+              </Button>
+            )}
+            {onOpenTrash !== undefined && (
+              <Button variant="secondary" onPress={onOpenTrash}>
+                <TrashIcon size={16} aria-hidden />
+                Trash
+              </Button>
+            )}
+          </span>
         </div>
       )}
       <div className={styles.options}>
@@ -662,16 +702,18 @@ function CollapsedDoneColumn({ column, onExpand }: { column: BoardColumn; onExpa
 }
 
 /** Phones: one tab per column, the done column's last and green; a tab scrolls to its column. */
-function ColumnTabs({
+export function ColumnTabs<
+  T extends Pick<BoardColumn, 'id' | 'name' | 'color' | 'isDone' | 'taskCount'>,
+>({
   columns,
   inView,
   onSelect,
   onAddColumn,
   isAddingColumn = false,
 }: {
-  columns: readonly BoardColumn[];
+  columns: readonly T[];
   inView: string | undefined;
-  onSelect: (column: BoardColumn) => void;
+  onSelect: (column: T) => void;
   /** With ManageColumns: "Add column" at the end of the tabs, before the done column's (§8.2). */
   onAddColumn?: () => void;
   isAddingColumn?: boolean;
@@ -728,7 +770,7 @@ function byColumn(tasks: readonly BoardTask[]): Map<string, BoardTask[]> {
   return columns;
 }
 
-function columnElementId(columnId: string): string {
+export function columnElementId(columnId: string): string {
   return `column-${columnId}`;
 }
 
@@ -736,9 +778,9 @@ function columnElementId(columnId: string): string {
  * The column whose centre is nearest the scroller's, which on phones is the one on screen. It is
  * measured on screen: offsets would be relative to the group that holds the last column.
  */
-function columnInView(
+export function columnInView(
   scroller: HTMLElement | null,
-  columns: readonly BoardColumn[],
+  columns: readonly { id: string }[],
 ): string | undefined {
   if (scroller === null) {
     return undefined;

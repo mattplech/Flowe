@@ -163,6 +163,12 @@
   outline-offset: 1px;
 }
 
+.teamButtons {
+  display: flex;
+  gap: var(--space-3);
+  align-items: center;
+}
+
 .options {
   grid-area: options;
   align-self: center;

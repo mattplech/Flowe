@@ -6,6 +6,7 @@ using Flowe.Application.Common.Contracts;
 using Flowe.Application.Common.Persistence;
 using Flowe.Application.Common.Requests;
 using Flowe.Application.Common.Results;
+using Flowe.Application.Trash;
 using Flowe.Domain.Columns;
 using Flowe.Domain.Common;
 using Flowe.Domain.Projects;
@@ -40,7 +41,10 @@ internal sealed class UpdateColumnHandler(
         var name = changes.Name is null ? null : ColumnName.Create(changes.Name);
         if (name is not null && projectColumns.CheckName(name, column.Id) is { } nameError)
         {
-            return Errors.FromDomain(nameError);
+            // The column in the trash comes with the refusal, so the user can restore it instead.
+            return projectColumns.FindInTrash(name) is { } trashed
+                ? Errors.ColumnNameInTrash with { Current = new ItemInTrash(trashed.Id, trashed.Name.Value) }
+                : Errors.FromDomain(nameError);
         }
 
         if (column.Update(name, changes.Color?.ToDomain(), changes.Version).Error is { } error)

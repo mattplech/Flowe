@@ -143,7 +143,19 @@ export function createTag(projectKey: string, tag: NewTag) {
   );
 }
 
-/** Deletes a task for good, until the trash exists (requirements §8.11). */
+/**
+ * Takes a tag out of the trash with its places on tasks, as the tag picker offers instead of
+ * creating one with its name (requirements §8.6).
+ */
+export function restoreTag(projectKey: string, tagId: string) {
+  return unwrap(
+    api.POST('/api/v1/projects/{project}/tags/{tagId}/restore', {
+      params: { path: { project: projectKey, tagId } },
+    }),
+  );
+}
+
+/** Moves a task to the trash; the board's "Undo" popup restores it (requirements §8.8). */
 export function useDeleteTask() {
   const queryClient = useQueryClient();
   return useMutation({

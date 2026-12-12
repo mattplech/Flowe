@@ -363,22 +363,55 @@ describe('the board', () => {
     );
   });
 
-  it('deletes a column only once confirmed', async () => {
-    const { onDeleteColumn } = renderBoard();
+  it('moves an empty column to the trash at once and asks first for one with tasks', async () => {
+    const board = sampleBoard();
+    board.columns = board.columns.map((candidate) =>
+      candidate.id === '1' ? { ...candidate, taskCount: 2 } : candidate,
+    );
+    const { onDeleteColumn } = renderBoard({ board });
 
     await userEvent.click(
       within(await openMenu('In Progress')).getByRole('menuitem', { name: 'Delete column' }),
     );
-    const dialog = screen.getByRole('dialog', { name: 'Delete column?' });
-    await userEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
-    expect(onDeleteColumn).not.toHaveBeenCalled();
+    expect(onDeleteColumn).toHaveBeenCalledWith(expect.objectContaining({ id: '2' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
 
     await userEvent.click(
-      within(await openMenu('In Progress')).getByRole('menuitem', { name: 'Delete column' }),
+      within(await openMenu('To Do')).getByRole('menuitem', { name: 'Delete column' }),
+    );
+    const dialog = screen.getByRole('dialog', { name: 'Delete column?' });
+    expect(dialog.textContent).toContain('2 tasks go to the trash');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+    expect(onDeleteColumn).toHaveBeenCalledTimes(1);
+
+    await userEvent.click(
+      within(await openMenu('To Do')).getByRole('menuitem', { name: 'Delete column' }),
     );
     await userEvent.click(screen.getByRole('button', { name: 'Delete column' }));
 
-    expect(onDeleteColumn).toHaveBeenCalledWith(expect.objectContaining({ id: '2' }));
+    expect(onDeleteColumn).toHaveBeenLastCalledWith(expect.objectContaining({ id: '1' }));
+  });
+
+  it('opens the trash from the header’s Trash button', async () => {
+    const onOpenTrash = vi.fn();
+    renderBoard({ onOpenTrash });
+
+    await userEvent.click(screen.getByRole('button', { name: 'Trash' }));
+    expect(onOpenTrash).toHaveBeenCalledOnce();
+  });
+
+  it('offers the notice’s own action, such as restoring a column in the trash', async () => {
+    const onPress = vi.fn();
+    renderBoard({
+      notice: {
+        message: 'A column named “Review” is in the trash.',
+        action: { label: 'Restore it', onPress },
+      },
+    });
+
+    await userEvent.click(screen.getByRole('button', { name: 'Restore it' }));
+
+    expect(onPress).toHaveBeenCalledOnce();
   });
 
   it('collapses the done column and remembers it', async () => {

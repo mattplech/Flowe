@@ -4,6 +4,7 @@ using Flowe.Domain.Columns;
 using Flowe.Domain.Common;
 using Flowe.Domain.Ordering;
 using Flowe.Domain.Projects;
+using Flowe.Domain.Users;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
@@ -36,6 +37,10 @@ internal sealed class ColumnConfiguration : IEntityTypeConfiguration<Column>
             .UseCollation("C");
 
         builder.HasOne<Project>().WithMany().HasForeignKey(column => column.ProjectId).OnDelete(DeleteBehavior.Cascade);
+        builder.HasOne<User>().WithMany().HasForeignKey(column => column.DeletedBy).OnDelete(DeleteBehavior.Restrict);
+
+        // The hourly purge finds what went to the trash long enough ago (architecture: Background jobs).
+        builder.HasIndex(column => column.DeletedAt).HasFilter("deleted_at IS NOT NULL");
         builder.HasIndex(column => new { column.ProjectId, column.OrderKey }).IsUnique();
         builder.HasIndex(nameof(Column.ProjectId), NameKey).IsUnique();
 

@@ -61,12 +61,22 @@ npm run build
 
 ### End-to-end tests
 
-The Playwright tests run against the app as Compose builds it from source. Every browser signs in from the same address, so the per-IP limit on signing in is raised for them, and every browser creates invite links as the same Super Admin, so the hourly limit on creating them is raised too.
+The Playwright tests run against the app as Compose builds it from source. Every browser signs in from the same address and works as the same Super Admin, six browsers at once, so every rate limit of `.env.example` is raised for them.
 
 Linux:
 
 ```sh
-export FLOWE_RATE_LIMIT_ANONYMOUS_PER_MINUTE=1000 FLOWE_RATE_LIMIT_CREDENTIAL_CREATIONS_PER_HOUR=1000 FLOWE_LOG_FORMAT=json
+export FLOWE_RATE_LIMIT_ANONYMOUS_PER_MINUTE=1000
+export FLOWE_RATE_LIMIT_WRITES_BURST=1000
+export FLOWE_RATE_LIMIT_WRITES_PER_SECOND=1000
+export FLOWE_RATE_LIMIT_BOARD_LOADS_PER_MINUTE=1000
+export FLOWE_RATE_LIMIT_PROJECT_KEY_CHECKS_PER_MINUTE=1000
+export FLOWE_RATE_LIMIT_PROJECT_KEY_CHECKS_PER_DAY=10000
+export FLOWE_RATE_LIMIT_CREDENTIAL_CREATIONS_PER_HOUR=1000
+export FLOWE_RATE_LIMIT_UPLOADS_PER_MINUTE=1000
+export FLOWE_RATE_LIMIT_SEARCHES_PER_MINUTE=1000
+export FLOWE_RATE_LIMIT_LOG_QUERIES_PER_MINUTE=1000
+export FLOWE_LOG_FORMAT=json
 docker compose up --detach --build --wait
 cd web
 npx playwright install    # once, to download the browsers
@@ -78,7 +88,17 @@ docker compose down --volumes
 Windows:
 
 ```bat
-set "FLOWE_RATE_LIMIT_ANONYMOUS_PER_MINUTE=1000" && set "FLOWE_RATE_LIMIT_CREDENTIAL_CREATIONS_PER_HOUR=1000" && set "FLOWE_LOG_FORMAT=json"
+set "FLOWE_RATE_LIMIT_ANONYMOUS_PER_MINUTE=1000"
+set "FLOWE_RATE_LIMIT_WRITES_BURST=1000"
+set "FLOWE_RATE_LIMIT_WRITES_PER_SECOND=1000"
+set "FLOWE_RATE_LIMIT_BOARD_LOADS_PER_MINUTE=1000"
+set "FLOWE_RATE_LIMIT_PROJECT_KEY_CHECKS_PER_MINUTE=1000"
+set "FLOWE_RATE_LIMIT_PROJECT_KEY_CHECKS_PER_DAY=10000"
+set "FLOWE_RATE_LIMIT_CREDENTIAL_CREATIONS_PER_HOUR=1000"
+set "FLOWE_RATE_LIMIT_UPLOADS_PER_MINUTE=1000"
+set "FLOWE_RATE_LIMIT_SEARCHES_PER_MINUTE=1000"
+set "FLOWE_RATE_LIMIT_LOG_QUERIES_PER_MINUTE=1000"
+set "FLOWE_LOG_FORMAT=json"
 docker compose up --detach --build --wait
 cd web
 npx playwright install

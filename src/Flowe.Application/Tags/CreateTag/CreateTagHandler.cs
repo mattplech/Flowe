@@ -26,14 +26,20 @@ internal sealed class CreateTagHandler(
         var catalog = await tags.LoadForChangeAsync(projectId, lockedTagId: null, cancellationToken)
             ?? throw new InvalidOperationException("Without a tag to lock, the project's tags always load.");
 
+        // A tag in the trash with the name comes back instead, with the new color (requirements §8.6).
         var now = timeProvider.GetUtcNow();
-        var added = catalog.Add(Guid.CreateVersion7(now), TagName.Create(command.Tag.Name), command.Tag.Color.ToDomain(), now);
+        var id = Guid.CreateVersion7(now);
+        var added = catalog.Add(id, TagName.Create(command.Tag.Name), command.Tag.Color.ToDomain(), now);
         if (added.Error is { } error)
         {
             return Errors.FromDomain(error);
         }
 
-        tags.Add(added.Value!);
+        if (added.Value!.Id == id)
+        {
+            tags.Add(added.Value);
+        }
+
         await unitOfWork.CommitAsync(cancellationToken);
         return await TagResults.ReadAsync(tagReader, projectId, added.Value!.Id, cancellationToken);
     }

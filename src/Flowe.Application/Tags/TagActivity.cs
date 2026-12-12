@@ -11,7 +11,9 @@ internal sealed class TagActivity(ActivityRecorder recorder)
     : IInTransactionEventHandler<TagCreated>,
         IInTransactionEventHandler<TagRenamed>,
         IInTransactionEventHandler<TagRecolored>,
-        IInTransactionEventHandler<TagDeleted>
+        IInTransactionEventHandler<TagDeleted>,
+        IInTransactionEventHandler<TagRestored>,
+        IInTransactionEventHandler<TagPurged>
 {
     public Task HandleAsync(TagCreated domainEvent, CancellationToken cancellationToken) =>
         Record(domainEvent.ProjectId, ActivityActions.TagCreated, domainEvent.TagId, domainEvent.Name);
@@ -34,6 +36,12 @@ internal sealed class TagActivity(ActivityRecorder recorder)
 
     public Task HandleAsync(TagDeleted domainEvent, CancellationToken cancellationToken) =>
         Record(domainEvent.ProjectId, ActivityActions.TagDeleted, domainEvent.TagId, domainEvent.Name);
+
+    public Task HandleAsync(TagRestored domainEvent, CancellationToken cancellationToken) =>
+        Record(domainEvent.ProjectId, ActivityActions.TagRestored, domainEvent.TagId, domainEvent.Name);
+
+    public Task HandleAsync(TagPurged domainEvent, CancellationToken cancellationToken) =>
+        Record(domainEvent.ProjectId, ActivityActions.TagPurged, domainEvent.TagId, domainEvent.Name);
 
     private Task Record(Guid projectId, string action, Guid tagId, string label, FieldChange? change = null)
     {

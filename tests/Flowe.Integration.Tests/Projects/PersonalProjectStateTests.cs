@@ -125,17 +125,20 @@ public sealed class PersonalProjectStateTests(FloweApp app) : IClassFixture<Flow
     }
 
     [Fact]
-    public async Task Deleting_a_column_removes_its_sort_modes()
+    public async Task A_column_keeps_its_sort_modes_in_the_trash_and_loses_them_when_deleted_permanently()
     {
         var (owner, key, _) = await ProjectAsync();
         var column = (await owner.AddColumnAsync(key)).GetProperty("id").GetGuid();
         (await owner.SetSortModeAsync(key, column, "newestFirst")).EnsureSuccessStatusCode();
+        var count = () => app.QueryAsAppAsync(db => db.Database
+            .SqlQuery<int>($"SELECT count(*)::int AS \"Value\" FROM column_sort_modes WHERE column_id = {column}")
+            .SingleAsync(Cancellation));
 
         (await owner.DeleteColumnAsync(key, column)).EnsureSuccessStatusCode();
+        (await count()).ShouldBe(1);
 
-        (await app.QueryAsAppAsync(db => db.Database
-            .SqlQuery<int>($"SELECT count(*)::int AS \"Value\" FROM column_sort_modes WHERE column_id = {column}")
-            .SingleAsync(Cancellation))).ShouldBe(0);
+        (await owner.PurgeColumnAsync(key, column)).EnsureSuccessStatusCode();
+        (await count()).ShouldBe(0);
     }
 
     private static async Task<JsonElement> SummaryAsync(Browser browser, string key)

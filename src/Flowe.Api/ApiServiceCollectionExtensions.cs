@@ -18,6 +18,7 @@ using Flowe.Api.V1.Registration;
 using Flowe.Api.V1.Setup;
 using Flowe.Api.V1.Tags;
 using Flowe.Api.V1.Tasks;
+using Flowe.Api.V1.Trash;
 using Flowe.Application.Common.Actors;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Builder;
@@ -123,6 +124,7 @@ public static class ApiServiceCollectionExtensions
         version1.MapBoardEndpoints();
         version1.MapColumnEndpoints();
         version1.MapTagEndpoints();
+        version1.MapTrashEndpoints();
         version1.MapTaskEndpoints();
         version1.MapMemberEndpoints();
         version1.MapActivityEndpoints();

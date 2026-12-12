@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { Suspense } from 'react';
 import { describe, expect, it, vi } from 'vitest';
-import { flushPendingRemovals, usePendingRemovalsStore } from '../../shared/lib';
+import { flushPendingRemovals, undoRemoval, usePendingRemovalsStore } from '../../shared/lib';
 import { conflict, handlers, problem, server } from '../../shared/testing/server';
 import { ReauthenticationProvider } from '../auth';
 import type { PermissionCode, ProjectDetails } from './api';
@@ -360,11 +360,12 @@ describe('Project details', () => {
     expect(await screen.findByRole('button', { name: 'New task tag' })).toBeDefined();
   });
 
-  it('creates a task tag, and asks before deleting one for good', async () => {
+  it('creates a task tag, and moves one to the trash with an Undo popup that restores it', async () => {
     serve(details(['view', 'manageProject', 'manageTags']));
     let tags = [{ id: 'tag-copy', name: 'Copy', color: 'violet', version: 1, revision: 1 }];
     let createdWith: unknown;
     let deleted = false;
+    let restored = false;
     server.use(
       http.get('*/api/v1/projects/WEB/tags', () => HttpResponse.json(tags)),
       http.post('*/api/v1/projects/WEB/tags', async ({ request }) => {
@@ -384,6 +385,12 @@ describe('Project details', () => {
         tags = tags.filter((tag) => tag.id !== 'tag-copy');
         return new HttpResponse(null, { status: 204 });
       }),
+      http.post('*/api/v1/projects/WEB/tags/tag-copy/restore', () => {
+        restored = true;
+        const copy = { id: 'tag-copy', name: 'Copy', color: 'violet', version: 1, revision: 3 };
+        tags = [copy, ...tags];
+        return HttpResponse.json(copy);
+      }),
     );
     const { user, onTaskTagsChanged } = openSettings();
 
@@ -398,12 +405,17 @@ describe('Project details', () => {
     expect(onTaskTagsChanged).toHaveBeenCalled();
 
     await user.click(screen.getByRole('button', { name: 'Delete Copy' }));
-    const confirm = await screen.findByRole('dialog', { name: 'Delete the tag “Copy”?' });
-    expect(deleted).toBe(false);
-    await user.click(within(confirm).getByRole('button', { name: 'Delete tag' }));
 
     await waitFor(() => {
       expect(deleted).toBe(true);
+    });
+    const [popup] = usePendingRemovalsStore.getState().removals;
+    expect(popup?.message).toBe('“Copy” moved to the trash');
+    act(() => {
+      undoRemoval(popup?.id ?? '');
+    });
+    await waitFor(() => {
+      expect(restored).toBe(true);
     });
   });
 

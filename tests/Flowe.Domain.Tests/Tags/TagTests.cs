@@ -84,13 +84,57 @@ public sealed class TagTests
     }
 
     [Fact]
-    public void Deleting_a_tag_is_recorded_with_its_name()
+    public void Deleting_a_tag_moves_it_to_the_trash_and_restoring_brings_it_back()
+    {
+        var tag = NewTag("Design", PaletteColor.Rose);
+        var deleter = Guid.NewGuid();
+
+        tag.MoveToTrash(deleter, TestData.Now);
+        (tag.IsInTrash, tag.DeletedBy).ShouldBe((true, (Guid?)deleter));
+        tag.PullEvents().ShouldHaveSingleItem().ShouldBe(new TagDeleted(ProjectId, tag.Id, "Design"));
+
+        tag.Restore();
+        tag.Restore();
+        (tag.IsInTrash, tag.DeletedAt, tag.Revision).ShouldBe((false, (DateTimeOffset?)null, 3L));
+        tag.PullEvents().ShouldHaveSingleItem().ShouldBe(new TagRestored(ProjectId, tag.Id, "Design"));
+    }
+
+    [Fact]
+    public void Creating_a_tag_with_the_name_of_one_in_the_trash_restores_it_with_the_new_settings()
+    {
+        var catalog = new TagCatalog(ProjectId, []);
+        var design = catalog.Add(Guid.NewGuid(), TagName.Create("Design"), PaletteColor.Rose, TestData.Now).Value!;
+        design.MoveToTrash(Guid.NewGuid(), TestData.Now);
+        design.PullEvents();
+
+        var added = catalog.Add(Guid.NewGuid(), TagName.Create("DESIGN"), PaletteColor.Teal, TestData.Now).Value!;
+
+        added.ShouldBeSameAs(design);
+        (added.IsInTrash, added.Name.Value, added.Color).ShouldBe((false, "DESIGN", PaletteColor.Teal));
+        catalog.All.Count.ShouldBe(1);
+        added.PullEvents().Select(domainEvent => domainEvent.GetType()).ShouldBe([typeof(TagRestored), typeof(TagRenamed), typeof(TagRecolored)]);
+    }
+
+    [Fact]
+    public void Renaming_to_the_name_of_a_tag_in_the_trash_is_refused_with_its_own_error()
+    {
+        var catalog = new TagCatalog(ProjectId, []);
+        catalog.Add(Guid.NewGuid(), TagName.Create("Design"), PaletteColor.Rose, TestData.Now).Value!.MoveToTrash(Guid.NewGuid(), TestData.Now);
+        var other = catalog.Add(Guid.NewGuid(), TagName.Create("Copy"), PaletteColor.Amber, TestData.Now).Value!;
+
+        catalog.CheckName(TagName.Create("design"), other.Id).ShouldBe(TagCatalog.NameInTrash);
+        catalog.Find(catalog.All[0].Id).ShouldBeNull();
+        catalog.FindInTrash(catalog.All[0].Id).ShouldBe(catalog.All[0]);
+    }
+
+    [Fact]
+    public void Deleting_a_tag_permanently_is_recorded_with_its_name()
     {
         var tag = NewTag("Design", PaletteColor.Rose);
 
-        tag.Delete();
+        tag.Purge();
 
-        tag.PullEvents().ShouldHaveSingleItem().ShouldBe(new TagDeleted(ProjectId, tag.Id, "Design"));
+        tag.PullEvents().ShouldHaveSingleItem().ShouldBe(new TagPurged(ProjectId, tag.Id, "Design"));
     }
 
     private static Tag NewTag(string name, PaletteColor color)

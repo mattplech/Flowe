@@ -63,6 +63,8 @@ test('the activity log lists the changes, filters them and opens their tasks', a
   const isPhone = await filtersButton.isVisible();
   if (isPhone) {
     await filtersButton.click();
+    // The sheet must have settled before its select takes a press (React Aria on touch devices).
+    await dialogsSettled(page);
     await page
       .getByRole('dialog', { name: 'Filters' })
       .getByRole('button', { name: /Action/ })

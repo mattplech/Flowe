@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+using Flowe.Application.Common.Actors;
 using Flowe.Application.Common.Authorization;
 using Flowe.Application.Common.Persistence;
 using Flowe.Application.Common.Requests;
@@ -10,12 +11,14 @@ namespace Flowe.Application.Tags.DeleteTag;
 
 internal sealed class DeleteTagHandler(
     ProjectAccessContext projectAccess,
+    IActorContext actorContext,
     ITagRepository tags,
-    IUnitOfWork unitOfWork) : ICommandHandler<DeleteTag, Unit>, IHasPolicy
+    IUnitOfWork unitOfWork,
+    TimeProvider timeProvider) : ICommandHandler<DeleteTag, Unit>, IHasPolicy
 {
-    /// <summary>Destructive until the trash makes deleting reversible (architecture: Operation categories).</summary>
+    /// <summary>Project work: the trash keeps what is deleted restorable (architecture: Operation categories).</summary>
     public static OperationPolicy Policy { get; } =
-        OperationPolicy.Project(ProjectPermission.ManageTags, OperationCategory.DestructiveAdministrative);
+        OperationPolicy.Project(ProjectPermission.ManageTags, OperationCategory.ProjectWork);
 
     public async Task<Result<Unit>> HandleAsync(DeleteTag command, CancellationToken cancellationToken)
     {
@@ -24,8 +27,9 @@ internal sealed class DeleteTagHandler(
             return Errors.TagNotFound;
         }
 
-        tag.Delete();
-        tags.Remove(tag);
+        var userId = actorContext.Actor?.UserId
+            ?? throw new InvalidOperationException("Deleting a tag needs a signed-in user.");
+        tag.MoveToTrash(userId, timeProvider.GetUtcNow());
         await unitOfWork.CommitAsync(cancellationToken);
         return Unit.Value;
     }

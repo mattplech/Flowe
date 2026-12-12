@@ -20,6 +20,10 @@ public sealed record Error(string Code, string Message, ErrorKind Kind)
     /// <summary>How long to wait before trying again, for rate limits and a busy server.</summary>
     public TimeSpan? RetryAfter { get; init; }
 
-    /// <summary>For a concurrency conflict: the entity as it is now, so the client can show the other change (architecture: REST API, Errors).</summary>
+    /// <summary>
+    /// For a concurrency conflict: the entity as it is now, so the client can show the other change
+    /// (architecture: REST API, Errors). For a name of an item in the trash: that item, so the
+    /// client can offer to restore it.
+    /// </summary>
     public object? Current { get; init; }
 }

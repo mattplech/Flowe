@@ -3,6 +3,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   flushPendingRemovals,
+  offerUndo,
   pauseRemoval,
   resumeRemoval,
   scheduleRemoval,
@@ -143,5 +144,20 @@ describe('removals waiting for their Undo popup (ADR 0041)', () => {
     answer();
     await vi.advanceTimersByTimeAsync(0);
     expect(takenBack).toBe(false);
+  });
+
+  it('offer to undo a change already made: Undo takes it back, and running out does nothing', async () => {
+    const restoreTask = vi.fn();
+    const restoreColumn = vi.fn();
+    offerUndo({ message: 'WEB-42 moved to the trash', undo: restoreTask });
+    offerUndo({ message: '“Review” moved to the trash', undo: restoreColumn });
+    const [first] = usePendingRemovalsStore.getState().removals;
+
+    undoRemoval(first?.id ?? '');
+    expect(restoreTask).toHaveBeenCalledOnce();
+    await vi.advanceTimersByTimeAsync(undoDelayMs);
+
+    expect(restoreColumn).not.toHaveBeenCalled();
+    expect(usePendingRemovalsStore.getState().removals).toEqual([]);
   });
 });

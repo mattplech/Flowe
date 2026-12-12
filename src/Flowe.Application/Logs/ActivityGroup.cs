@@ -2,16 +2,13 @@
 
 namespace Flowe.Application.Logs;
 
-/// <summary>
-/// The groups of actions the activity log's action type filter offers (requirements §10.1). The
-/// trash adds its own group when it arrives.
-/// </summary>
+/// <summary>The groups of actions the activity log's action type filter offers (requirements §10.1).</summary>
 public enum ActivityGroup
 {
-    /// <summary>Creating, editing, moving and deleting tasks, and their assignees and tags.</summary>
+    /// <summary>Creating, editing and moving tasks, and their assignees and tags.</summary>
     Tasks,
 
-    /// <summary>Creating, renaming, recoloring, moving and deleting columns.</summary>
+    /// <summary>Creating, renaming, recoloring and moving columns.</summary>
     Columns,
 
     /// <summary>Invitations and members: inviting, answering, revoking, role changes, removing and leaving.</summary>
@@ -20,8 +17,14 @@ public enum ActivityGroup
     /// <summary>The project itself: its creation, name, description and color, and its ownership.</summary>
     Project,
 
-    /// <summary>The tags of tasks and the project's own tags.</summary>
+    /// <summary>The tags of tasks and the project's own tags, apart from what the trash does with tags.</summary>
     Tags,
+
+    /// <summary>
+    /// Moving tasks, columns and tags to the trash, restoring them and deleting them permanently
+    /// (requirements §8.8). Deleting a project tag isn't part of it: project tags have no trash.
+    /// </summary>
+    Trash,
 }
 
 /// <summary>Which actions belong to which group; every action belongs to exactly one.</summary>
@@ -34,7 +37,6 @@ public static class ActivityGroups
             ActivityActions.TaskCreated,
             ActivityActions.TaskUpdated,
             ActivityActions.TaskMoved,
-            ActivityActions.TaskDeleted,
             ActivityActions.TaskAssigneeAdded,
             ActivityActions.TaskAssigneeRemoved,
             ActivityActions.TaskTagAdded,
@@ -46,7 +48,6 @@ public static class ActivityGroups
             ActivityActions.ColumnRenamed,
             ActivityActions.ColumnRecolored,
             ActivityActions.ColumnMoved,
-            ActivityActions.ColumnDeleted,
         ],
         [ActivityGroup.Members] =
         [
@@ -70,11 +71,22 @@ public static class ActivityGroups
             ActivityActions.TagCreated,
             ActivityActions.TagRenamed,
             ActivityActions.TagRecolored,
-            ActivityActions.TagDeleted,
             ActivityActions.ProjectTagCreated,
             ActivityActions.ProjectTagRenamed,
             ActivityActions.ProjectTagRecolored,
             ActivityActions.ProjectTagDeleted,
+        ],
+        [ActivityGroup.Trash] =
+        [
+            ActivityActions.TaskDeleted,
+            ActivityActions.TaskRestored,
+            ActivityActions.TaskPurged,
+            ActivityActions.ColumnDeleted,
+            ActivityActions.ColumnRestored,
+            ActivityActions.ColumnPurged,
+            ActivityActions.TagDeleted,
+            ActivityActions.TagRestored,
+            ActivityActions.TagPurged,
         ],
     };
 

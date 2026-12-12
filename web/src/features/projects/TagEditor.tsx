@@ -30,10 +30,15 @@ export interface TagEditorValues {
   color: AccentName;
 }
 
-/** Why a save failed: a message, about the name when it is the name's fault, or a conflict. */
+/**
+ * Why a save failed: a message, about the name when it is the name's fault, or a conflict; for a
+ * name of a tag in the trash, the offer to restore that tag instead (requirements §8.6).
+ */
 export interface TagEditorError {
   message: string;
   isAboutName?: boolean;
+  /** Restores the tag in the trash that has the name; the form closes once it has. */
+  restore?: { label: string; onRestore: () => Promise<TagEditorError | undefined> };
   /**
    * Someone else changed the tag since the user started editing it: their changes, and the choice
    * between Reload, which drops the edit, and Overwrite, which saves it over theirs (§9.1).
@@ -262,7 +267,25 @@ function TagForm<T extends EditableTag>({
           }}
         />
       ) : (
-        error !== undefined && error.isAboutName !== true && <Alert>{error.message}</Alert>
+        error !== undefined &&
+        error.isAboutName !== true && (
+          <Alert>
+            {error.message}
+            {error.restore !== undefined && (
+              <Button
+                variant="secondary"
+                isDisabled={isSaving}
+                onPress={() => {
+                  if (error.restore !== undefined) {
+                    settle(error.restore.onRestore());
+                  }
+                }}
+              >
+                {error.restore.label}
+              </Button>
+            )}
+          </Alert>
+        )
       )}
       <div className={clsx(styles.buttons)}>
         <Button variant="secondary" onPress={onCancel}>

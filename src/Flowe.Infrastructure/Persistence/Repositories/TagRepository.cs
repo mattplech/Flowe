@@ -32,9 +32,19 @@ internal sealed class TagRepository(FloweDbContext db, UnitOfWork unitOfWork) : 
     public async Task<Tag?> GetForDeleteAsync(Guid projectId, Guid tagId, CancellationToken cancellationToken)
     {
         await unitOfWork.EnsureTransactionAsync(cancellationToken);
-        return await LockAsync(projectId, tagId, cancellationToken)
-            ? await db.Tags.SingleAsync(tag => tag.Id == tagId, cancellationToken)
+        return await LockAsync(projectId, tagId, cancellationToken) && await db.Tags.SingleOrDefaultAsync(tag => tag.Id == tagId, cancellationToken) is { } tag
+            ? tag
             : null;
+    }
+
+    public async Task<Tag?> GetForPurgeAsync(Guid projectId, Guid tagId, CancellationToken cancellationToken)
+    {
+        await unitOfWork.EnsureTransactionAsync(cancellationToken);
+        var tags = await db.Tags.IgnoreQueryFilters([SoftDelete.Filter])
+            .Where(tag => tag.Id == tagId && tag.ProjectId == projectId && tag.DeletedAt != null)
+            .ForNoKeyUpdate(LockLevel.Tag)
+            .ToListAsync(cancellationToken);
+        return tags.Count == 1 ? tags[0] : null;
     }
 
     public async Task<IReadOnlyList<Tag>> LockForTasksAsync(Guid projectId, IReadOnlyCollection<Guid> tagIds, CancellationToken cancellationToken)
@@ -64,10 +74,14 @@ internal sealed class TagRepository(FloweDbContext db, UnitOfWork unitOfWork) : 
 
     public void Remove(Tag tag) => db.Tags.Remove(tag);
 
-    /// <summary>Locks the tag, looked up within the project only (architecture: Authorization).</summary>
+    /// <summary>
+    /// Locks the tag, in the trash or not, looked up within the project only (architecture:
+    /// Authorization). The caller decides which of the two it needs.
+    /// </summary>
     private async Task<bool> LockAsync(Guid projectId, Guid tagId, CancellationToken cancellationToken)
     {
-        var locked = await db.Tags.Where(tag => tag.Id == tagId && tag.ProjectId == projectId)
+        var locked = await db.Tags.IgnoreQueryFilters([SoftDelete.Filter])
+            .Where(tag => tag.Id == tagId && tag.ProjectId == projectId)
             .ForNoKeyUpdate(LockLevel.Tag)
             .Select(tag => tag.Id)
             .ToListAsync(cancellationToken);

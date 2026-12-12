@@ -5,6 +5,7 @@ using Flowe.Application.Common.Contracts;
 using Flowe.Application.Common.Persistence;
 using Flowe.Application.Common.Requests;
 using Flowe.Application.Common.Results;
+using Flowe.Application.Trash;
 using Flowe.Domain.Common;
 using Flowe.Domain.Projects;
 using Flowe.Domain.Tags;
@@ -39,7 +40,10 @@ internal sealed class UpdateTagHandler(
         var name = changes.Name is null ? null : TagName.Create(changes.Name);
         if (name is not null && catalog.CheckName(name, tag.Id) is { } nameError)
         {
-            return Errors.FromDomain(nameError);
+            // The tag in the trash comes with the refusal, so the user can restore it instead.
+            return catalog.FindInTrash(name) is { } trashed
+                ? Errors.TagNameInTrash with { Current = new ItemInTrash(trashed.Id, trashed.Name.Value) }
+                : Errors.FromDomain(nameError);
         }
 
         if (tag.Update(name, changes.Color?.ToDomain(), changes.Version).Error is { } error)

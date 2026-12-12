@@ -4,6 +4,7 @@ using Flowe.Domain.Common;
 using Flowe.Domain.Projects;
 using Flowe.Domain.Tags;
 using Flowe.Domain.Tasks;
+using Flowe.Domain.Users;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
@@ -30,6 +31,10 @@ internal sealed class TagConfiguration : IEntityTypeConfiguration<Tag>
             .HasMaxLength(SnakeCaseEnumConverter<PaletteColor>.MaxLength);
 
         builder.HasOne<Project>().WithMany().HasForeignKey(tag => tag.ProjectId).OnDelete(DeleteBehavior.Cascade);
+        builder.HasOne<User>().WithMany().HasForeignKey(tag => tag.DeletedBy).OnDelete(DeleteBehavior.Restrict);
+
+        // The hourly purge finds what went to the trash long enough ago (architecture: Background jobs).
+        builder.HasIndex(tag => tag.DeletedAt).HasFilter("deleted_at IS NOT NULL");
 
         // Over every row, trash included: a name in the trash is still taken (architecture: Soft delete, trash and archive).
         builder.HasIndex(nameof(Tag.ProjectId), NameKey).IsUnique();

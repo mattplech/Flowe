@@ -30,3 +30,20 @@ export function conflictOf(error: unknown): unknown {
     ? (error.problem?.current ?? undefined)
     : undefined;
 }
+
+/** A column or tag in the trash, as a refused name names it. */
+export interface ItemInTrash {
+  id: string;
+  name: string;
+}
+
+/**
+ * For `column.name_in_trash` and `tag.name_in_trash`, the item in the trash that has the name, so
+ * the user can be offered to restore it (requirements §8.2, §8.6); for any other error, `undefined`.
+ */
+export function itemInTrashOf(error: unknown): ItemInTrash | undefined {
+  return error instanceof ApiError &&
+    (error.code === 'column.name_in_trash' || error.code === 'tag.name_in_trash')
+    ? ((error.problem?.current ?? undefined) as ItemInTrash | undefined)
+    : undefined;
+}

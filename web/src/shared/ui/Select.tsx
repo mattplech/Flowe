@@ -14,6 +14,7 @@ import {
 } from 'react-aria-components';
 import { CheckIcon, ChevronDownIcon } from './icons';
 import styles from './Select.module.css';
+import { useMediaQuery } from './useMediaQuery';
 
 export interface SelectOption<K extends Key> {
   id: K;
@@ -56,6 +57,7 @@ export function Select<K extends Key>({
   label,
   ...props
 }: SelectProps<K>) {
+  const isTouch = useMediaQuery('(pointer: coarse)');
   return (
     <AriaSelect
       {...props}
@@ -74,7 +76,11 @@ export function Select<K extends Key>({
         <SelectValue className={clsx(styles.value)} />
         <ChevronDownIcon size={16} className={styles.chevron} />
       </AriaButton>
-      <Popover className={clsx(styles.popover)} placement="bottom end">
+      {/*
+       * On touch screens the list stays below the select and scrolls in the room there: flipped
+       * above it, React Aria's popover closed again as the tap that opened it ended.
+       */}
+      <Popover className={clsx(styles.popover)} placement="bottom end" shouldFlip={!isTouch}>
         <ListBox className={clsx(styles.list)} items={options}>
           {(option) => (
             <ListBoxItem id={option.id} textValue={option.label} className={clsx(styles.item)}>

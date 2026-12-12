@@ -31,10 +31,17 @@ public sealed class Tag : AggregateRoot
     /// <summary>When the tag was created; the project settings list tags in this order.</summary>
     public DateTimeOffset CreatedAt { get; private set; }
 
-    /// <summary>When the tag went to the trash; the trash arrives later in step 5 (requirements §5.4, §8.8).</summary>
+    /// <summary>
+    /// When the tag went to the trash (requirements §8.8). It keeps its places on tasks there, hidden
+    /// until it is restored (requirements §8.6).
+    /// </summary>
     public DateTimeOffset? DeletedAt { get; private set; }
 
+    /// <summary>Who moved the tag to the trash.</summary>
     public Guid? DeletedBy { get; private set; }
+
+    /// <summary>Whether the tag is in the trash.</summary>
+    public bool IsInTrash => DeletedAt is not null;
 
     /// <summary>Increases with every change to the name or the color, for conflict detection (ADR 0007).</summary>
     public int Version { get; private set; }
@@ -81,8 +88,44 @@ public sealed class Tag : AggregateRoot
         return DomainResult.Success;
     }
 
-    /// <summary>Deletes the tag for good, which removes it from every task, until the trash exists (requirements §8.11).</summary>
-    public void Delete() => Raise(new TagDeleted(ProjectId, Id, Name.Value));
+    /// <summary>
+    /// Moves the tag to the project's trash, which hides it from every task (requirements §8.6,
+    /// §8.8). A tag already in the trash stays as it was.
+    /// </summary>
+    /// <param name="userId">Who deletes it.</param>
+    /// <param name="now">The time of the deletion, from which the trash counts its 30 days.</param>
+    public void MoveToTrash(Guid userId, DateTimeOffset now)
+    {
+        if (IsInTrash)
+        {
+            return;
+        }
+
+        DeletedAt = now;
+        DeletedBy = userId;
+        Revision++;
+        Raise(new TagDeleted(ProjectId, Id, Name.Value));
+    }
+
+    /// <summary>
+    /// Takes the tag out of the trash, which brings back its places on tasks (requirements §8.6).
+    /// A tag that isn't in the trash stays as it is.
+    /// </summary>
+    public void Restore()
+    {
+        if (!IsInTrash)
+        {
+            return;
+        }
+
+        DeletedAt = null;
+        DeletedBy = null;
+        Revision++;
+        Raise(new TagRestored(ProjectId, Id, Name.Value));
+    }
+
+    /// <summary>Records that the tag is deleted permanently, which removes it from every task; the repository removes the rows (requirements §8.8).</summary>
+    public void Purge() => Raise(new TagPurged(ProjectId, Id, Name.Value));
 
     /// <summary>A new tag, which <see cref="TagCatalog.Add"/> checks against the project's other tags.</summary>
     internal static Tag Created(Guid id, Guid projectId, TagName name, PaletteColor color, DateTimeOffset now)

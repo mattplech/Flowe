@@ -258,7 +258,7 @@ describe('the task detail dialog', () => {
     expect(await screen.findByText('Elsewhere')).toBeDefined();
   });
 
-  it('deletes the task only once confirmed', async () => {
+  it('moves the task to the trash without asking, for the board’s Undo popup', async () => {
     serve();
     let deleted = false;
     server.use(
@@ -271,12 +271,6 @@ describe('the task detail dialog', () => {
 
     await user.click(screen.getByRole('button', { name: 'Task options' }));
     await user.click(screen.getByRole('menuitem', { name: 'Delete task' }));
-    expect(deleted).toBe(false);
-    await user.click(
-      within(screen.getByRole('dialog', { name: 'Delete task?' })).getByRole('button', {
-        name: 'Delete task',
-      }),
-    );
 
     await waitFor(() => {
       expect(onDeleted).toHaveBeenCalledWith(task);

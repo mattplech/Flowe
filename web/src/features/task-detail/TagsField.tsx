@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import clsx from 'clsx';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   Button as AriaButton,
   Dialog as AriaDialog,
@@ -24,6 +24,7 @@ import {
   SearchField,
   Tag,
   TagList,
+  TrashIcon,
   useMediaQuery,
   VisuallyHidden,
   type AccentName,
@@ -36,6 +37,9 @@ import styles from './Tags.module.css';
 export const maxTaskTags = limits.NewTask.tags.maxItems;
 
 const nameLimits = limits.NewTag.name;
+
+/** A tag in the trash, which the picker offers to restore rather than create one with its name (requirements §8.6). */
+export type TagInTrash = Pick<TaskTag, 'id' | 'name' | 'color'>;
 
 export interface TagsFieldProps {
   /** The task's tags, those whose removal waits for its "Undo" popup already left out. */
@@ -50,6 +54,15 @@ export interface TagsFieldProps {
   onRemove: (tagId: string) => void;
   /** Creates a tag and adds it to the task; true when both succeeded. */
   onCreate: (name: string, color: AccentName) => Promise<boolean>;
+  /** With ManageTags: the project's tags in the trash, as far as they are known. */
+  tagsInTrash?: readonly TagInTrash[] | undefined;
+  /** Restores a tag from the trash and adds it to the task; true when both succeeded. */
+  onRestore?: ((tagId: string) => Promise<boolean>) | undefined;
+  /**
+   * Asks for the tags in the trash, the first time a search names no tag: only then may one of
+   * them be offered, so the trash isn't loaded for every dialog.
+   */
+  onNeedTagsInTrash?: (() => void) | undefined;
 }
 
 /**
@@ -57,7 +70,7 @@ export interface TagsFieldProps {
  * chip is hovered or focused and always on touch screens, and an "Add tag" button after them that
  * opens a picker of the project's tags, with a search field. The picker toggles: choosing a tag
  * the task has removes it. With ManageTags, a search that names no tag offers "Create tag" with a
- * choice of colors. On phones the tags are one line, whose chips that don't fit collapse into
+ * choice of colors, or, when a tag in the trash has the name, to restore that tag. On phones the tags are one line, whose chips that don't fit collapse into
  * "+N"; it opens a sheet with the list and "Add tag", and the picker is a sheet too.
  */
 export function TagsField(props: TagsFieldProps) {
@@ -208,7 +221,17 @@ function TagChips({
  * of them removes it (requirements §8.3). A task with the most tags allowed offers no more. With
  * ManageTags, a search that names no tag offers to create it in a color of the palette (§8.6).
  */
-function TagPicker({ tags, projectTags, canCreate, onAdd, onRemove, onCreate }: TagsFieldProps) {
+function TagPicker({
+  tags,
+  projectTags,
+  canCreate,
+  onAdd,
+  onRemove,
+  onCreate,
+  tagsInTrash = [],
+  onRestore,
+  onNeedTagsInTrash,
+}: TagsFieldProps) {
   const [text, setText] = useState('');
   const [isCreating, setCreating] = useState(false);
   const name = text.trim();
@@ -223,7 +246,27 @@ function TagPicker({ tags, projectTags, canCreate, onAdd, onRemove, onCreate }: 
   const exists = projectTags.some((tag) => tag.name.toLocaleLowerCase() === needle);
   // Counted in code points, as the server counts (architecture: Limits).
   const tooLong = Array.from(name).length > nameLimits.maxLength;
-  const offersCreate = canCreate && name !== '' && !exists && !isFull;
+  const namesUnknownTag = canCreate && onRestore !== undefined && name !== '' && !exists;
+  useEffect(() => {
+    if (namesUnknownTag) {
+      onNeedTagsInTrash?.();
+    }
+  }, [namesUnknownTag, onNeedTagsInTrash]);
+  const inTrash =
+    canCreate && onRestore !== undefined && name !== '' && !exists
+      ? tagsInTrash.find((tag) => tag.name.toLocaleLowerCase() === needle)
+      : undefined;
+  const offersCreate = canCreate && name !== '' && !exists && !isFull && inTrash === undefined;
+
+  const restore = (tag: TagInTrash) => {
+    setCreating(true);
+    void onRestore?.(tag.id).then((restored) => {
+      setCreating(false);
+      if (restored) {
+        setText('');
+      }
+    });
+  };
 
   const create = (color: AccentName) => {
     setCreating(true);
@@ -285,6 +328,29 @@ function TagPicker({ tags, projectTags, canCreate, onAdd, onRemove, onCreate }: 
             </ListBoxItem>
           )}
         </ListBox>
+      )}
+      {inTrash !== undefined && !isFull && (
+        <div
+          className={clsx(styles.create)}
+          role="group"
+          aria-label={`“${inTrash.name}” is in the trash`}
+        >
+          <span className={clsx(styles.createLabel)}>
+            <TrashIcon size={16} aria-hidden />
+            <span>
+              “<bdi>{inTrash.name}</bdi>” is in the trash
+            </span>
+          </span>
+          <Button
+            variant="secondary"
+            isDisabled={isCreating}
+            onPress={() => {
+              restore(inTrash);
+            }}
+          >
+            Restore tag
+          </Button>
+        </div>
       )}
       {offersCreate &&
         (tooLong ? (

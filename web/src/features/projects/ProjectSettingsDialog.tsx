@@ -4,8 +4,15 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import clsx from 'clsx';
 import { useState, type Key } from 'react';
 import { Tab, TabList, TabPanel, Tabs } from 'react-aria-components';
-import { ApiError, conflictOf, fieldErrorsOf, formErrorOf, limits } from '../../shared/api';
-import { scheduleRemoval, usePendingItems } from '../../shared/lib';
+import {
+  ApiError,
+  conflictOf,
+  fieldErrorsOf,
+  formErrorOf,
+  itemInTrashOf,
+  limits,
+} from '../../shared/api';
+import { offerUndo, scheduleRemoval, usePendingItems } from '../../shared/lib';
 import {
   accentClass,
   Alert,
@@ -31,7 +38,6 @@ import {
   type ConflictChange,
 } from '../../shared/ui';
 import { projectDetailsQuery, useUpdateProject, type ProjectDetails } from './api';
-import { ConfirmDialog } from './ConfirmDialog';
 import { DeleteProjectDialog } from './DeleteProjectDialog';
 import { ProjectBadge } from './ProjectBadge';
 import styles from './ProjectSettingsDialog.module.css';
@@ -382,8 +388,9 @@ function ProjectTagsSection({
 }
 
 /**
- * The tags of the project's tasks (requirements §8.6), each saved at once. Deleting one asks
- * first: until the trash exists, it is permanent and removes the tag from every task (§8.11).
+ * The tags of the project's tasks (requirements §8.6), each saved at once. Deleting one moves it
+ * to the trash, with an "Undo" popup (§8.8, §8.11); a rename to the name of a tag in the trash is
+ * refused with the offer to restore that tag.
  */
 function TaskTagsSection({
   projectKey,
@@ -394,7 +401,27 @@ function TaskTagsSection({
 }) {
   const tags = useQuery(tagsQuery(projectKey));
   const changes = useTaskTagChanges(projectKey);
-  const [deleting, setDeleting] = useState<EditableTag>();
+  const [failure, setFailure] = useState<string>();
+
+  /** Restores a tag from the trash, as "Undo" and the offer for a name in the trash do. */
+  const restore = async (tagId: string): Promise<TagEditorError | undefined> => {
+    try {
+      await changes.restore.mutateAsync(tagId);
+      onChanged?.();
+      return undefined;
+    } catch (error) {
+      return tagErrorOf(error, 'tag.name_taken');
+    }
+  };
+  const errorOf = (error: unknown): TagEditorError => {
+    const trashed = itemInTrashOf(error);
+    return trashed === undefined
+      ? tagErrorOf(error, 'tag.name_taken')
+      : {
+          message: `A tag named “${trashed.name}” is in the trash.`,
+          restore: { label: 'Restore it', onRestore: () => restore(trashed.id) },
+        };
+  };
 
   if (tags.data === undefined) {
     return (
@@ -423,6 +450,7 @@ function TaskTagsSection({
               },
               'tag.name_taken',
               () => void tags.refetch(),
+              errorOf,
             );
           }
           try {
@@ -434,31 +462,26 @@ function TaskTagsSection({
           }
         }}
         onDelete={(tag) => {
-          changes.remove.reset();
-          setDeleting(tag);
+          setFailure(undefined);
+          changes.remove.mutate(tag.id, {
+            onSuccess: () => {
+              onChanged?.();
+              offerUndo({
+                message: `“${tag.name}” moved to the trash`,
+                undo: () => {
+                  void restore(tag.id).then((error) => {
+                    setFailure(error?.message);
+                  });
+                },
+              });
+            },
+            onError: (error) => {
+              setFailure(tagErrorOf(error, 'tag.name_taken').message);
+            },
+          });
         }}
       />
-      {deleting !== undefined && (
-        <ConfirmDialog
-          title={`Delete the tag “${deleting.name}”?`}
-          confirmLabel="Delete tag"
-          isPending={changes.remove.isPending}
-          error={changes.remove.error}
-          onClose={() => {
-            setDeleting(undefined);
-          }}
-          onConfirm={() => {
-            changes.remove.mutate(deleting.id, {
-              onSuccess: () => {
-                setDeleting(undefined);
-                onChanged?.();
-              },
-            });
-          }}
-        >
-          It is removed from every task that has it. This can’t be undone.
-        </ConfirmDialog>
-      )}
+      {failure !== undefined && <Alert>{failure}</Alert>}
     </>
   );
 }
@@ -480,6 +503,7 @@ async function changeTag(
   send: (changes: Partial<TagEditorValues> & { version: number }) => Promise<unknown>,
   nameTaken: string,
   reload: () => void,
+  errorOf: (error: unknown) => TagEditorError = (error) => tagErrorOf(error, nameTaken),
 ): Promise<TagEditorError | undefined> {
   try {
     await send({
@@ -491,14 +515,15 @@ async function changeTag(
   } catch (error) {
     const current = conflictOf(error) as VersionedTag | undefined;
     if (current === undefined) {
-      return tagErrorOf(error, nameTaken);
+      return errorOf(error);
     }
     return {
       message: 'Someone else changed this tag in the meantime.',
       conflict: {
         changes: tagConflictChanges(tag, current),
         onReload: reload,
-        onOverwrite: () => changeTag(tag, values, current.version, send, nameTaken, reload),
+        onOverwrite: () =>
+          changeTag(tag, values, current.version, send, nameTaken, reload, errorOf),
       },
     };
   }

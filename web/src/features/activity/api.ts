@@ -8,10 +8,10 @@ export type ActivityChange = components['schemas']['ActivityChange'];
 export type ActivityPerson = components['schemas']['Person'];
 
 /**
- * The groups of the action type filter (requirements §10.1), as the API names them. The trash
- * adds its own group when it arrives.
+ * The groups of the action type filter (requirements §10.1), as the API names them. Trash holds
+ * moving tasks, columns and tags to the trash, restoring them and deleting them permanently.
  */
-export type ActivityGroup = 'tasks' | 'columns' | 'members' | 'project' | 'tags';
+export type ActivityGroup = 'tasks' | 'columns' | 'members' | 'project' | 'tags' | 'trash';
 
 /** Which entries the activity log lists; each part left out matches every entry. */
 export interface ActivityQuery {

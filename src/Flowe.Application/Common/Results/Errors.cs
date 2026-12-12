@@ -109,6 +109,9 @@ public static class Errors
 
     public static Error ColumnNameTaken { get; } = Define(ProjectColumns.NameTaken, ErrorKind.Conflict);
 
+    /// <summary>A column in the trash has the name; the web app offers to restore it (requirements §8.2).</summary>
+    public static Error ColumnNameInTrash { get; } = Define(ProjectColumns.NameInTrash, ErrorKind.Conflict);
+
     public static Error DoneColumnNotDeletable { get; } = Define(Column.DoneColumnNotDeletable, ErrorKind.Conflict);
 
     public static Error DoneColumnNotMovable { get; } = Define(Column.DoneColumnNotMovable, ErrorKind.Conflict);
@@ -119,6 +122,15 @@ public static class Errors
     public static Error TaskNotFound { get; } =
         Define("task.not_found", ErrorKind.NotFound, "The project has no such task. It may have been deleted.");
 
+    /// <summary>
+    /// The task's own column is in the trash too, so it can't return there alone: the column is
+    /// restored first, or the task goes to another column (requirements §8.8).
+    /// </summary>
+    public static Error TaskColumnInTrash { get; } = Define(
+        "task.column_in_trash",
+        ErrorKind.Conflict,
+        "The task's column is in the trash too. Restore the column first, or restore the task to a column on the board.");
+
     /// <summary>The project holds the most tasks allowed, trash included (requirements §14.5).</summary>
     public static Error TaskLimitReached { get; } =
         Define("project.task_limit_reached", ErrorKind.Conflict, "This project has the most tasks allowed. Delete some to add more.");
@@ -128,6 +140,9 @@ public static class Errors
         Define("tag.not_found", ErrorKind.NotFound, "The project has no such tag. It may have been deleted.");
 
     public static Error TagNameTaken { get; } = Define(TagCatalog.NameTaken, ErrorKind.Conflict);
+
+    /// <summary>A tag in the trash has the name a tag is renamed to; the web app offers to restore it (requirements §8.6).</summary>
+    public static Error TagNameInTrash { get; } = Define(TagCatalog.NameInTrash, ErrorKind.Conflict);
 
     /// <summary>The project holds the most tags allowed, trash included (architecture: Limits).</summary>
     public static Error TagLimitReached { get; } = Define(TagCatalog.LimitReached, ErrorKind.Conflict);

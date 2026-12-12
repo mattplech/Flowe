@@ -253,6 +253,13 @@ namespace Flowe.Infrastructure.Persistence.Migrations
                     b.HasKey("Id")
                         .HasName("pk_columns");
 
+                    b.HasIndex("DeletedAt")
+                        .HasDatabaseName("ix_columns_deleted_at")
+                        .HasFilter("deleted_at IS NOT NULL");
+
+                    b.HasIndex("DeletedBy")
+                        .HasDatabaseName("ix_columns_deleted_by");
+
                     b.HasIndex("ProjectId")
                         .IsUnique()
                         .HasDatabaseName("ix_columns_one_done_column")
@@ -627,6 +634,13 @@ namespace Flowe.Infrastructure.Persistence.Migrations
                     b.HasKey("Id")
                         .HasName("pk_tags");
 
+                    b.HasIndex("DeletedAt")
+                        .HasDatabaseName("ix_tags_deleted_at")
+                        .HasFilter("deleted_at IS NOT NULL");
+
+                    b.HasIndex("DeletedBy")
+                        .HasDatabaseName("ix_tags_deleted_by");
+
                     b.HasIndex("ProjectId", "NameKey")
                         .IsUnique()
                         .HasDatabaseName("ix_tags_project_id_name_key");
@@ -747,6 +761,13 @@ namespace Flowe.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("CreatedBy")
                         .HasDatabaseName("ix_tasks_created_by");
+
+                    b.HasIndex("DeletedAt")
+                        .HasDatabaseName("ix_tasks_deleted_at")
+                        .HasFilter("deleted_at IS NOT NULL");
+
+                    b.HasIndex("DeletedBy")
+                        .HasDatabaseName("ix_tasks_deleted_by");
 
                     b.HasIndex("ColumnId", "OrderKey")
                         .IsUnique()
@@ -1026,6 +1047,12 @@ namespace Flowe.Infrastructure.Persistence.Migrations
 
             modelBuilder.Entity("Flowe.Domain.Columns.Column", b =>
                 {
+                    b.HasOne("Flowe.Domain.Users.User", null)
+                        .WithMany()
+                        .HasForeignKey("DeletedBy")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_columns_users_deleted_by");
+
                     b.HasOne("Flowe.Domain.Projects.Project", null)
                         .WithMany()
                         .HasForeignKey("ProjectId")
@@ -1261,6 +1288,12 @@ namespace Flowe.Infrastructure.Persistence.Migrations
 
             modelBuilder.Entity("Flowe.Domain.Tags.Tag", b =>
                 {
+                    b.HasOne("Flowe.Domain.Users.User", null)
+                        .WithMany()
+                        .HasForeignKey("DeletedBy")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_tags_users_deleted_by");
+
                     b.HasOne("Flowe.Domain.Projects.Project", null)
                         .WithMany()
                         .HasForeignKey("ProjectId")
@@ -1301,6 +1334,12 @@ namespace Flowe.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_tasks_users_created_by");
+
+                    b.HasOne("Flowe.Domain.Users.User", null)
+                        .WithMany()
+                        .HasForeignKey("DeletedBy")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_tasks_users_deleted_by");
 
                     b.HasOne("Flowe.Domain.Projects.Project", null)
                         .WithMany()

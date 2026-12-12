@@ -13,6 +13,8 @@ internal sealed class TaskActivity(ActivityRecorder recorder, IUserRepository us
         IInTransactionEventHandler<TaskUpdated>,
         IInTransactionEventHandler<TaskMoved>,
         IInTransactionEventHandler<TaskDeleted>,
+        IInTransactionEventHandler<TaskRestored>,
+        IInTransactionEventHandler<TaskPurged>,
         IInTransactionEventHandler<TaskAssigneeAdded>,
         IInTransactionEventHandler<TaskAssigneeRemoved>,
         IInTransactionEventHandler<MemberUnassigned>,
@@ -51,9 +53,22 @@ internal sealed class TaskActivity(ActivityRecorder recorder, IUserRepository us
                 ? null
                 : [new FieldChange("column", domainEvent.FromColumnName, domainEvent.ToColumnName)]);
 
-    /// <summary>The log has no link to tasks themselves, so the entries of a deleted task keep its ID.</summary>
     public Task HandleAsync(TaskDeleted domainEvent, CancellationToken cancellationToken) =>
         Record(domainEvent.ProjectId, ActivityActions.TaskDeleted, TaskOf(domainEvent.TaskId, domainEvent.Key, domainEvent.Title));
+
+    /// <summary>A task restored to another column than its own records the column's change, like a move.</summary>
+    public Task HandleAsync(TaskRestored domainEvent, CancellationToken cancellationToken) =>
+        Record(
+            domainEvent.ProjectId,
+            ActivityActions.TaskRestored,
+            TaskOf(domainEvent.TaskId, domainEvent.Key, domainEvent.Title),
+            domainEvent.FromColumnId == domainEvent.ToColumnId
+                ? null
+                : [new FieldChange("column", domainEvent.FromColumnName, domainEvent.ToColumnName)]);
+
+    /// <summary>The log has no link to tasks themselves, so the entries of a task deleted permanently keep its ID.</summary>
+    public Task HandleAsync(TaskPurged domainEvent, CancellationToken cancellationToken) =>
+        Record(domainEvent.ProjectId, ActivityActions.TaskPurged, TaskOf(domainEvent.TaskId, domainEvent.Key, domainEvent.Title));
 
     public async Task HandleAsync(TaskAssigneeAdded domainEvent, CancellationToken cancellationToken) =>
         await Record(

@@ -12,7 +12,9 @@ using Flowe.Application.Tasks.GetTask;
 using Flowe.Application.Tasks.MoveTask;
 using Flowe.Application.Tasks.RemoveTaskAssignee;
 using Flowe.Application.Tasks.RemoveTaskTag;
+using Flowe.Application.Tasks.RestoreTask;
 using Flowe.Application.Tasks.UpdateTask;
+using Flowe.Application.Trash.PurgeTask;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
@@ -56,10 +58,23 @@ internal static class TaskEndpoints
 
         group.MapDelete("/tasks/{task}", DeleteAsync)
             .WithName("DeleteTask")
-            .WithSummary("Deletes a task for good.")
-            .WithDescription("Available in the browser only, until deleted tasks go to the trash.")
+            .WithSummary("Moves a task to the project's trash, from which it can be restored for 30 days.")
             .Produces(StatusCodes.Status204NoContent)
-            .ProducesErrors(401, 403, 404, 409, 429, 503);
+            .ProducesErrors(401, 403, 404, 429, 503);
+
+        group.MapPost("/tasks/{task}/restore", RestoreAsync)
+            .WithName("RestoreTask")
+            .WithSummary("Takes a task out of the trash: back to its own place, or to the bottom of another column on the board.")
+            .WithDescription("Without a columnId, the task returns to its own column, which is refused with 409 task.column_in_trash while that column is in the trash too. Restoring to another column counts as a move from its own column there. Restoring a task that is on the board changes nothing.")
+            .Produces<TaskSummary>()
+            .ProducesErrors(400, 401, 403, 404, 409, 429, 503);
+
+        group.MapDelete("/tasks/{task}/trash", PurgeAsync)
+            .WithName("PurgeTask")
+            .WithSummary("Deletes a task in the trash permanently.")
+            .WithDescription("Available in the browser only.")
+            .Produces(StatusCodes.Status204NoContent)
+            .ProducesErrors(401, 403, 404, 429, 503);
 
         group.MapPut("/tasks/{task}/assignees/{userId:guid}", AddAssigneeAsync)
             .WithName("AddTaskAssignee")
@@ -156,4 +171,19 @@ internal static class TaskEndpoints
         HttpContext http,
         CancellationToken cancellationToken) =>
         (await handler.HandleAsync(new DeleteTask(task), cancellationToken)).ToHttpResult(http, _ => Results.NoContent());
+
+    private static async Task<IResult> RestoreAsync(
+        string task,
+        TaskRestoreTarget? target,
+        ICommandHandler<RestoreTask, TaskSummary> handler,
+        HttpContext http,
+        CancellationToken cancellationToken) =>
+        (await handler.HandleAsync(new RestoreTask(task, target), cancellationToken)).ToHttpResult(http, Results.Ok);
+
+    private static async Task<IResult> PurgeAsync(
+        string task,
+        ICommandHandler<PurgeTask, Unit> handler,
+        HttpContext http,
+        CancellationToken cancellationToken) =>
+        (await handler.HandleAsync(new PurgeTask(task), cancellationToken)).ToHttpResult(http, _ => Results.NoContent());
 }

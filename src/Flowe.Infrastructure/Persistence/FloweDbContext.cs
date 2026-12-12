@@ -83,6 +83,15 @@ public sealed class FloweDbContext(DbContextOptions<FloweDbContext> options) : D
             .UseSnakeCaseNamingConvention()
             .AddInterceptors(RowLockInterceptor.Instance);
 
-    protected override void OnModelCreating(ModelBuilder modelBuilder) =>
+    protected override void OnModelCreating(ModelBuilder modelBuilder)
+    {
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(FloweDbContext).Assembly);
+
+        // A task is on the board only while neither it nor its column is in the trash: deleting a
+        // column doesn't mark its tasks (ADR 0009). The subquery is filtered by the columns' own
+        // filter, and switching the filter off by name switches off both.
+        modelBuilder.Entity<TaskItem>().HasQueryFilter(
+            SoftDelete.Filter,
+            task => task.DeletedAt == null && Columns.Any(column => column.Id == task.ColumnId));
+    }
 }

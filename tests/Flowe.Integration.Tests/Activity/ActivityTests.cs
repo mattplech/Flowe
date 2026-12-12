@@ -144,7 +144,7 @@ public sealed class ActivityTests(FakeClockFloweApp app) : IClassFixture<FakeClo
     }
 
     [Fact]
-    public async Task A_deleted_task_keeps_its_entries_but_can_no_longer_be_opened()
+    public async Task A_task_in_the_trash_keeps_its_entries_but_can_no_longer_be_opened()
     {
         var (owner, key, _, column) = await ProjectAsync();
         Later();
@@ -153,10 +153,12 @@ public sealed class ActivityTests(FakeClockFloweApp app) : IClassFixture<FakeClo
         (await owner.DeleteTaskAsync(task)).EnsureSuccessStatusCode();
 
         var items = (await ReadAsync(await owner.ListActivityAsync(key, "?group=tasks"))).GetProperty("items").EnumerateArray().ToList();
+        var trash = (await ReadAsync(await owner.ListActivityAsync(key, "?group=trash"))).GetProperty("items").EnumerateArray().ToList();
 
-        items.Select(item => item.GetProperty("action").GetString()).ShouldBe(["task.deleted", "task.created"]);
-        items.ShouldAllBe(item => !item.GetProperty("task").GetProperty("exists").GetBoolean());
-        items[0].GetProperty("task").GetProperty("title").GetString().ShouldBe("Old blog theme");
+        items.Select(item => item.GetProperty("action").GetString()).ShouldBe(["task.created"]);
+        trash.Select(item => item.GetProperty("action").GetString()).ShouldBe(["task.deleted"]);
+        items.Concat(trash).ShouldAllBe(item => !item.GetProperty("task").GetProperty("exists").GetBoolean());
+        trash[0].GetProperty("task").GetProperty("title").GetString().ShouldBe("Old blog theme");
         using var history = await owner.GetTaskHistoryAsync(task);
         history.StatusCode.ShouldBe(HttpStatusCode.NotFound);
     }
@@ -166,7 +168,7 @@ public sealed class ActivityTests(FakeClockFloweApp app) : IClassFixture<FakeClo
     {
         var (owner, key, _, _) = await ProjectAsync();
 
-        foreach (var query in new[] { "?cursor=nonsense", "?limit=0", "?limit=201", "?from=2026-12-10&to=2026-12-09", "?group=trash", "?group=1" })
+        foreach (var query in new[] { "?cursor=nonsense", "?limit=0", "?limit=201", "?from=2026-12-10&to=2026-12-09", "?group=archive", "?group=1" })
         {
             using var response = await owner.ListActivityAsync(key, query);
             response.StatusCode.ShouldBe(HttpStatusCode.BadRequest, query);

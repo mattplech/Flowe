@@ -12,6 +12,7 @@ public sealed class TaskItemTests
 {
     private static readonly Guid ProjectId = Guid.NewGuid();
     private static readonly TaskKey Key = TaskKey.Of(ProjectKey.Create("WEB"), 42);
+    private static readonly Guid DeleterId = Guid.NewGuid();
 
     [Fact]
     public void A_new_task_has_version_1_and_is_updated_when_created()
@@ -108,14 +109,87 @@ public sealed class TaskItemTests
     }
 
     [Fact]
-    public void Deleting_records_the_task_key_and_title()
+    public void Deleting_moves_the_task_to_the_trash_in_its_column_and_place()
+    {
+        var task = NewTask(isDone: false);
+        task.PullEvents();
+        var (column, place) = (task.ColumnId, task.OrderKey);
+
+        task.MoveToTrash(Key, DeleterId, Later);
+        task.MoveToTrash(Key, Guid.NewGuid(), Later.AddHours(1));
+
+        (task.IsInTrash, task.DeletedAt, task.DeletedBy).ShouldBe((true, (DateTimeOffset?)Later, (Guid?)DeleterId));
+        (task.ColumnId, task.OrderKey, task.UpdatedAt, task.Revision).ShouldBe((column, place, TestData.Now, 2L));
+        task.PullEvents().ShouldHaveSingleItem().ShouldBe(new TaskDeleted(ProjectId, task.Id, "WEB-42", "Pricing page copy"));
+    }
+
+    [Fact]
+    public void Restoring_to_its_own_column_returns_the_task_to_its_place()
+    {
+        var task = NewTask(isDone: false);
+        var column = new TaskColumn(task.ColumnId, false, "To Do");
+        var place = task.OrderKey;
+        task.MoveToTrash(Key, DeleterId, Later);
+        task.PullEvents();
+
+        task.Restore(Key, column, column, orderKey: null, Later.AddHours(1));
+
+        (task.IsInTrash, task.DeletedBy, task.ColumnId, task.OrderKey, task.UpdatedAt).ShouldBe((false, (Guid?)null, column.Id, place, TestData.Now));
+        task.Revision.ShouldBe(3L);
+        task.PullEvents().ShouldHaveSingleItem()
+            .ShouldBe(new TaskRestored(ProjectId, task.Id, "WEB-42", "Pricing page copy", column.Id, "To Do", column.Id, "To Do"));
+    }
+
+    [Fact]
+    public void Restoring_to_another_column_counts_as_a_move_for_completed_at()
+    {
+        var task = NewTask(isDone: true);
+        var done = new TaskColumn(task.ColumnId, true, "Done");
+        var open = new TaskColumn(Guid.NewGuid(), false, "To Do");
+        task.MoveToTrash(Key, DeleterId, Later);
+        var key = OrderKey.Between(null, null);
+
+        task.Restore(Key, done, open, key, Later.AddHours(1));
+
+        (task.ColumnId, task.OrderKey, task.UpdatedAt, task.CompletedAt).ShouldBe((open.Id, key, Later.AddHours(1), (DateTimeOffset?)null));
+        task.IsInTrash.ShouldBeFalse();
+    }
+
+    [Fact]
+    public void A_task_deleted_with_its_column_is_restored_by_moving_it_to_another_column()
+    {
+        var task = NewTask(isDone: false);
+        var deleted = new TaskColumn(task.ColumnId, false, "Review");
+        var done = new TaskColumn(Guid.NewGuid(), true, "Done");
+        task.PullEvents();
+
+        task.Restore(Key, deleted, deleted, orderKey: null, Later);
+        task.PullEvents().ShouldBeEmpty();
+
+        task.Restore(Key, deleted, done, OrderKey.Between(null, null), Later);
+        (task.ColumnId, task.CompletedAt).ShouldBe((done.Id, (DateTimeOffset?)Later));
+        task.PullEvents().ShouldHaveSingleItem().ShouldBeOfType<TaskRestored>().ToColumnName.ShouldBe("Done");
+    }
+
+    [Fact]
+    public void A_task_restored_to_another_column_needs_a_place_there()
+    {
+        var task = NewTask(isDone: false);
+        task.MoveToTrash(Key, DeleterId, Later);
+
+        Should.Throw<ArgumentNullException>(() =>
+            task.Restore(Key, new TaskColumn(task.ColumnId, false, "To Do"), new TaskColumn(Guid.NewGuid(), false, "Doing"), null, Later));
+    }
+
+    [Fact]
+    public void Deleting_permanently_records_the_task_key_and_title()
     {
         var task = NewTask(isDone: false);
         task.PullEvents();
 
-        task.Delete(Key);
+        task.Purge(Key);
 
-        task.PullEvents().ShouldHaveSingleItem().ShouldBe(new TaskDeleted(ProjectId, task.Id, "WEB-42", "Pricing page copy"));
+        task.PullEvents().ShouldHaveSingleItem().ShouldBe(new TaskPurged(ProjectId, task.Id, "WEB-42", "Pricing page copy"));
     }
 
     [Fact]

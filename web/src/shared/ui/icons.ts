@@ -40,6 +40,7 @@ export {
   Palette as PaletteIcon,
   Pencil as PencilIcon,
   Plus as PlusIcon,
+  RotateCcw as RestoreIcon,
   Search as SearchIcon,
   Settings as SettingsIcon,
   Star as StarIcon,

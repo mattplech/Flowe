@@ -66,8 +66,8 @@ internal sealed class TaskRepository(FloweDbContext db, UnitOfWork unitOfWork) :
         await unitOfWork.EnsureTransactionAsync(cancellationToken);
 
         // The column is found through the task in a subquery, whose rows the clause doesn't lock.
-        // Should the task move in between, the task's own lock still makes deleting it safe: until
-        // the trash, deleting removes the row, whichever column holds it.
+        // Should the task move in between, the task's own lock still makes deleting it safe: it
+        // goes to the trash in whichever column holds it.
         var tasks = Find(projectId, task);
         await db.Columns.Where(column => tasks.Select(row => row.ColumnId).Contains(column.Id))
             .ForNoKeyUpdate(LockLevel.Column)
@@ -76,6 +76,83 @@ internal sealed class TaskRepository(FloweDbContext db, UnitOfWork unitOfWork) :
         return await Find(projectId, task)
             .ForNoKeyUpdate(LockLevel.Task)
             .SingleOrDefaultAsync(cancellationToken);
+    }
+
+    public async Task<TaskForRestore?> GetForRestoreAsync(
+        Guid projectId,
+        TaskLocator task,
+        Guid? targetColumnId,
+        CancellationToken cancellationToken)
+    {
+        await unitOfWork.EnsureTransactionAsync(cancellationToken);
+
+        // Both columns are locked in one query, in ID order: the task's own, in the trash or not,
+        // found through it in a subquery, whose rows the clause doesn't lock; and the target, only
+        // on the board. Should the task move in between, which only a restore of it can do, its
+        // own lock makes this restore see the move and find the task on the board.
+        var tasks = Find(projectId, task, includeTrash: true);
+        var columns = await db.Columns.IgnoreQueryFilters([SoftDelete.Filter])
+            .Where(column => column.ProjectId == projectId
+                && ((column.Id == targetColumnId && column.DeletedAt == null) || tasks.Select(row => row.ColumnId).Contains(column.Id)))
+            .OrderBy(column => column.Id)
+            .ForNoKeyUpdate(LockLevel.Column)
+            .Select(column => new { column.Id, column.IsDone, column.Name, column.DeletedAt })
+            .ToListAsync(cancellationToken);
+        var restored = await Find(projectId, task, includeTrash: true)
+            .ForNoKeyUpdate(LockLevel.Task)
+            .SingleOrDefaultAsync(cancellationToken);
+        if (restored is null)
+        {
+            return null;
+        }
+
+        var own = columns.Find(column => column.Id == restored.ColumnId)
+            ?? await db.Columns.IgnoreQueryFilters([SoftDelete.Filter])
+                .Where(column => column.Id == restored.ColumnId)
+                .Select(column => new { column.Id, column.IsDone, column.Name, column.DeletedAt })
+                .SingleAsync(cancellationToken);
+        var target = targetColumnId is { } targetId && targetId != own.Id
+            ? columns.Find(column => column.Id == targetId && column.DeletedAt == null)
+            : null;
+
+        // A task restored to another column goes after every task there, those in the trash and
+        // the archive included, whose places stay reserved (architecture: Ordering algorithm).
+        var last = target is null
+            ? null
+            : await db.Tasks.IgnoreQueryFilters([SoftDelete.Filter])
+                .Where(row => row.ColumnId == target.Id)
+                .OrderByDescending(row => row.OrderKey)
+                .Select(row => row.OrderKey)
+                .FirstOrDefaultAsync(cancellationToken);
+        return new TaskForRestore(
+            restored,
+            ColumnOf(own.Id, own.IsDone, own.Name),
+            own.DeletedAt is not null,
+            target is null ? null : ColumnOf(target.Id, target.IsDone, target.Name),
+            last);
+    }
+
+    public async Task<(TaskItem Task, bool ColumnInTrash)?> GetForPurgeAsync(Guid projectId, TaskLocator task, CancellationToken cancellationToken)
+    {
+        await unitOfWork.EnsureTransactionAsync(cancellationToken);
+
+        // In the trash, a task no longer moves, so its column found through it stays its column.
+        var tasks = Find(projectId, task, includeTrash: true);
+        var columns = await db.Columns.IgnoreQueryFilters([SoftDelete.Filter])
+            .Where(column => tasks.Select(row => row.ColumnId).Contains(column.Id))
+            .ForNoKeyUpdate(LockLevel.Column)
+            .Select(column => new { column.Id, column.DeletedAt })
+            .ToListAsync(cancellationToken);
+        var purged = await Find(projectId, task, includeTrash: true)
+            .ForNoKeyUpdate(LockLevel.Task)
+            .SingleOrDefaultAsync(cancellationToken);
+        if (purged is null || columns.Find(column => column.Id == purged.ColumnId) is not { } column)
+        {
+            return null;
+        }
+
+        var columnInTrash = column.DeletedAt is not null;
+        return purged.IsInTrash || columnInTrash ? (purged, columnInTrash) : null;
     }
 
     public async Task<TaskForMove?> GetForMoveAsync(
@@ -212,10 +289,13 @@ internal sealed class TaskRepository(FloweDbContext db, UnitOfWork unitOfWork) :
 
     private static TaskColumn ColumnOf(Guid id, bool isDone, ColumnName name) => new(id, isDone, name.Value);
 
-    /// <summary>A task of the project only, by ID or by the number of its task key (architecture: Authorization).</summary>
-    private IQueryable<TaskItem> Find(Guid projectId, TaskLocator task)
+    /// <summary>
+    /// A task of the project only, by ID or by the number of its task key (architecture:
+    /// Authorization); on the board, or also in the trash.
+    /// </summary>
+    private IQueryable<TaskItem> Find(Guid projectId, TaskLocator task, bool includeTrash = false)
     {
-        var tasks = db.Tasks.Where(row => row.ProjectId == projectId);
+        var tasks = (includeTrash ? db.Tasks.IgnoreQueryFilters([SoftDelete.Filter]) : db.Tasks).Where(row => row.ProjectId == projectId);
         return task.Id is { } id ? tasks.Where(row => row.Id == id)
             : task.Key is { } key ? tasks.Where(row => row.Number == key.Number)
             : tasks.Where(_ => false);

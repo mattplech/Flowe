@@ -62,8 +62,13 @@
   color: var(--color-text-muted);
 }
 
+/*
+ * React Aria limits the popover's height to the room on screen; a longer list scrolls within it.
+ * Spilling over instead would scroll the page or the sheet below it, which closes the popover.
+ */
 .popover {
   min-width: var(--trigger-width);
+  overflow-y: auto;
   border: 1px solid var(--color-line);
   border-radius: var(--radius-control);
   background: var(--color-surface);

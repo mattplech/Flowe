@@ -13,8 +13,14 @@ public sealed record TagRenamed(Guid ProjectId, Guid TagId, string OldName, stri
 /// <summary>A tag got a new color; <paramref name="Name"/> is its name at the time.</summary>
 public sealed record TagRecolored(Guid ProjectId, Guid TagId, string Name, PaletteColor OldColor, PaletteColor NewColor) : IDomainEvent;
 
-/// <summary>
-/// A tag was deleted for good, together with its place on every task, which the trash will turn
-/// into moving it there (requirements §8.11).
-/// </summary>
+/// <summary>A tag was moved to the trash, which hides it from every task (requirements §8.6, §8.8).</summary>
 public sealed record TagDeleted(Guid ProjectId, Guid TagId, string Name) : IDomainEvent;
+
+/// <summary>A tag came back from the trash, with its places on tasks (requirements §8.6).</summary>
+public sealed record TagRestored(Guid ProjectId, Guid TagId, string Name) : IDomainEvent;
+
+/// <summary>
+/// A tag was deleted permanently from the trash, together with its places on tasks, by a user or by
+/// the 30-day purge (requirements §8.8).
+/// </summary>
+public sealed record TagPurged(Guid ProjectId, Guid TagId, string Name) : IDomainEvent;

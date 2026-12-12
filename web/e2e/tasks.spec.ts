@@ -77,14 +77,13 @@ test('tasks are created, opened by their address, edited with care and deleted',
   await expect(page).not.toHaveURL(/\?task=/);
   await expect(card).toHaveAccessibleName(/-1: Write the FAQ page$/);
 
+  // Deleting moves the task to the trash without asking; "Undo" restores it (requirements §8.11).
   await card.click();
   await taskOption(page, 'Delete task');
-  await page
-    .getByRole('dialog', { name: 'Delete task?' })
-    .getByRole('button', { name: 'Delete task' })
-    .click();
   await expect(page).not.toHaveURL(/\?task=/);
   await expect(page.getByRole('button', { name: /-1: Write the FAQ page$/ })).toBeHidden();
+  await page.getByRole('region', { name: 'Undo' }).getByRole('button', { name: 'Undo' }).click();
+  await expect(page.getByRole('button', { name: /-1: Write the FAQ page$/ })).toBeVisible();
 
   // Firefox's page process crashes when Playwright and axe both compute the accessible name of an
   // element named by aria-labelledby, such as the form's fields (see sign-in.spec.ts). So the edit

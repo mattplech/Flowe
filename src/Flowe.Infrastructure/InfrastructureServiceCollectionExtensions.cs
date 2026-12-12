@@ -19,6 +19,7 @@ using Flowe.Application.Registration;
 using Flowe.Application.Setup;
 using Flowe.Application.Tags;
 using Flowe.Application.Tasks;
+using Flowe.Application.Trash;
 using Flowe.Application.Users;
 using Flowe.Infrastructure.Accounts;
 using Flowe.Infrastructure.Files;
@@ -99,6 +100,8 @@ public static class InfrastructureServiceCollectionExtensions
         services.AddScoped<ITaskReader, TaskReader>();
         services.AddScoped<ITagRepository, TagRepository>();
         services.AddScoped<ITagReader, TagReader>();
+        services.AddScoped<ITrashReader, TrashReader>();
+        services.AddScoped<ITrashRepository, TrashRepository>();
         services.AddScoped<IInviteLinkRepository, InviteLinkRepository>();
         services.AddScoped<IInviteReader, InviteReader>();
         services.AddScoped<IUserReader, UserReader>();

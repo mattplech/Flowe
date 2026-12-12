@@ -3,6 +3,7 @@
 using Flowe.Application.Boards;
 using Flowe.Application.Boards.GetBoard;
 using Flowe.Application.Columns.CreateColumn;
+using Flowe.Application.Columns.DeleteColumn;
 using Flowe.Application.Columns.SetSortMode;
 using Flowe.Application.Columns.UpdateColumn;
 using Flowe.Application.Common.Actors;
@@ -21,8 +22,10 @@ using Flowe.Application.Setup;
 using Flowe.Application.Setup.CompleteSetup;
 using Flowe.Application.Tags;
 using Flowe.Application.Tags.CreateTag;
+using Flowe.Application.Tags.DeleteTag;
 using Flowe.Application.Tasks;
 using Flowe.Application.Tasks.CreateTask;
+using Flowe.Application.Tasks.DeleteTask;
 using Flowe.Application.Users;
 using Microsoft.Extensions.Logging;
 
@@ -64,6 +67,11 @@ public sealed partial class DemoStartup(
         foreach (var personal in DemoContent.PersonalSettings)
         {
             await ApplyPersonalSettingsAsync(personal, cancellationToken);
+        }
+
+        foreach (var deletion in DemoContent.Trash)
+        {
+            await DeleteAsync(deletion, cancellationToken);
         }
 
         LogSampleDataAdded(logger, DemoAccounts.Summary, DemoAccounts.Password);
@@ -201,6 +209,33 @@ public sealed partial class DemoStartup(
                 await requests.SendAsync<SetSortMode, Unit>(new SetSortMode(sort.ProjectKey, columnId, sort.Mode), actor, cancellationToken),
                 $"{user} sorting {sort.Column} of {sort.ProjectKey}");
         }
+    }
+
+    /// <summary>Moves a task, tag or column to the trash, as its deleter would on the board.</summary>
+    private async Task DeleteAsync(DemoDeletion deletion, CancellationToken cancellationToken)
+    {
+        var actor = ActorOf(deletion.By);
+        var step = $"{deletion.By.Username} deleting {deletion.Task ?? deletion.Tag ?? deletion.Column} in {deletion.ProjectKey}";
+        var board = Expect(
+            await requests.QueryAsync<GetBoard, Board>(new GetBoard(deletion.ProjectKey), actor, cancellationToken),
+            step);
+        var deleted = deletion switch
+        {
+            { Task: { } title } => await requests.SendAsync<DeleteTask, Unit>(
+                new DeleteTask(board.Tasks.Single(task => task.Title == title).Key),
+                actor,
+                cancellationToken),
+            { Tag: { } name } => await requests.SendAsync<DeleteTag, Unit>(
+                new DeleteTag(deletion.ProjectKey, board.Tags.Single(tag => tag.Name == name).Id),
+                actor,
+                cancellationToken),
+            { Column: { } name } => await requests.SendAsync<DeleteColumn, Unit>(
+                new DeleteColumn(deletion.ProjectKey, board.Columns.Single(column => column.Name == name).Id),
+                actor,
+                cancellationToken),
+            _ => throw new InvalidOperationException("A deletion names a task, a tag or a column."),
+        };
+        Expect(deleted, step);
     }
 
     private async Task<PendingInvitation> InviteAsync(DemoProject project, DemoMember member, CancellationToken cancellationToken) =>

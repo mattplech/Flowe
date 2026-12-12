@@ -28,6 +28,7 @@ export { compareKeys, keyBetween } from './orderKeys';
 export {
   flushPendingRemovals,
   maxPendingRemovals,
+  offerUndo,
   pauseRemoval,
   resumeRemoval,
   scheduleRemoval,

@@ -52,7 +52,7 @@ export function useTaskTagChanges(projectKey: string) {
         ),
       onSuccess: refresh,
     }),
-    /** Deletes a tag for good, removing it from every task, until the trash exists (requirements §8.11). */
+    /** Moves a tag to the trash, which hides it from every task; "Undo" restores it (requirements §8.8). */
     remove: useMutation({
       mutationFn: (id: string) =>
         unwrap(
@@ -61,6 +61,16 @@ export function useTaskTagChanges(projectKey: string) {
           }),
         ),
       onSuccess: refresh,
+    }),
+    /** Takes a tag out of the trash with its places on tasks (requirements §8.6). */
+    restore: useMutation({
+      mutationFn: (id: string) =>
+        unwrap(
+          api.POST('/api/v1/projects/{project}/tags/{tagId}/restore', {
+            params: { path: { project: projectKey, tagId: id } },
+          }),
+        ),
+      onSettled: refresh,
     }),
   };
 }

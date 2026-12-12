@@ -69,10 +69,17 @@ public sealed class TaskItem : AggregateRoot
     /// <summary>Set while the task is in the done column (requirements §8.2).</summary>
     public DateTimeOffset? CompletedAt { get; private set; }
 
-    /// <summary>When the task went to the trash; the trash arrives with step 5 (requirements §5.4, §8.8).</summary>
+    /// <summary>
+    /// When the task went to the trash on its own (requirements §8.8). A task deleted together with
+    /// its column keeps none: the column's mark takes it off the board (ADR 0009).
+    /// </summary>
     public DateTimeOffset? DeletedAt { get; private set; }
 
+    /// <summary>Who moved the task to the trash.</summary>
     public Guid? DeletedBy { get; private set; }
+
+    /// <summary>Whether the task was moved to the trash on its own.</summary>
+    public bool IsInTrash => DeletedAt is not null;
 
     /// <summary>Increases with every edit of the title, description, priority or due date, for conflict detection (ADR 0007).</summary>
     public int Version { get; private set; }
@@ -358,8 +365,74 @@ public sealed class TaskItem : AggregateRoot
         Raise(new TaskTagRemoved(ProjectId, Id, key.Value, Title.Value, tagId, tagName));
     }
 
-    /// <summary>Deletes the task for good, until the trash exists (requirements §8.11).</summary>
-    public void Delete(TaskKey key) => Raise(new TaskDeleted(ProjectId, Id, key.Value, Title.Value));
+    /// <summary>
+    /// Moves the task to the project's trash (requirements §8.8). It keeps its column and its place,
+    /// which stay reserved for a restore. A task already in the trash stays as it was.
+    /// </summary>
+    /// <param name="key">The task's key, for the event that records the change.</param>
+    /// <param name="userId">Who deletes it.</param>
+    /// <param name="now">The time of the deletion, from which the trash counts its 30 days.</param>
+    public void MoveToTrash(TaskKey key, Guid userId, DateTimeOffset now)
+    {
+        if (IsInTrash)
+        {
+            return;
+        }
+
+        DeletedAt = now;
+        DeletedBy = userId;
+        Revision++;
+        Raise(new TaskDeleted(ProjectId, Id, key.Value, Title.Value));
+    }
+
+    /// <summary>
+    /// Takes the task out of the trash (requirements §8.8): back to its own column at its own place,
+    /// or into another column, which counts as a move from its own column to that one for
+    /// "Completed at" (requirements §8.2). A task deleted together with its column, which has no mark
+    /// of its own, is restored only by being moved to another column; one whose column is on the
+    /// board and that isn't in the trash changes nothing.
+    /// </summary>
+    /// <param name="key">The task's key, for the event that records the change.</param>
+    /// <param name="from">The column the task belongs to.</param>
+    /// <param name="to">The column it returns to: <paramref name="from"/>, or another column on the board.</param>
+    /// <param name="orderKey">Its place in <paramref name="to"/>; needed only when that is another column.</param>
+    /// <param name="now">The time of the restore, which becomes "Updated at" when the column changes.</param>
+    public void Restore(TaskKey key, TaskColumn from, TaskColumn to, OrderKey? orderKey, DateTimeOffset now)
+    {
+        if (from.Id != ColumnId)
+        {
+            throw new ArgumentException("The restore starts in the task's column.", nameof(from));
+        }
+
+        var moves = to.Id != ColumnId;
+        if (!moves && !IsInTrash)
+        {
+            return;
+        }
+
+        if (moves)
+        {
+            ColumnId = to.Id;
+            OrderKey = orderKey ?? throw new ArgumentNullException(nameof(orderKey), "A task restored to another column needs a place there.");
+            UpdatedAt = now;
+            if (to.IsDone && !from.IsDone)
+            {
+                CompletedAt = now;
+            }
+            else if (!to.IsDone && from.IsDone)
+            {
+                CompletedAt = null;
+            }
+        }
+
+        DeletedAt = null;
+        DeletedBy = null;
+        Revision++;
+        Raise(new TaskRestored(ProjectId, Id, key.Value, Title.Value, from.Id, from.Name, to.Id, to.Name));
+    }
+
+    /// <summary>Records that the task is deleted permanently from the trash; the repository removes its row (requirements §8.8).</summary>
+    public void Purge(TaskKey key) => Raise(new TaskPurged(ProjectId, Id, key.Value, Title.Value));
 
     /// <summary>The level as the API names it, so the log reads like the API.</summary>
     private static string PriorityName(TaskPriority priority) => priority.ToString().ToLowerInvariant();

@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import type { QueryClient } from '@tanstack/react-query';
-import { useQueryClient, useSuspenseQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient, useSuspenseQuery } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
 import { useEffect, useEffectEvent, useState } from 'react';
-import { ApiError, conflictOf } from '../../shared/api';
+import { ApiError, conflictOf, itemInTrashOf } from '../../shared/api';
+import { offerUndo } from '../../shared/lib';
 import { ConflictColor, UndoPopups, type ConflictChange } from '../../shared/ui';
 import { sessionQuery } from '../auth';
 import {
@@ -20,6 +21,8 @@ import { ActivityDialog } from '../activity';
 import { CreateTaskDialog, summaryOf, TaskDetailDialog } from '../task-detail';
 import {
   boardQuery,
+  restoreColumn,
+  restoreTask,
   useAddColumn,
   useBoardCache,
   useDeleteColumn,
@@ -35,6 +38,8 @@ import {
   type ColumnChanges,
 } from './api';
 import { BoardView, type BoardNotice } from './BoardView';
+import { useMinuteClock } from './useMinuteClock';
+import { canSeeTrash, trashQuery } from './trashApi';
 
 /** Loads the board before the page opens; a cached board is shown at once and refreshed. */
 export async function loadBoardPage(queryClient: QueryClient, projectKey: string) {
@@ -61,6 +66,9 @@ export async function loadBoardPage(queryClient: QueryClient, projectKey: string
  * the home page's recent projects (requirements §13.8). Deleting the
  * project, or leaving it, returns to the home page. Removals the user can still undo,
  * such as unassigning someone, show their popups here and are sent when the board is left (ADR 0041).
+ *
+ * Deleting a task or a column moves it to the trash, and its "Undo" popup restores it (requirements
+ * §8.8). The header's Trash button, for users who see anything there, opens `/p/{key}/trash`.
  */
 export function BoardPage({
   projectKey,
@@ -96,6 +104,21 @@ export function BoardPage({
   const isMember = board.members.some((member) => member.id === userId);
   const mayOpenSettings = canOpenSettings(board.permissions);
   const mayReadActivity = board.permissions.includes('viewActivityLog');
+  const mayManageTags = board.permissions.includes('manageTags');
+  // The task dialogs' tag pickers offer to restore a tag in the trash rather than create one with
+  // its name (requirements §8.6); only users with ManageTags see tags there. Loading the trash
+  // counts as a board load, so it is loaded only once a picker's search names no tag, and then
+  // kept for a while; changes to the tags in the settings load it again. A stale name only changes
+  // the offer: creating a tag with a name in the trash restores that tag anyway.
+  const [needsTagsInTrash, setNeedsTagsInTrash] = useState(false);
+  const trash = useQuery({
+    ...trashQuery(key),
+    enabled: mayManageTags && needsTagsInTrash,
+    staleTime: 5 * 60_000,
+  });
+  const needTagsInTrash = () => {
+    setNeedsTagsInTrash(true);
+  };
 
   /** Leaves the board for the home page; the board goes from the cache once the page has left it. */
   const leaveBoard = () => {
@@ -111,6 +134,9 @@ export function BoardPage({
   };
   const openActivity = () => {
     void navigate({ search: { activity: '' } });
+  };
+  const openTrash = () => {
+    void navigate({ to: '/p/$key/trash', params: { key } });
   };
 
   const addColumn = useAddColumn(key);
@@ -141,7 +167,7 @@ export function BoardPage({
   const report = (error: unknown) => {
     if (!(error instanceof ApiError)) {
       setNotice({ message: 'Flowe can’t be reached. Check your connection and try again.' });
-    } else if (error.code === 'column.not_found') {
+    } else if (error.code === 'column.not_found' || error.code === 'task.not_found') {
       setNotice({ message: 'This column has been deleted in the meantime.', onReload: reload });
     } else {
       setNotice({ message: error.message });
@@ -211,6 +237,7 @@ export function BoardPage({
         onOpenDetails={openDetails}
         onOpenSettings={mayOpenSettings ? openSettings : undefined}
         onOpenActivity={mayReadActivity ? openActivity : undefined}
+        onOpenTrash={canSeeTrash(board.permissions) ? openTrash : undefined}
         onFavoriteChange={
           isMember
             ? (favorite) => {
@@ -252,7 +279,17 @@ export function BoardPage({
         }}
         onDeleteColumn={(column) => {
           setNotice(undefined);
-          deleteColumn.mutate(column.id, { onError: report });
+          deleteColumn.mutate(column.id, {
+            onSuccess: () => {
+              offerUndo({
+                message: `“${column.name}” moved to the trash`,
+                undo: () => {
+                  restoreColumn(key, column.id).then(() => void cache.refresh(), report);
+                },
+              });
+            },
+            onError: report,
+          });
         }}
         columnActions={{
           onRename: async (column, name) => {
@@ -261,6 +298,21 @@ export function BoardPage({
               await editColumn(column, { name });
               return undefined;
             } catch (error) {
+              // A name in the trash closes the field: the board offers to restore that column (§8.2).
+              const trashed = itemInTrashOf(error);
+              if (trashed !== undefined) {
+                setNotice({
+                  message: `A column named “${trashed.name}” is in the trash.`,
+                  action: {
+                    label: 'Restore it',
+                    onPress: () => {
+                      setNotice(undefined);
+                      restoreColumn(key, trashed.id).then(() => void cache.refresh(), report);
+                    },
+                  },
+                });
+                return undefined;
+              }
               // A name that is taken or invalid is explained at the field, which stays open.
               if (
                 error instanceof ApiError &&
@@ -360,6 +412,7 @@ export function BoardPage({
           onDeleted={leaveBoard}
           onTaskTagsChanged={() => {
             void cache.refresh();
+            void queryClient.invalidateQueries({ queryKey: trashQuery(key).queryKey });
           }}
         />
       )}
@@ -378,7 +431,9 @@ export function BoardPage({
           column={creatingIn}
           members={board.members}
           projectTags={board.tags}
-          canManageTags={board.permissions.includes('manageTags')}
+          tagsInTrash={trash.data?.tags}
+          onNeedTagsInTrash={needTagsInTrash}
+          canManageTags={mayManageTags}
           onClose={() => {
             setCreatingIn(undefined);
           }}
@@ -400,7 +455,9 @@ export function BoardPage({
           members={board.members}
           projectTags={board.tags}
           canEdit={board.permissions.includes('updateTask')}
-          canManageTags={board.permissions.includes('manageTags')}
+          tagsInTrash={trash.data?.tags}
+          onNeedTagsInTrash={needTagsInTrash}
+          canManageTags={mayManageTags}
           canDelete={board.permissions.includes('deleteTask')}
           canViewHistory={mayReadActivity}
           now={now}
@@ -411,6 +468,14 @@ export function BoardPage({
           onDeleted={(task) => {
             cache.update((current) => withoutTask(current, task.id));
             closeDialog();
+            offerUndo({
+              message: `${task.key} moved to the trash`,
+              undo: () => {
+                restoreTask(task.key).then((restored) => {
+                  cache.update((current) => withTask(current, restored));
+                }, report);
+              },
+            });
           }}
           onTagCreated={(tag) => {
             cache.update((current) => withTag(current, tag));
@@ -419,20 +484,6 @@ export function BoardPage({
       )}
     </>
   );
-}
-
-/** The current time, renewed every minute, so "Edited 5 minutes ago" and due dates stay current. */
-function useMinuteClock(): Date {
-  const [now, setNow] = useState(() => new Date());
-  useEffect(() => {
-    const timer = setInterval(() => {
-      setNow(new Date());
-    }, 60_000);
-    return () => {
-      clearInterval(timer);
-    };
-  }, []);
-  return now;
 }
 
 /** The column's fields that someone else changed since the user saw it (requirements §9.1). */

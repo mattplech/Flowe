@@ -13,11 +13,18 @@ import {
   phoneQuery,
   useMediaQuery,
 } from '../../shared/ui';
-import { createTag, useCreateTask, type ProjectMember, type TaskDetail, type TaskTag } from './api';
+import {
+  createTag,
+  restoreTag,
+  useCreateTask,
+  type ProjectMember,
+  type TaskDetail,
+  type TaskTag,
+} from './api';
 import { AssigneesField } from './AssigneesField';
 import { ColumnLabel, type TaskColumn } from './ColumnLabel';
 import { DiscardChangesDialog } from './DiscardChangesDialog';
-import { TagsField } from './TagsField';
+import { TagsField, type TagInTrash } from './TagsField';
 import styles from './TaskDialog.module.css';
 import { TaskDialogFrame } from './TaskDialogFrame';
 import { differ, dueAtOf, emptyTask, TaskForm, type TaskFormValues } from './TaskForm';
@@ -36,6 +43,8 @@ export function CreateTaskDialog({
   column,
   members,
   projectTags,
+  tagsInTrash,
+  onNeedTagsInTrash,
   canManageTags,
   onClose,
   onCreated,
@@ -48,11 +57,15 @@ export function CreateTaskDialog({
   members: readonly ProjectMember[];
   /** The project's tags, which the tag picker offers. */
   projectTags: readonly TaskTag[];
+  /** With ManageTags: the project's tags in the trash, which the tag picker offers to restore. */
+  tagsInTrash?: readonly TagInTrash[] | undefined;
+  /** Asks for `tagsInTrash`, once a search in the tag picker names no tag. */
+  onNeedTagsInTrash?: (() => void) | undefined;
   /** ManageTags: the tag picker also creates tags (requirements §8.6). */
   canManageTags: boolean;
   onClose: () => void;
   onCreated: (task: TaskDetail) => void;
-  /** A tag created from the tag picker, for the board's tags. */
+  /** A tag created or restored from the tag picker, for the board's tags. */
   onTagCreated: (tag: TaskTag) => void;
 }) {
   const isPhone = useMediaQuery(phoneQuery);
@@ -219,6 +232,25 @@ export function CreateTaskDialog({
                     setCreatedTags((current) => [...current, created]);
                     setTagIds((ids) => [...ids, created.id]);
                     onTagCreated(created);
+                    return true;
+                  } catch (failure) {
+                    setTagError(
+                      failure instanceof ApiError
+                        ? failure.message
+                        : 'Flowe can’t be reached. Check your connection and try again.',
+                    );
+                    return false;
+                  }
+                }}
+                tagsInTrash={tagsInTrash}
+                onNeedTagsInTrash={onNeedTagsInTrash}
+                onRestore={async (tagId) => {
+                  setTagError(undefined);
+                  try {
+                    const restored = await restoreTag(projectKey, tagId);
+                    setCreatedTags((current) => [...current, restored]);
+                    setTagIds((ids) => [...ids, restored.id]);
+                    onTagCreated(restored);
                     return true;
                   } catch (failure) {
                     setTagError(

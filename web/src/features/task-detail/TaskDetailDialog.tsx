@@ -19,7 +19,6 @@ import {
   Button,
   CloseIcon,
   ConflictNotice,
-  Dialog,
   DialogButtons,
   DueDate,
   IconButton,
@@ -35,6 +34,7 @@ import {
 import {
   createTag,
   removeAssignee,
+  restoreTag,
   removeTag,
   taskQuery,
   useAddAssignee,
@@ -53,7 +53,7 @@ import { taskConflictChanges } from './conflicts';
 import { DiscardChangesDialog } from './DiscardChangesDialog';
 import styles from './TaskDialog.module.css';
 import { TaskDialogFrame } from './TaskDialogFrame';
-import { TagsField } from './TagsField';
+import { TagsField, type TagInTrash } from './TagsField';
 import { differ, dueAtOf, TaskForm, valuesOf, type TaskFormValues } from './TaskForm';
 
 const formId = 'edit-task';
@@ -72,6 +72,11 @@ export interface TaskDetailDialogProps {
   canEdit: boolean;
   /** ManageTags: the tag picker also creates tags (requirements §8.6). */
   canManageTags: boolean;
+  /** With ManageTags: the project's tags in the trash, which the tag picker offers to restore. */
+  tagsInTrash?: readonly TagInTrash[] | undefined;
+  /** Asks for `tagsInTrash`, once a search in the tag picker names no tag. */
+  onNeedTagsInTrash?: (() => void) | undefined;
+  /** DeleteTask: "Delete task" moves the task to the trash (requirements §8.8). */
   canDelete: boolean;
   /** ViewActivityLog: the dialog shows the task's history (requirements §8.3, §10.1). */
   canViewHistory?: boolean | undefined;
@@ -81,7 +86,7 @@ export interface TaskDetailDialogProps {
   /** The task as the server returned it after a change, for the board's card. */
   onChanged: (task: TaskDetail) => void;
   onDeleted: (task: TaskDetail) => void;
-  /** A tag created from the tag picker, for the board's tags. */
+  /** A tag created or restored from the tag picker, for the board's tags. */
   onTagCreated: (tag: TaskTag) => void;
 }
 
@@ -142,6 +147,8 @@ function LoadedTaskDialog({
   projectTags,
   canEdit,
   canManageTags,
+  tagsInTrash,
+  onNeedTagsInTrash,
   canDelete,
   canViewHistory = false,
   now,
@@ -158,7 +165,6 @@ function LoadedTaskDialog({
   const [editing, setEditing] = useState<{ values: TaskFormValues; base: TaskDetail }>();
   // The task as someone else left it, after a save was refused because of their change.
   const [conflict, setConflict] = useState<TaskDetail>();
-  const [deleting, setDeleting] = useState(false);
   const [notice, setNotice] = useState<Notice>();
   const update = useUpdateTask();
   const remove = useDeleteTask();
@@ -248,6 +254,24 @@ function LoadedTaskDialog({
     );
   };
 
+  /** Moves the task to the trash; the board shows the "Undo" popup that restores it (requirements §8.8). */
+  const deleteTask = () => {
+    setNotice(undefined);
+    remove.mutate(task.key, {
+      onSuccess: () => {
+        onDeleted(task);
+      },
+      onError: (error) => {
+        setNotice({
+          message:
+            error instanceof ApiError
+              ? error.message
+              : 'Flowe can’t be reached. Check your connection and try again.',
+        });
+      },
+    });
+  };
+
   const actions: Action[] = [
     ...(canEdit && editing === undefined
       ? [{ id: 'edit', label: 'Edit', icon: <PencilIcon size={16} aria-hidden /> }]
@@ -272,7 +296,7 @@ function LoadedTaskDialog({
           if (action === 'edit') {
             startEditing();
           } else {
-            setDeleting(true);
+            deleteTask();
           }
         }}
       />
@@ -404,6 +428,21 @@ function LoadedTaskDialog({
           const created = await createTag(projectKey, { name, color });
           onTagCreated(created);
           const saved = await addTag.mutateAsync({ taskKey: task.key, tagId: created.id });
+          onChanged(saved);
+          return true;
+        } catch (error) {
+          reportListError(error);
+          return false;
+        }
+      }}
+      tagsInTrash={tagsInTrash}
+      onNeedTagsInTrash={onNeedTagsInTrash}
+      onRestore={async (tagId) => {
+        setNotice(undefined);
+        try {
+          const restored = await restoreTag(projectKey, tagId);
+          onTagCreated(restored);
+          const saved = await addTag.mutateAsync({ taskKey: task.key, tagId: restored.id });
           onChanged(saved);
           return true;
         } catch (error) {
@@ -580,52 +619,6 @@ function LoadedTaskDialog({
           blocker.reset?.();
         }}
       />
-      <Dialog
-        title="Delete task?"
-        isOpen={deleting}
-        onClose={() => {
-          setDeleting(false);
-        }}
-        footer={
-          <DialogButtons>
-            <Button
-              variant="secondary"
-              onPress={() => {
-                setDeleting(false);
-              }}
-            >
-              Cancel
-            </Button>
-            <Button
-              variant="danger"
-              isDisabled={remove.isPending}
-              onPress={() => {
-                remove.mutate(task.key, {
-                  onSuccess: () => {
-                    setDeleting(false);
-                    onDeleted(task);
-                  },
-                  onError: (error) => {
-                    setDeleting(false);
-                    setNotice({
-                      message:
-                        error instanceof ApiError
-                          ? error.message
-                          : 'Flowe can’t be reached. Check your connection and try again.',
-                    });
-                  },
-                });
-              }}
-            >
-              Delete task
-            </Button>
-          </DialogButtons>
-        }
-      >
-        <p className={clsx(styles.dialogText)}>
-          {task.key} “<bdi>{task.title}</bdi>” will be deleted for good. This can’t be undone.
-        </p>
-      </Dialog>
     </>
   );
 }

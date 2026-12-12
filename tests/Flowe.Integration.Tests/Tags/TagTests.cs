@@ -141,7 +141,7 @@ public sealed class TagTests(FloweApp app) : IClassFixture<FloweApp>, IAsyncLife
     }
 
     [Fact]
-    public async Task Deleting_a_tag_removes_it_from_every_task_and_is_browser_only_destructive_work()
+    public async Task A_tag_in_the_trash_is_hidden_from_every_task_and_comes_back_with_its_places()
     {
         var (owner, key, projectId, column) = await ProjectAsync();
         var design = await owner.CreateTagAsync(key, "Design");
@@ -158,11 +158,68 @@ public sealed class TagTests(FloweApp app) : IClassFixture<FloweApp>, IAsyncLife
             (await again.ReadErrorCodeAsync()).ShouldBe("tag.not_found");
         }
 
-        using var read = await owner.GetTaskAsync(task);
-        (await read.Content.ReadFromJsonAsync<JsonElement>(Cancellation)).GetProperty("tags").GetArrayLength().ShouldBe(0);
+        (await TagsOfAsync(owner, task)).ShouldBe(0);
         (await owner.ReadBoardAsync(key)).GetProperty("tags").GetArrayLength().ShouldBe(0);
+        (await app.QueryAsAppAsync(db => db.TaskTags.CountAsync(row => row.TagId == design, Cancellation))).ShouldBe(1);
+
+        (await owner.RestoreTagAsync(key, design)).EnsureSuccessStatusCode();
+        (await TagsOfAsync(owner, task)).ShouldBe(1);
         (await ActionsAsync(projectId)).ShouldContain(ActivityActions.TagDeleted);
+        (await ActionsAsync(projectId)).ShouldContain(ActivityActions.TagRestored);
+    }
+
+    [Fact]
+    public async Task Creating_a_tag_with_the_name_of_one_in_the_trash_restores_it_and_renaming_to_it_is_refused()
+    {
+        var (owner, key, _, column) = await ProjectAsync();
+        var design = await owner.CreateTagAsync(key, "Design", "rose");
+        var copy = await owner.CreateTagAsync(key, "Copy");
+        var task = (await ReadAsync(await owner.TryCreateTaskAsync(key, new { columnId = column, title = "Tagged", tags = new[] { design } })))
+            .GetProperty("key").GetString()!;
+        (await owner.DeleteTagAsync(key, design)).EnsureSuccessStatusCode();
+
+        using (var renamed = await owner.UpdateTagAsync(key, copy, new { name = "design" }))
+        {
+            var problem = await renamed.Content.ReadFromJsonAsync<JsonElement>(Cancellation);
+            renamed.StatusCode.ShouldBe(HttpStatusCode.Conflict);
+            problem.GetProperty("code").GetString().ShouldBe("tag.name_in_trash");
+            problem.GetProperty("current").GetProperty("id").GetGuid().ShouldBe(design);
+        }
+
+        using var created = await owner.TryCreateTagAsync(key, "DESIGN", "teal");
+        var restored = await ReadAsync(created);
+
+        created.StatusCode.ShouldBe(HttpStatusCode.Created);
+        (restored.GetProperty("id").GetGuid(), restored.GetProperty("name").GetString(), restored.GetProperty("color").GetString())
+            .ShouldBe((design, "DESIGN", "teal"));
+        (await TagsOfAsync(owner, task)).ShouldBe(1);
+    }
+
+    [Fact]
+    public async Task Deleting_a_tag_permanently_removes_it_from_every_task_and_is_browser_only_destructive_work()
+    {
+        var (owner, key, projectId, column) = await ProjectAsync();
+        var design = await owner.CreateTagAsync(key, "Design");
+        await owner.TryCreateTaskAsync(key, new { columnId = column, title = "Tagged", tags = new[] { design } });
+
+        using (var notInTrash = await owner.PurgeTagAsync(key, design))
+        {
+            (await notInTrash.ReadErrorCodeAsync()).ShouldBe("tag.not_found");
+        }
+
+        (await owner.DeleteTagAsync(key, design)).EnsureSuccessStatusCode();
+        (await owner.PurgeTagAsync(key, design)).StatusCode.ShouldBe(HttpStatusCode.NoContent);
+
         (await app.QueryAsAppAsync(db => db.TaskTags.CountAsync(row => row.TagId == design, Cancellation))).ShouldBe(0);
+        (await ActionsAsync(projectId)).ShouldContain(ActivityActions.TagPurged);
+        using var created = await owner.TryCreateTagAsync(key, "Design");
+        (await ReadAsync(created)).GetProperty("id").GetGuid().ShouldNotBe(design);
+    }
+
+    private static async Task<int> TagsOfAsync(Browser browser, string task)
+    {
+        using var read = await browser.GetTaskAsync(task);
+        return (await read.Content.ReadFromJsonAsync<JsonElement>(Cancellation)).GetProperty("tags").GetArrayLength();
     }
 
     [Fact]

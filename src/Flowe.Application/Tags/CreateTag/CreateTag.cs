@@ -9,7 +9,9 @@ namespace Flowe.Application.Tags.CreateTag;
 
 /// <summary>
 /// Creates a tag for the project's tasks, in the project settings or from a task's tag picker
-/// (requirements §8.6). Names are unique within the project regardless of letter case.
+/// (requirements §8.6). Names are unique within the project regardless of letter case. When a tag
+/// in the trash has the name, that tag is restored instead, with its places on tasks, and takes the
+/// new spelling and color.
 /// </summary>
 /// <param name="ProjectKeyOrId">The project, by key or internal ID.</param>
 /// <param name="Tag">The new tag.</param>

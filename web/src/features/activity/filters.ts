@@ -29,6 +29,7 @@ export const groupLabels: Record<ActivityGroup, string> = {
   members: 'Members and invitations',
   project: 'Project',
   tags: 'Tags',
+  trash: 'Trash',
 };
 
 export const presetLabels: Record<PresetRange, string> = {
@@ -109,6 +110,7 @@ const groupObjects: Record<ActivityGroup, string> = {
   members: 'any members or invitations',
   project: 'the project’s name, description, color or owner',
   tags: 'any tags',
+  trash: 'anything in the trash',
 };
 
 /**

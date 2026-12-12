@@ -50,7 +50,7 @@ describe('what an activity entry says (requirements §10.1)', () => {
       'Tomás Silva (via Claude) changed the priority of WEB-42 Cookie-free analytics from Normal to High',
     );
     expect(text({ entry: viaToken }).textContent).toBe(
-      'Tomás Silva (via API token ‘Release bot’) deleted WEB-42 Cookie-free analytics',
+      'Tomás Silva (via API token ‘Release bot’) moved WEB-42 Cookie-free analytics to the trash',
     );
   });
 
@@ -63,8 +63,34 @@ describe('what an activity entry says (requirements §10.1)', () => {
       }),
     });
 
-    expect(container.textContent).toBe('Mira Kowalski deleted WEB-29 Old blog theme');
+    expect(container.textContent).toBe('Mira Kowalski moved WEB-29 Old blog theme to the trash');
     expect(container.querySelector('a')).toBeNull();
+  });
+
+  it('tells restoring and deleting permanently apart, with the column a task was restored to', () => {
+    const gone = { id: 'task-29', key: 'WEB-29', title: 'Old blog theme', exists: false };
+    const target = { type: 'task' as const, id: 'task-29', label: 'WEB-29', user: null };
+    const restored = text({
+      entry: entry({
+        action: 'task.restored',
+        task: { ...gone, exists: true },
+        target,
+        changes: [change('column', 'Review', 'Done')],
+      }),
+    });
+    const purged = text({
+      entry: entry({
+        action: 'task.purged',
+        actor: { user: null, channel: 'system', clientName: 'System' },
+        task: gone,
+        target,
+      }),
+    });
+
+    expect(restored.textContent).toBe(
+      'Mira Kowalski restored WEB-29 Old blog theme from the trash to Done',
+    );
+    expect(purged.textContent).toBe('System deleted WEB-29 Old blog theme permanently');
   });
 
   it('names a description change without its text, and several fields in one sentence', () => {

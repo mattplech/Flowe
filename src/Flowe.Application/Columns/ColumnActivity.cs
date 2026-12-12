@@ -12,7 +12,9 @@ internal sealed class ColumnActivity(ActivityRecorder recorder)
         IInTransactionEventHandler<ColumnRenamed>,
         IInTransactionEventHandler<ColumnRecolored>,
         IInTransactionEventHandler<ColumnMoved>,
-        IInTransactionEventHandler<ColumnDeleted>
+        IInTransactionEventHandler<ColumnDeleted>,
+        IInTransactionEventHandler<ColumnRestored>,
+        IInTransactionEventHandler<ColumnPurged>
 {
     public Task HandleAsync(ColumnCreated domainEvent, CancellationToken cancellationToken) =>
         Record(domainEvent.ProjectId, ActivityActions.ColumnCreated, domainEvent.ColumnId, domainEvent.Name);
@@ -38,6 +40,12 @@ internal sealed class ColumnActivity(ActivityRecorder recorder)
 
     public Task HandleAsync(ColumnDeleted domainEvent, CancellationToken cancellationToken) =>
         Record(domainEvent.ProjectId, ActivityActions.ColumnDeleted, domainEvent.ColumnId, domainEvent.Name);
+
+    public Task HandleAsync(ColumnRestored domainEvent, CancellationToken cancellationToken) =>
+        Record(domainEvent.ProjectId, ActivityActions.ColumnRestored, domainEvent.ColumnId, domainEvent.Name);
+
+    public Task HandleAsync(ColumnPurged domainEvent, CancellationToken cancellationToken) =>
+        Record(domainEvent.ProjectId, ActivityActions.ColumnPurged, domainEvent.ColumnId, domainEvent.Name);
 
     private Task Record(Guid projectId, string action, Guid columnId, string label, FieldChange? change = null)
     {

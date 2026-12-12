@@ -171,13 +171,75 @@ public sealed class ProjectColumnsTests
     }
 
     [Fact]
-    public void Only_columns_that_arent_the_done_column_are_deleted()
+    public void Only_columns_that_arent_the_done_column_go_to_the_trash()
     {
         var board = NewBoard();
+        var toDo = board.InOrder[0];
+        var deleter = Guid.NewGuid();
 
-        board.InOrder[^1].Delete().Error.ShouldBe(Column.DoneColumnNotDeletable);
-        board.InOrder[0].Delete().IsSuccess.ShouldBeTrue();
-        board.InOrder[0].PullEvents().ShouldHaveSingleItem().ShouldBe(new ColumnDeleted(ProjectId, board.InOrder[0].Id, "To Do"));
+        board.InOrder[^1].MoveToTrash(deleter, TestData.Now).Error.ShouldBe(Column.DoneColumnNotDeletable);
+        toDo.MoveToTrash(deleter, TestData.Now).IsSuccess.ShouldBeTrue();
+
+        (toDo.IsInTrash, toDo.DeletedBy).ShouldBe((true, (Guid?)deleter));
+        toDo.PullEvents().ShouldHaveSingleItem().ShouldBe(new ColumnDeleted(ProjectId, toDo.Id, "To Do"));
+    }
+
+    [Fact]
+    public void Columns_in_the_trash_are_off_the_board_but_keep_their_names_places_and_count()
+    {
+        var columns = Column.ForNewProject(ProjectId, Guid.NewGuid, TestData.Now);
+        columns[0].MoveToTrash(Guid.NewGuid(), TestData.Now);
+        var board = new ProjectColumns(ProjectId, columns);
+
+        Names(board).ShouldBe(["In Progress", "Done"]);
+        board.Find(columns[0].Id).ShouldBeNull();
+        board.FindInTrash(columns[0].Id).ShouldBe(columns[0]);
+        board.CheckName(ColumnName.Create("to do")).ShouldBe(ProjectColumns.NameInTrash);
+        board.CheckName(ColumnName.Create("in progress")).ShouldBe(ProjectColumns.NameTaken);
+    }
+
+    [Fact]
+    public void Placeholder_names_and_the_limit_count_columns_in_the_trash()
+    {
+        var board = NewBoard();
+        var first = board.Add(Guid.NewGuid(), TestData.Now).Value!;
+        first.MoveToTrash(Guid.NewGuid(), TestData.Now);
+        board = new ProjectColumns(ProjectId, [.. board.InOrder]);
+
+        board.Add(Guid.NewGuid(), TestData.Now).Value!.Name.Value.ShouldBe("Column 2");
+        for (var count = 5; count < Column.MaxPerProject; count++)
+        {
+            board.Add(Guid.NewGuid(), TestData.Now).Error.ShouldBeNull();
+        }
+
+        board.Add(Guid.NewGuid(), TestData.Now).Error.ShouldBe(ProjectColumns.LimitReached);
+    }
+
+    [Fact]
+    public void Adding_and_moving_columns_leave_the_places_of_columns_in_the_trash_free_for_their_restore()
+    {
+        var columns = Column.ForNewProject(ProjectId, Guid.NewGuid, TestData.Now);
+        var inProgress = columns[1];
+        inProgress.MoveToTrash(Guid.NewGuid(), TestData.Now);
+        var board = new ProjectColumns(ProjectId, columns);
+
+        board.Add(Guid.NewGuid(), TestData.Now);
+        board.Move(columns[0], after: board.InOrder[1].Id, before: null).IsSuccess.ShouldBeTrue();
+        board.Restore(inProgress);
+
+        Names(board).ShouldBe(["In Progress", "Column 1", "To Do", "Done"]);
+        KeysAreInOrder(board);
+        inProgress.PullEvents()[^1].ShouldBe(new ColumnRestored(ProjectId, inProgress.Id, "In Progress"));
+    }
+
+    [Fact]
+    public void Deleting_a_column_permanently_is_recorded_with_its_name()
+    {
+        var column = NewBoard().InOrder[0];
+
+        column.Purge();
+
+        column.PullEvents().ShouldHaveSingleItem().ShouldBe(new ColumnPurged(ProjectId, column.Id, "To Do"));
     }
 
     private static ProjectColumns NewBoard() =>

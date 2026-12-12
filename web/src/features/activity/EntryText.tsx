@@ -104,7 +104,17 @@ function actionOf(entry: ActivityEntry, options: EntryTextOptions): ReactNode {
         </>
       );
     case 'task.deleted':
-      return <>deleted {task}</>;
+      return <>moved {task} to the trash</>;
+    case 'task.restored':
+      return change('column') === undefined ? (
+        <>restored {task} from the trash</>
+      ) : (
+        <>
+          restored {task} from the trash to {value('column', 'new')}
+        </>
+      );
+    case 'task.purged':
+      return <>deleted {task} permanently</>;
     case 'task.assignee_added':
       return (
         <>
@@ -142,7 +152,11 @@ function actionOf(entry: ActivityEntry, options: EntryTextOptions): ReactNode {
     case 'column.moved':
       return <>moved the column {label}</>;
     case 'column.deleted':
-      return <>deleted the column {label}</>;
+      return <>moved the column {label} to the trash</>;
+    case 'column.restored':
+      return <>restored the column {label} from the trash</>;
+    case 'column.purged':
+      return <>deleted the column {label} permanently</>;
     case 'tag.created':
       return <>created the tag {label}</>;
     case 'tag.renamed':
@@ -154,7 +168,11 @@ function actionOf(entry: ActivityEntry, options: EntryTextOptions): ReactNode {
         </>
       );
     case 'tag.deleted':
-      return <>deleted the tag {label}</>;
+      return <>moved the tag {label} to the trash</>;
+    case 'tag.restored':
+      return <>restored the tag {label} from the trash</>;
+    case 'tag.purged':
+      return <>deleted the tag {label} permanently</>;
     case 'project.tag_created':
       return <>added the project tag {label}</>;
     case 'project.tag_renamed':

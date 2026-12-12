@@ -777,7 +777,7 @@ Archiving takes completed tasks off the board without deleting them, so the done
 
 | Action | Confirmation |
 |---|---|
-| Delete a task or tag | "Undo" popup **[Should]**. Until the trash exists: confirmation dialog |
+| Delete a task or tag | "Undo" popup **[Should]** |
 | Remove a tag, assignee, checklist item or attachment from a task | "Undo" popup with a countdown; the removal is sent when it runs out (§8.3) |
 | Delete a project tag | "Undo" popup with a countdown; the deletion is sent when it runs out and is permanent (§7.1) |
 | Close the task detail dialog with unsaved changes | Confirmation dialog: "Discard" or "Keep editing" (§8.3) |
@@ -788,7 +788,7 @@ Archiving takes completed tasks off the board without deleting them, so the done
 | Delete a project | Type the project name |
 | Admin area: deactivate or delete a user, reset 2FA, revoke an invite link | Confirmation dialog |
 
-Until the trash exists (§8.8), deleting a task, column or tag is permanent and always asks for confirmation, even for an empty column. Until then, deletion counts as destructive and is available in the browser only (§6.10). Permanent means the rows are physically deleted: the soft-delete columns and query filters exist from the start (§5.4) but are first used by the trash.
+Deleting a task, column or tag moves it to the trash (§8.8), so it counts as project and board work and is available on every channel (§6.10). Only permanent deletion from the trash is destructive and browser-only.
 
 ---
 
@@ -888,7 +888,7 @@ Until the trash exists (§8.8), deleting a task, column or tag is permanent and 
 - Cookie-authenticated requests are protected against CSRF; bearer-token requests don't need it.
 - Resource-oriented JSON with consistent naming. Filtering for lists.
 - Projects and tasks can be referred to by their key (`WEB`, `WEB-42`) or by their internal ID; responses contain both. Everything else is referred to by internal ID.
-- Lists that are small by nature return everything: columns, tags, members, project invitations, tokens, sessions, the user's projects and My tasks.
+- Lists that are small by nature return everything: columns, tags, members, project invitations, tokens, sessions, the user's projects and My tasks. The trash is returned whole too, like the board: the task limit (§14.5) and the 30-day purge (§8.8) keep it bounded.
 - Lists that grow without limit are paginated: the audit log, the activity log, task history, login history, task search, the full-task request below, and the admin lists of users and projects.
 - Exception: the board endpoint returns the summaries of all of a project's tasks in one response, without pagination, because the board needs all of them at once (§14.5).
 - A paginated request returns a project's tasks with their full content (complete description, checklist items, attachment information), with the same filters as the MCP search tools: assignee, tag, priority, due date, column, text and archived state (§12).

@@ -344,7 +344,10 @@ export function withFavorite(board: Board, favorite: boolean): Board {
   return { ...board, project: { ...board.project, favorite } };
 }
 
-/** Deletes a column for good, until the trash exists (requirements §8.11). */
+/**
+ * Moves a column with its tasks to the trash (requirements §8.2, §8.8): both leave the board, and
+ * the "Undo" popup the caller shows restores them.
+ */
 export function useDeleteColumn(projectKey: string) {
   const cache = useBoardCache(projectKey);
   return useMutation({
@@ -355,7 +358,7 @@ export function useDeleteColumn(projectKey: string) {
         }),
       ),
     onSuccess: (_result, columnId) => {
-      // The column's tasks are deleted with it (requirements §8.2).
+      // The column's tasks go to the trash with it (requirements §8.2).
       cache.update((board) => ({
         ...withTasks(
           board,
@@ -384,4 +387,35 @@ export function moved<T extends { id: string }>(
   const target =
     afterIndex >= 0 ? afterIndex + 1 : beforeIndex >= 0 ? beforeIndex : others.length - 1;
   return [...others.slice(0, target), column, ...others.slice(target)];
+}
+
+/** Takes a column out of the trash with the tasks deleted together with it, as "Undo" and the trash view do (requirements §8.8). */
+export function restoreColumn(projectKey: string, columnId: string) {
+  return unwrap(
+    api.POST('/api/v1/projects/{project}/columns/{columnId}/restore', {
+      params: { path: { project: projectKey, columnId } },
+    }),
+  );
+}
+
+/**
+ * Takes a task out of the trash (requirements §8.8): to its own place, or to the bottom of another
+ * column on the board, whose ID `columnId` gives.
+ */
+export function restoreTask(taskKey: string, columnId?: string) {
+  return unwrap(
+    api.POST('/api/v1/tasks/{task}/restore', {
+      params: { path: { task: taskKey } },
+      body: { columnId: columnId ?? null },
+    }),
+  );
+}
+
+/** Takes a tag out of the trash, with its places on tasks (requirements §8.6). */
+export function restoreTag(projectKey: string, tagId: string) {
+  return unwrap(
+    api.POST('/api/v1/projects/{project}/tags/{tagId}/restore', {
+      params: { path: { project: projectKey, tagId } },
+    }),
+  );
 }
